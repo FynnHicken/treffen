@@ -298,6 +298,17 @@ const partyState = {
             minutes: 15,
             spectators: true,
             embedUrl: "/maumau/"
+        },
+        meme: {
+            id: "meme",
+            title: "Guess the Meme",
+            icon: "🃏",
+            minPlayers: 1,
+            maxPlayers: 12,
+            desc: "Hitster-Prinzip für Internetkultur (1996–2025): Ordne ikonische Memes von Rickroll bis Tung Tung Tung Sahur chronologisch in deine Timeline ein – inkl. Dazwischenfunken-Tokens!",
+            cover: "assets/cover_meme.jpg",
+            minutes: 15,
+            embedUrl: "/meme/"
         }
     },
     isVotingActive: false,
@@ -309,7 +320,8 @@ const partyState = {
         monopoly: 0,
         mensch: 0,
         schach: 0,
-        maumau: 0
+        maumau: 0,
+        meme: 0
     },
     userVotedGame: null,
     selectedGameId: null, // was die Bühne zeigt (nur lokal)
@@ -2063,6 +2075,8 @@ function getGameUrl(game, lobbyId) {
         return `/schach/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
     } else if (game.id === "maumau") {
         return `/maumau/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
+    } else if (game.id === "meme") {
+        return `/meme/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}`;
     } else if (game.id === "price_guess") {
         // Alle landen in derselben Runde des Raums; Name und Host-Recht kommen über das Ticket
         const ticket = partyState.gameTicket ? `#ticket=${encodeURIComponent(partyState.gameTicket)}` : "";
@@ -2082,7 +2096,7 @@ function startGameView(game, lobbyId) {
     const hudStatus = document.getElementById("hudStatus");
     if (hudStatus) hudStatus.innerText = `${partyState.players.length} im Raum`;
 
-    if (game.id === "skribbol" || game.id === "uno" || game.id === "codenames" || game.id === "monopoly" || game.id === "mensch" || game.id === "schach" || game.id === "maumau" || game.id === "price_guess") {
+    if (game.id === "skribbol" || game.id === "uno" || game.id === "codenames" || game.id === "monopoly" || game.id === "mensch" || game.id === "schach" || game.id === "maumau" || game.id === "meme" || game.id === "price_guess") {
         iframe.src = getGameUrl(game, lobbyId);
     } else {
         iframe.srcdoc = `
@@ -2243,7 +2257,8 @@ const SLOT_GAMES = [
     { id: "monopoly",    title: "Monopoly 3D",     icon: "🎩" },
     { id: "mensch",      title: "Mensch ärgere dich nicht", icon: "🎲" },
     { id: "schach",      title: "Schach",          icon: "♟️" },
-    { id: "maumau",      title: "Mau-Mau",         icon: "🂡" }
+    { id: "maumau",      title: "Mau-Mau",         icon: "🂡" },
+    { id: "meme",        title: "Guess the Meme",  icon: "🃏" }
 ];
 
 let isSlotSpinning = false;

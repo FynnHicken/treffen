@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Guess the Meme – Timeline</title>
+    <link rel="stylesheet" href="static/styles.css?v=1">
+</head>
+<body>
+    <div id="app" class="app">
+        <!-- Top Header -->
+        <header class="topbar">
+            <div class="brand">
+                <span class="brand-badge">🃏</span>
+                <div>
+                    <div class="brand-title">GUESS THE MEME</div>
+                    <div class="brand-sub" id="roomInfo">Verbinde…</div>
+                </div>
+            </div>
+            <div class="topbar-actions">
+                <button id="soundToggle" class="icon-btn" title="Sound an/aus">🔊</button>
+                <button id="lobbyBackBtn" class="pill-btn hidden" title="Zurück zur Spiel-Lobby">⚙️ Lobby</button>
+            </div>
+        </header>
+
+        <!-- Toast / Error Banner -->
+        <div id="toast" class="toast hidden"></div>
+
+        <!-- Floating Reactions Layer -->
+        <div id="reactionsLayer" class="reactions-layer"></div>
+
+        <!-- LOBBY VIEW -->
+        <main id="lobbyView" class="view lobby-view">
+            <section class="hero-card">
+                <div class="hero-eyebrow">HITSTER-PRINZIP FÜR INTERNETKULTUR</div>
+                <h1>Wann ging dieses Meme viral?</h1>
+                <p class="hero-desc">
+                    Jeder startet mit <strong>1 Meme</strong> in seiner Timeline. Ordne neue Memes chronologisch
+                    <strong>vor, zwischen oder nach</strong> deine Karten ein – <em>gleiches Jahr zählt als richtig!</em>
+                </p>
+            </section>
+
+            <div class="lobby-grid">
+                <section class="panel">
+                    <div class="panel-head">
+                        <h2>Spieler (<span id="lobbyPlayerCount">0</span>)</h2>
+                        <span class="hint-chip" id="lobbyRoomBadge"></span>
+                    </div>
+                    <div id="lobbyPlayers" class="player-list"></div>
+                </section>
+
+                <section class="panel">
+                    <div class="panel-head">
+                        <h2>Spielregeln</h2>
+                        <span class="hint-chip" id="hostHint"></span>
+                    </div>
+                    <div class="setting-row">
+                        <label>Ziel-Karten zum Sieg</label>
+                        <div class="seg-group" id="settingTarget">
+                            <button data-val="5">5</button>
+                            <button data-val="7">7</button>
+                            <button data-val="10">10</button>
+                            <button data-val="12">12</button>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <label>Meme-Ära</label>
+                        <div class="seg-group" id="settingEra">
+                            <button data-val="all">Alle (96–25)</button>
+                            <button data-val="classic">Klassiker (≤18)</button>
+                            <button data-val="modern">Modern (≥18)</button>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <label>
+                            Dazwischenfunken-Tokens 🪙
+                            <small>2 Start-Tokens: Karten klauen oder überspringen</small>
+                        </label>
+                        <div class="seg-group" id="settingSteal">
+                            <button data-val="true">An</button>
+                            <button data-val="false">Aus</button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <div class="lobby-footer">
+                <button id="startGameBtn" class="primary-btn hidden">🚀 Spiel starten</button>
+                <div id="waitingHostMsg" class="waiting-msg">Warte darauf, dass der Host startet…</div>
+            </div>
+        </main>
+
+        <!-- GAME VIEW -->
+        <main id="gameView" class="view game-view hidden">
+            <!-- Player Strip -->
+            <section class="player-strip" id="playerStrip"></section>
+
+            <!-- Turn Status Banner -->
+            <div class="turn-banner" id="turnBanner"></div>
+
+            <!-- Steal Timer Bar -->
+            <div id="stealTimerWrap" class="steal-timer-wrap hidden">
+                <div id="stealTimerBar" class="steal-timer-bar"></div>
+            </div>
+
+            <!-- Center Stage: Active Meme Card + Result/Actions -->
+            <section class="stage">
+                <div id="memeCardWrap" class="meme-card-wrap"></div>
+                <div id="stageActions" class="stage-actions"></div>
+            </section>
+
+            <!-- Timeline Section -->
+            <section class="timeline-section">
+                <div class="timeline-header">
+                    <div class="timeline-title" id="timelineTitle">Timeline</div>
+                    <div class="timeline-controls">
+                        <button id="resetInspectBtn" class="pill-btn hidden">↩️ Zum aktiven Zug</button>
+                        <div class="react-bar" id="reactBar">
+                            <button data-emoji="😂" title="Lachen">😂</button>
+                            <button data-emoji="😱" title="Schock">😱</button>
+                            <button data-emoji="🔥" title="Stark">🔥</button>
+                            <button data-emoji="💀" title="Tot">💀</button>
+                            <button data-emoji="🧢" title="Cap">🧢</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="timelineTrack" class="timeline-track"></div>
+            </section>
+        </main>
+
+        <!-- FINISHED VIEW -->
+        <main id="finishedView" class="view finished-view hidden">
+            <section class="winner-card">
+                <div class="winner-crown">👑</div>
+                <h1 id="winnerTitle">Gewonnen!</h1>
+                <p id="winnerSub"></p>
+                <div id="finalRanking" class="final-ranking"></div>
+                <div id="winnerTimelineWrap" class="winner-timeline-wrap">
+                    <h3>Gewinner-Timeline</h3>
+                    <div id="winnerTimeline" class="timeline-track compact"></div>
+                </div>
+                <div class="finished-actions">
+                    <button id="playAgainBtn" class="primary-btn hidden">🔄 Nochmal spielen</button>
+                    <button id="backLobbyEndBtn" class="secondary-btn hidden">⚙️ Zur Lobby</button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="static/app.js?v=1"></script>
+</body>
+</html>

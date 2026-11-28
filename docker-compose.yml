@@ -202,6 +202,20 @@ services:
     networks:
       - party-net
 
+  # =========================================================================
+  # Guess the Meme (Hitster-Timeline)
+  # =========================================================================
+  meme:
+    build:
+      context: .
+      dockerfile: games/guess-the-meme/Dockerfile
+    container_name: meme
+    restart: unless-stopped
+    ports:
+      - "8099:8099"
+    networks:
+      - party-net
+
 networks:
   party-net:
     driver: bridge

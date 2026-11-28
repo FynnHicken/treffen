@@ -50,6 +50,12 @@ if [ -f /app/maumau/games/maumau/server/main.py ]; then
     cd /app/maumau && PORT=8098 HOST=0.0.0.0 python3 games/maumau/server/main.py &
 fi
 
+# 4e. Guess the Meme (Python on port 8099)
+if [ -f /app/meme/server/main.py ]; then
+    echo "Starting guess-the-meme..."
+    cd /app/meme && PORT=8099 HOST=0.0.0.0 python3 server/main.py &
+fi
+
 # 5. Codenames (Python on port 5000)
 if [ -d /app/codenames/codenames ]; then
     echo "Starting codenames..."

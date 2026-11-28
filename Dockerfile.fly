@@ -122,6 +122,11 @@ COPY packages/tabletop-server ./packages/tabletop-server
 COPY games/maumau/server ./games/maumau/server
 COPY --from=maumau-client-builder /repo/games/maumau/static ./games/maumau/static
 
+# 4e. Guess the Meme (Hitster-Timeline, FastAPI + WebSocket)
+WORKDIR /app/meme
+COPY games/guess-the-meme/server ./server
+COPY games/guess-the-meme/static ./static
+
 # 5. Codenames
 WORKDIR /app/codenames
 COPY games/codenames/requirements.txt ./
