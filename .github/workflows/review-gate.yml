@@ -1,0 +1,24 @@
+# Pflicht-Check für jeden PR nach main: ein anderer Agent (oder Mensch) hat geprüft und das Label `review-ok` gesetzt.
+# Ablauf: docs/agents/ARBEITSWEISE.md §4. Entwürfe bleiben rot, bis sie geprüft sind.
+name: Review
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, labeled, unlabeled]
+
+jobs:
+  gate:
+    name: Review-Freigabe (Label review-ok)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Label prüfen
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          echo "Labels: $LABELS"
+          if echo "$LABELS" | grep -q '"review-ok"'; then
+            echo "Review-Freigabe vorhanden."
+          else
+            echo "::error::Noch kein Review – ein anderer Agent prüft den PR und setzt das Label review-ok (docs/agents/ARBEITSWEISE.md)."
+            exit 1
+          fi

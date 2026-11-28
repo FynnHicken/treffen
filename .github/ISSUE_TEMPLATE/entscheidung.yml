@@ -1,0 +1,18 @@
+name: Entscheidung
+description: Eine Frage, die Luk oder Fynn beantworten muss (Konzept, Produkt, Geschmack)
+labels: ["entscheidung"]
+body:
+  - type: textarea
+    id: frage
+    attributes:
+      label: Frage
+      description: Kurz und konkret. Mit Kontext, damit man ohne Vorwissen antworten kann.
+    validations:
+      required: true
+  - type: textarea
+    id: optionen
+    attributes:
+      label: Optionen und Empfehlung
+      description: "(a) …, (b) … – Empfehlung: … weil …  So reicht als Antwort ein Buchstabe."
+    validations:
+      required: true
