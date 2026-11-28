@@ -25,7 +25,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Ur-Meme",
         "emoji": "👶",
         "accent": "#f59e0b",
-        "image": None,
+        "image": "https://i.imgflip.com/2/4t2qt8.jpg",
     },
     {
         "id": "all-your-base",
@@ -36,7 +36,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Gaming-Klassiker",
         "emoji": "👾",
         "accent": "#38bdf8",
-        "image": None,
+        "image": "https://i.imgflip.com/2oiuk.jpg",
     },
     {
         "id": "numa-numa",
@@ -47,7 +47,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Video-Klassiker",
         "emoji": "🎧",
         "accent": "#a855f7",
-        "image": None,
+        "image": "https://i.imgflip.com/1blo0w.jpg",
     },
     {
         "id": "disaster-girl",
@@ -69,7 +69,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Video-Klassiker",
         "emoji": "🎤",
         "accent": "#ec4899",
-        "image": None,
+        "image": "https://i.imgflip.com/jupgp.jpg",
     },
     {
         "id": "charlie-bit-my-finger",
@@ -80,7 +80,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Video-Klassiker",
         "emoji": "👆",
         "accent": "#fb923c",
-        "image": None,
+        "image": "https://i.imgflip.com/36efp4.png",
     },
     {
         "id": "trollface",
@@ -91,7 +91,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Rage-Comic",
         "emoji": "😏",
         "accent": "#e2e8f0",
-        "image": None,
+        "image": "https://i.imgflip.com/1kzr.jpg",
     },
     {
         "id": "batman-slapping-robin",
@@ -113,7 +113,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Video-Klassiker",
         "emoji": "🎹",
         "accent": "#facc15",
-        "image": None,
+        "image": "https://i.imgflip.com/1ikjb6.jpg",
     },
     {
         "id": "the-rock-driving",
@@ -148,7 +148,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Video-Klassiker",
         "emoji": "🌈",
         "accent": "#f472b6",
-        "image": None,
+        "image": "https://i.imgflip.com/atevl.jpg",
     },
     {
         "id": "one-does-not-simply",
@@ -214,7 +214,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Video-Klassiker",
         "emoji": "🕺",
         "accent": "#38bdf8",
-        "image": None,
+        "image": "https://i.imgflip.com/40uy.jpg",
     },
     {
         "id": "bad-luck-brian",
@@ -258,7 +258,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Kult-Meme",
         "emoji": "🐕",
         "accent": "#f59e0b",
-        "image": None,
+        "image": "https://i.imgflip.com/4t0m5.jpg",
     },
     {
         "id": "this-is-fine",
@@ -337,7 +337,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Viral-Phänomen",
         "emoji": "👗",
         "accent": "#6366f1",
-        "image": None,
+        "image": "https://i.imgflip.com/i7h0w.jpg",
     },
     {
         "id": "drake-hotline-bling",
@@ -392,7 +392,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Viral-Phänomen",
         "emoji": "🦍",
         "accent": "#64748b",
-        "image": None,
+        "image": "https://i.imgflip.com/151sdt.jpg",
     },
     {
         "id": "evil-kermit",
@@ -469,7 +469,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Viral-Phänomen",
         "emoji": "🧂",
         "accent": "#e2e8f0",
-        "image": None,
+        "image": "https://i.imgflip.com/1hj6i2.jpg",
     },
     {
         "id": "charlie-conspiracy",
@@ -502,7 +502,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Gaming-Meme",
         "emoji": "🔴",
         "accent": "#ef4444",
-        "image": None,
+        "image": "https://i.imgflip.com/229s3f.jpg",
     },
     {
         "id": "change-my-mind",
@@ -647,7 +647,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Video / Sound",
         "emoji": "⚰️",
         "accent": "#facc15",
-        "image": None,
+        "image": "https://i.imgflip.com/3vcsqq.png",
     },
     {
         "id": "among-us-sus",
@@ -658,7 +658,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Gaming-Meme",
         "emoji": "📮",
         "accent": "#ef4444",
-        "image": None,
+        "image": "https://i.imgflip.com/4e5d4i.jpg",
     },
     {
         "id": "always-has-been",
@@ -746,7 +746,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Kult-Meme",
         "emoji": "🗿",
         "accent": "#94a3b8",
-        "image": None,
+        "image": "https://i.imgflip.com/35bdwf.jpg",
     },
     {
         "id": "we-are-not-the-same",
@@ -781,7 +781,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Brainrot",
         "emoji": "🚽",
         "accent": "#22d3ee",
-        "image": None,
+        "image": "https://i.imgflip.com/7mzkd0.jpg",
     },
     {
         "id": "grimace-shake",
@@ -792,7 +792,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "TikTok",
         "emoji": "🥤",
         "accent": "#a855f7",
-        "image": None,
+        "image": "https://i.imgflip.com/7qzqt6.jpg",
     },
     {
         "id": "absolute-cinema",
@@ -814,7 +814,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "TikTok",
         "emoji": "🦝",
         "accent": "#f472b6",
-        "image": None,
+        "image": "https://i.imgflip.com/8v1hbr.png",
     },
     {
         "id": "chill-guy",
@@ -825,7 +825,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "TikTok",
         "emoji": "😌",
         "accent": "#fb923c",
-        "image": None,
+        "image": "https://i.imgflip.com/9au02y.jpg",
     },
     {
         "id": "tung-tung-tung-sahur",
@@ -836,7 +836,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Brainrot",
         "emoji": "🪵",
         "accent": "#f59e0b",
-        "image": None,
+        "image": "https://i.imgflip.com/9nkemr.jpg",
     },
     {
         "id": "tralalero-tralala",
@@ -847,7 +847,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "Brainrot",
         "emoji": "🦈",
         "accent": "#38bdf8",
-        "image": None,
+        "image": "https://i.imgflip.com/9p82jm.jpg",
     },
     {
         "id": "six-seven",
@@ -858,7 +858,7 @@ MEMES: List[Dict[str, Optional[object]]] = [
         "category": "TikTok",
         "emoji": "⚖️",
         "accent": "#a855f7",
-        "image": None,
+        "image": "https://i.imgflip.com/a14rsp.png",
     },
 ]
 
