@@ -2,24 +2,6 @@
 // Party-Hub State, Dynamic Multi-Tab Presence & Data
 // ==========================================================================
 
-const AVATAR_POOL = [
-    { name: "Lukas", avatar: "🐶", color: "#6366f1" },
-    { name: "Sarah", avatar: "🦊", color: "#f97316" },
-    { name: "Tom", avatar: "🐱", color: "#06b6d4" },
-    { name: "Anna", avatar: "🐼", color: "#ec4899" },
-    { name: "Ben", avatar: "🐸", color: "#10b981" },
-    { name: "Mia", avatar: "🐰", color: "#8b5cf6" },
-    { name: "Leo", avatar: "🦁", color: "#eab308" },
-    { name: "Emma", avatar: "🦄", color: "#f43f5e" },
-    { name: "Felix", avatar: "🐧", color: "#3b82f6" },
-    { name: "Mila", avatar: "🐻", color: "#d97706" }
-];
-
-const ALL_AVATARS = [
-    "🐶", "🦊", "🐱", "🐼", "🐸", "🐰", "🦁", "🦄",
-    "🐧", "🐻", "🐵", "🐙", "🚀", "👑", "👻", "⚡", "🍕", "🎮"
-];
-
 // Generate a clean 6-character alphanumeric party code (avoiding ambiguous characters 0, O, 1, I)
 function generatePartyCode(len = 6) {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -422,11 +404,14 @@ function ensureExpiryAnimTimer() {
 
 function updateExpiryAnimations() {
     const now = Date.now();
+    let hasActiveCountdown = false;
     // 1. Update open room cards in modals
-    document.querySelectorAll(".room-expiry-bar").forEach(bar => {
+    const bars = document.querySelectorAll(".room-expiry-bar");
+    bars.forEach(bar => {
         const expAt = parseInt(bar.getAttribute("data-expires-at") || "0", 10);
         const ttl = parseInt(bar.getAttribute("data-ttl") || "60000", 10);
         if (!expAt) return;
+        hasActiveCountdown = true;
         const remMs = Math.max(0, expAt - now);
         const pct = Math.max(0, Math.min(100, (remMs / ttl) * 100));
         bar.style.width = `${pct}%`;
@@ -442,6 +427,7 @@ function updateExpiryAnimations() {
     const banner = document.getElementById("soloRoomExpiryBanner");
     if (banner) {
         if (currentRoomExpiresAt && partyState.players.length <= 1) {
+            hasActiveCountdown = true;
             const remMs = Math.max(0, currentRoomExpiresAt - now);
             const pct = Math.max(0, Math.min(100, (remMs / currentRoomTtlMs) * 100));
             banner.style.display = "flex";
@@ -452,6 +438,12 @@ function updateExpiryAnimations() {
         } else {
             banner.style.display = "none";
         }
+    }
+
+    // Timer anhalten, wenn kein Countdown sichtbar ist
+    if (!hasActiveCountdown && expiryAnimTimer) {
+        clearInterval(expiryAnimTimer);
+        expiryAnimTimer = null;
     }
 }
 
@@ -496,7 +488,7 @@ window.refreshOpenRooms = async function() {
             ? `<div style="font-size: 0.84rem; color: var(--ink-light); text-align: center; padding: 10px; border: 1px dashed rgba(148,163,184,0.35); border-radius: 10px;">Aktuell keine offenen Räume – erstelle einfach eine neue Party!</div>`
             : rooms.map(r => {
                 const hasExpiry = typeof r.remainingMs === "number" && r.remainingMs > 0;
-                const ttl = r.ttlMs || 60000;
+                const ttl = r.ttlTotalMs || r.ttlMs || 60000;
                 const targetTs = hasExpiry ? (now + r.remainingMs) : 0;
                 const remSec = hasExpiry ? Math.ceil(r.remainingMs / 1000) : 0;
                 const pct = hasExpiry ? Math.max(0, Math.min(100, (r.remainingMs / ttl) * 100)) : 100;
@@ -608,10 +600,10 @@ window.handleWelcomeJoinParty = function(e) {
     const color = welcomeAvatarEditor ? welcomeAvatarEditor.getColor() : "#6366f1";
 
     const codeInput = document.getElementById("welcomeCodeInput");
-    const rawInputCode = (codeInput ? codeInput.value : "").trim().toUpperCase();
+    const rawInputCode = (codeInput ? codeInput.value : "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 32);
 
     if (!rawInputCode) {
-        showToast("Bitte gib den Party-Code ein! ⚠️");
+        showToast("Bitte gib einen gültigen Party-Code ein! ⚠️");
         if (codeInput) codeInput.focus();
         return;
     }
@@ -693,7 +685,6 @@ window.handleWelcomeDirectJoin = function() {
         room: ROOM_CODE,
         user: newUser
     });
-    broadcast({ type: "PRESENCE_PING" });
 
     showToast(`Willkommen bei Treffen, ${newUser.name}! 🎉`);
 };
@@ -815,6 +806,21 @@ function getRosterFromStorage() {
     }
 }
 
+function sendHeartbeat() {
+    const isJoined = sessionStorage.getItem(STORAGE_KEY_JOINED) === "true";
+    if (!partyState.currentUser || !isJoined) return;
+    partyState.currentUser.lastSeen = Date.now();
+    if (socketConnected) {
+        sendSocketMessage({
+            type: "HEARTBEAT",
+            room: ROOM_CODE,
+            playerId: partyState.currentUser.id
+        });
+    } else {
+        syncPresence();
+    }
+}
+
 function syncPresence() {
     const isJoined = sessionStorage.getItem(STORAGE_KEY_JOINED) === "true";
 
@@ -827,18 +833,19 @@ function syncPresence() {
                 room: ROOM_CODE,
                 playerId: partyState.currentUser.id
             });
-        }
+        } else {
+            // Nur als Fallback vor WS-Verbindung lokal merken
+            let roster = getRosterFromStorage();
+            roster[partyState.currentUser.id] = partyState.currentUser;
+            try {
+                localStorage.setItem(STORAGE_KEY_PLAYERS, JSON.stringify(roster));
+            } catch (e) {}
 
-        let roster = getRosterFromStorage();
-        roster[partyState.currentUser.id] = partyState.currentUser;
-        try {
-            localStorage.setItem(STORAGE_KEY_PLAYERS, JSON.stringify(roster));
-        } catch (e) {}
-
-        // Never promote a guest to isHost locally before WebSocket connects;
-        // party-server is authoritative for host assignment via ROSTER_SYNC.
-        if (!socketConnected && (!partyState.players || partyState.players.length === 0)) {
-            partyState.players = Object.values(roster).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+            // Never promote a guest to isHost locally before WebSocket connects;
+            // party-server is authoritative for host assignment via ROSTER_SYNC.
+            if (!partyState.players || partyState.players.length === 0) {
+                partyState.players = Object.values(roster).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+            }
         }
 
         updateHeaderUserBadge();
@@ -888,21 +895,12 @@ window.transferHostTo = function(targetPlayerId, targetName) {
     const confirmed = window.confirm(`Möchtest du die Party-Leader-Rolle (👑) wirklich an "${displayName}" übergeben?`);
     if (!confirmed) return;
 
-    // Send via WebSocket to server
+    // Send via WebSocket to server (server broadcasts HOST_TRANSFERRED to all devices/tabs)
     sendSocketMessage({
         type: "TRANSFER_HOST",
         room: ROOM_CODE,
         targetPlayerId: targetPlayerId,
         targetName: displayName
-    });
-
-    // Also send via local BroadcastChannel for multi-tab
-    broadcast({
-        type: "HOST_TRANSFERRED",
-        newHostId: targetPlayerId,
-        newHostName: displayName,
-        oldHostId: partyState.currentUser ? partyState.currentUser.id : null,
-        oldHostName: partyState.currentUser ? partyState.currentUser.name : null
     });
 
     // Optimistically update local state
@@ -1096,10 +1094,11 @@ window.changeTreffenUpdateChannel = async function(channelId) {
 window.applyTreffenUpdate = async function() {
     const applyBtn = document.getElementById("hubApplyUpdateBtn");
     const statusEl = document.getElementById("hubUpdaterStatus");
+    const targetName = _treffenUpdateState?.runtime === "fly" ? "Fly.io" : "Unraid";
     if (applyBtn) applyBtn.disabled = true;
     if (statusEl) {
         statusEl.className = "hub-updater-status is-update";
-        statusEl.textContent = "⏳ Starte Unraid-Update…";
+        statusEl.textContent = `⏳ Starte ${targetName}-Update…`;
     }
     try {
         const channelId = _treffenUpdateState?.channel?.id || "";
@@ -1113,7 +1112,7 @@ window.applyTreffenUpdate = async function() {
         });
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
-        showToast("🚀 Update auf Unraid gestartet!");
+        showToast(`🚀 Update auf ${targetName} gestartet!`);
         if (statusEl) statusEl.textContent = `⏳ ${data.message}`;
         if (applyBtn) applyBtn.style.display = "none";
     } catch (err) {
@@ -1268,7 +1267,7 @@ window.openProfileModal = function() {
     const modal = document.getElementById("profileModal");
     const nameInput = document.getElementById("profileNameInput");
     const picker = document.getElementById("profileAvatarPicker");
-    if (!modal) return;
+    if (!modal || !partyState.currentUser) return;
 
     if (nameInput) nameInput.value = partyState.currentUser.name;
 
@@ -1288,6 +1287,7 @@ window.closeProfileModal = function() {
 };
 
 window.saveProfileModal = function() {
+    if (!partyState.currentUser) return;
     const nameInput = document.getElementById("profileNameInput");
     const newName = nameInput ? nameInput.value.trim() : "";
     if (newName) {
@@ -1309,7 +1309,6 @@ window.saveProfileModal = function() {
         room: ROOM_CODE,
         user: partyState.currentUser
     });
-    broadcast({ type: "PRESENCE_PING" });
 
     closeProfileModal();
     showToast(`Profil gespeichert: ${partyState.currentUser.name}`);
@@ -1341,7 +1340,7 @@ function handleServerMessage(data) {
         case "ROSTER_SYNC":
             if (typeof data.remainingMs === "number" && data.remainingMs > 0) {
                 currentRoomExpiresAt = Date.now() + data.remainingMs;
-                currentRoomTtlMs = data.ttlMs || 60000;
+                currentRoomTtlMs = data.ttlTotalMs || data.ttlMs || 60000;
                 ensureExpiryAnimTimer();
             } else {
                 currentRoomExpiresAt = null;
@@ -1353,6 +1352,9 @@ function handleServerMessage(data) {
             }
 
             partyState.activeGame = (data.activeGame && data.activeGame.gameId) ? data.activeGame : null;
+            if (!partyState.activeGame) {
+                partyState.manuallyExitedGameKey = null;
+            }
             if (Array.isArray(data.history)) partyState.history = data.history;
 
             // Signiertes Spiel-Ticket (Host-Nachweis für Spiele wie Monopoly), kommt pro Person
@@ -1414,6 +1416,7 @@ function handleServerMessage(data) {
                     const isOverlayActive = overlay && overlay.classList.contains("active");
                     const iframe = document.getElementById("gameIframe");
 
+                    const activeKey = `${data.activeGame.gameId}:${data.activeGame.lobbyId || ""}`;
                     if (isOverlayActive && iframe && data.activeGame.gameId === "skribbol" && data.activeGame.lobbyId) {
                         const expectedLobbyPath = `/skribbl/lobby/${data.activeGame.lobbyId}`;
                         if (!iframe.src.includes(expectedLobbyPath)) {
@@ -1422,7 +1425,12 @@ function handleServerMessage(data) {
                             const skribblSession = getSkribblUserSession();
                             iframe.src = `${expectedLobbyPath}?username=${encodeURIComponent(userName)}&usersession=${skribblSession}${gameTicketFragment()}`;
                         }
-                    } else if (!isOverlayActive && sessionStorage.getItem(STORAGE_KEY_JOINED) === "true") {
+                    } else if (
+                        !isOverlayActive &&
+                        sessionStorage.getItem(STORAGE_KEY_JOINED) === "true" &&
+                        partyState.manuallyExitedGameKey !== activeKey &&
+                        _launchingGameKey !== activeKey
+                    ) {
                         const game = partyState.games[data.activeGame.gameId];
                         if (game) {
                             executeCountdownAndLaunch(game, data.activeGame.lobbyId);
@@ -1524,6 +1532,7 @@ function handleServerMessage(data) {
 
         case "LAUNCH_GAME":
             if (data.gameId && partyState.games[data.gameId]) {
+                partyState.manuallyExitedGameKey = null;
                 if (data.lobbyId) {
                     partyState.currentLobbyId = data.lobbyId;
                 }
@@ -1600,6 +1609,7 @@ function setupChannelListener() {
 
 // Clean up on tab close
 window.addEventListener("beforeunload", () => {
+    if (!partyState.currentUser) return;
     try {
         const raw = localStorage.getItem(STORAGE_KEY_PLAYERS);
         if (raw) {
@@ -1607,7 +1617,6 @@ window.addEventListener("beforeunload", () => {
             delete roster[partyState.currentUser.id];
             localStorage.setItem(STORAGE_KEY_PLAYERS, JSON.stringify(roster));
         }
-        broadcast({ type: "PLAYER_LEFT", id: partyState.currentUser.id });
     } catch (e) {}
 });
 
@@ -1623,34 +1632,24 @@ document.addEventListener("DOMContentLoaded", () => {
         setupChannelListener();
         loadVotesFromStorage();
         renderHubTiles();
-        // Heartbeat every 1.5 seconds to refresh presence and prune dead tabs
-        setInterval(syncPresence, 1500);
+        // Heartbeat alle 5 s (ohne unnötigen Lobby-Re-Render bei aktiver WS-Verbindung)
+        setInterval(sendHeartbeat, 5000);
     }
     setupEventListeners();
     initThemeSystem();
 });
 
 function setupEventListeners() {
-    const copyLinkBtn = document.getElementById("copyLinkBtn");
-    if (copyLinkBtn) copyLinkBtn.addEventListener("click", copyShareUrl);
-    const roomCodeTag = document.getElementById("roomCodeTag");
-    if (roomCodeTag) roomCodeTag.addEventListener("click", copyShareUrl);
+    const hubSettingsBtn = document.getElementById("hubSettingsBtn");
+    if (hubSettingsBtn) hubSettingsBtn.addEventListener("click", window.openHubSettingsModal);
+    const backToHubBtn = document.getElementById("backToHubBtn");
+    if (backToHubBtn) backToHubBtn.addEventListener("click", exitActiveGame);
 
-    const qrCodeBtn = document.getElementById("qrCodeBtn");
-    if (qrCodeBtn) qrCodeBtn.addEventListener("click", openShareModal);
-
-    const changeRoomBtn = document.getElementById("changeRoomBtn");
-    if (changeRoomBtn) changeRoomBtn.addEventListener("click", openCodeModal);
-
-    document.getElementById("hubSettingsBtn").addEventListener("click", window.openHubSettingsModal);
-    document.getElementById("backToHubBtn").addEventListener("click", exitActiveGame);
-    
     // User profile badge click
     const userBadge = document.getElementById("currentUserBadge");
     if (userBadge) {
         userBadge.addEventListener("click", openProfileModal);
     }
-
 }
 
 // Festes Design (Arcade-Kacheln). themes.css liefert die Farben für die Fenster.
@@ -1902,6 +1901,7 @@ window.renderModalReadiness = function() {
 };
 
 window.toggleMyReadyState = function() {
+    if (!partyState.currentUser) return;
     partyState.currentUser.isReady = !partyState.currentUser.isReady;
     try {
         sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(partyState.currentUser));
@@ -1967,27 +1967,44 @@ window.launchCurrentGame = async function() {
             showToast("⚠️ skribbl-Lobby konnte nicht angelegt werden – bitte nochmal starten.");
             if (launchBtn) {
                 launchBtn.disabled = false;
-                launchBtn.innerText = `🚀  starten`;
+                launchBtn.innerText = `🚀 ${game.title} starten`;
             }
             return;
         }
     }
 
-    broadcast({
-        type: "LAUNCH_GAME",
-        room: ROOM_CODE,
-        gameId: gameId,
-        lobbyId: lobbyId,
-        userId: partyState.currentUser ? partyState.currentUser.id : null
-    });
-
-    executeCountdownAndLaunch(game, lobbyId);
+    partyState.manuallyExitedGameKey = null;
+    if (socketConnected) {
+        // Server broadcastet LAUNCH_GAME an alle inkl. Host → kein lokaler Doppel-Countdown
+        sendSocketMessage({
+            type: "LAUNCH_GAME",
+            room: ROOM_CODE,
+            gameId: gameId,
+            lobbyId: lobbyId,
+            userId: partyState.currentUser ? partyState.currentUser.id : null
+        });
+    } else {
+        executeCountdownAndLaunch(game, lobbyId);
+    }
 };
+
+let _launchCountdownTimer = null;
+let _launchingGameKey = null;
 
 function executeCountdownAndLaunch(game, lobbyId) {
     if (lobbyId) {
         partyState.currentLobbyId = lobbyId;
     }
+    const key = `${game.id}:${lobbyId || partyState.currentLobbyId || ""}`;
+    if (_launchCountdownTimer && _launchingGameKey === key) {
+        return;
+    }
+    if (_launchCountdownTimer) {
+        clearInterval(_launchCountdownTimer);
+        _launchCountdownTimer = null;
+    }
+    _launchingGameKey = key;
+
     const gameModal = document.getElementById("gameModal");
     if (gameModal) gameModal.style.display = "none";
 
@@ -2003,12 +2020,14 @@ function executeCountdownAndLaunch(game, lobbyId) {
     let count = 3;
     numEl.innerText = count;
 
-    const interval = setInterval(() => {
+    _launchCountdownTimer = setInterval(() => {
         count--;
         if (count > 0) {
             numEl.innerText = count;
         } else {
-            clearInterval(interval);
+            clearInterval(_launchCountdownTimer);
+            _launchCountdownTimer = null;
+            _launchingGameKey = null;
             countdownEl.style.display = "none";
             startGameView(game, partyState.currentLobbyId);
         }
@@ -2018,10 +2037,7 @@ function executeCountdownAndLaunch(game, lobbyId) {
 function getSkribblUserSession() {
     let session = sessionStorage.getItem("skribbl_tab_session");
     if (!session) {
-        session = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
-            const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
-            return v.toString(16);
-        });
+        session = generateUUID();
         try {
             sessionStorage.setItem("skribbl_tab_session", session);
         } catch (e) {}
@@ -2051,22 +2067,15 @@ function getGameUrl(game, lobbyId) {
     } else if (game.id === "codenames") {
         return `/codenames/g/${encodeURIComponent(ROOM_CODE)}?name=${encodeURIComponent(userName)}`;
     } else if (game.id === "monopoly") {
-        // Ticket im Fragment (#…): geht nicht an den Server und landet so nicht in Access-Logs
-        const ticket = partyState.gameTicket ? `#ticket=${encodeURIComponent(partyState.gameTicket)}` : "";
-        return `/monopoly/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}&host=${partyState.isHost ? '1' : '0'}${ticket}`;
+        return `/monopoly/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}&host=${partyState.isHost ? '1' : '0'}${gameTicketFragment()}`;
     } else if (game.id === "mensch") {
-        // Host-Recht kommt nur über das signierte Ticket (im Fragment, nicht in Server-Logs)
-        const ticket = partyState.gameTicket ? `#ticket=${encodeURIComponent(partyState.gameTicket)}` : "";
-        return `/mensch/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${ticket}`;
+        return `/mensch/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
     } else if (game.id === "schach") {
-        // Tisch-Spiel wie Mensch: Host-Recht und Avatar über das Ticket im Fragment
         return `/schach/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
     } else if (game.id === "maumau") {
         return `/maumau/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
     } else if (game.id === "price_guess") {
-        // Alle landen in derselben Runde des Raums; Name und Host-Recht kommen über das Ticket
-        const ticket = partyState.gameTicket ? `#ticket=${encodeURIComponent(partyState.gameTicket)}` : "";
-        return `/price-guess/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${ticket}`;
+        return `/price-guess/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
     }
     return game.embedUrl;
 }
@@ -2134,6 +2143,16 @@ function exitActiveGame() {
 
 function doExitGameView() {
     resetExitGameButton();
+    if (_launchCountdownTimer) {
+        clearInterval(_launchCountdownTimer);
+        _launchCountdownTimer = null;
+        _launchingGameKey = null;
+        const countdownEl = document.getElementById("countdownOverlay");
+        if (countdownEl) countdownEl.style.display = "none";
+    }
+    if (partyState.activeGame && partyState.activeGame.gameId) {
+        partyState.manuallyExitedGameKey = `${partyState.activeGame.gameId}:${partyState.activeGame.lobbyId || ""}`;
+    }
     const overlay = document.getElementById("activeGameOverlay");
     const iframe = document.getElementById("gameIframe");
     overlay.classList.remove("active");
@@ -2179,11 +2198,6 @@ function toggleVoteMode() {
         room: ROOM_CODE,
         isVotingActive: partyState.isVotingActive
     });
-    broadcast({
-        type: "VOTE_UPDATE",
-        votes: partyState.votes,
-        isVotingActive: partyState.isVotingActive
-    });
     applyVoteStateUI();
 
     if (partyState.isVotingActive) {
@@ -2217,11 +2231,6 @@ function castVote(gameId) {
             gameId: gameId
         });
     }
-    broadcast({
-        type: "VOTE_UPDATE",
-        votes: partyState.votes,
-        isVotingActive: partyState.isVotingActive
-    });
     applyVoteStateUI();
 
     showToast(`Stimme erfasst für ${partyState.games[gameId].title}!`);
@@ -2490,7 +2499,7 @@ function handleServerSlotSpin(data) {
         for (let r = 0; r < 3; r++) {
             const strip = document.getElementById(`slotReelStrip${r}`);
             if (strip && strip.children) {
-                const rounds = 3 + r;
+                const rounds = 2 + r;
                 const stopIndex = (rounds * SLOT_GAMES.length) + (targetIdx >= 0 ? targetIdx : 0);
                 const winningEl = strip.children[stopIndex];
                 if (winningEl) {
@@ -2570,7 +2579,7 @@ window.closeCodeModal = function() {
 window.handleCodeSubmit = function(e) {
     if (e) e.preventDefault();
     const input = document.getElementById("joinCodeInput");
-    const code = (input ? input.value : "").trim().toUpperCase();
+    const code = (input ? input.value : "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 32);
     if (code) {
         if (partyState.currentUser) {
             saveGlobalProfile(partyState.currentUser);
@@ -2643,12 +2652,15 @@ function fallbackCopy(text) {
     }
 }
 
+let _toastTimer = null;
 function showToast(msg) {
     const toast = document.getElementById("toast");
     if (!toast) return;
     toast.innerText = msg;
     toast.classList.add("show");
-    setTimeout(() => {
+    if (_toastTimer) clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(() => {
         toast.classList.remove("show");
+        _toastTimer = null;
     }, 2800);
 }
