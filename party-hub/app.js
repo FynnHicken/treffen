@@ -216,7 +216,8 @@ const partyState = {
         uno: {
             id: "uno",
             title: "UNO",
-            icon: "🃏",
+            legacy: true,
+            icon: "",
             minPlayers: 2,
             maxPlayers: 8,
             desc: "Der fiese Kartenklassiker ohne Werbung. Ziehe 4, Aussetzen und Farbwünsche sorgen für beste Schadenfreude.",
@@ -227,7 +228,8 @@ const partyState = {
         codenames: {
             id: "codenames",
             title: "Codenames",
-            icon: "🕵️‍♂️",
+            legacy: true,
+            icon: "",
             minPlayers: 2,
             maxPlayers: 12,
             desc: "Zwei Geheimdienstchefs geben geheime Ein-Wort-Hinweise. Welches Agenten-Team entschlüsselt zuerst alle eigenen Wörter?",
