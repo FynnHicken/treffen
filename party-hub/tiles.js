@@ -17,10 +17,10 @@
 
 const HUB_TILES = [
     { id: "stage", size: "hero", label: "Ausgewähltes Spiel", render: renderStageTile },
+    { id: "players", size: "wide", label: "Party", render: renderPlayersTile },
     { id: "invite", size: "small", label: "Einladen", render: renderInviteTile },
-    { id: "players", size: "small", label: "Spieler", render: renderPlayersTile },
-    { id: "today", size: "wide", label: "Heute gespielt", show: ctx => !ctx.voting, render: renderTodayTile },
-    { id: "vote", size: "wide", label: "Abstimmung", show: ctx => ctx.voting, render: renderVoteTile, domId: "voteBanner" },
+    { id: "today", size: "small", label: "Zuletzt gespielt", show: ctx => !ctx.voting, render: renderTodayTile },
+    { id: "vote", size: "small", label: "Abstimmung", show: ctx => ctx.voting, render: renderVoteTile, domId: "voteBanner" },
     { id: "games", each: ctx => ctx.games.map(g => ({
         id: "game-" + g.id, size: "small", label: g.title, gameId: g.id, render: () => renderGameTile(g, ctx)
     })) },
@@ -126,6 +126,7 @@ function renderStageTile(ctx) {
             <h1 class="stage-title">${escapeHtml(g.title)}</h1>
             <p class="stage-desc">${escapeHtml(g.desc || "")}</p>
             <div class="chips">
+                ${g.legacy ? '<span class="chip legacy">LEGACY</span>' : ""}
                 <span class="chip">${g.minPlayers}–${g.maxPlayers} Spieler</span>
                 <span class="chip">ca. ${g.minutes >= 60 ? "60+" : g.minutes} Min</span>
                 <span class="chip ${g.fit.tone}">${escapeHtml(g.fit.long)}</span>
@@ -153,24 +154,28 @@ function renderInviteTile() {
 
 function renderPlayersTile(ctx) {
     const myId = ctx.me ? ctx.me.id : null;
-    const rows = ctx.players.map(p => {
+    const cards = ctx.players.map(p => {
         const isMe = p.id === myId;
+        const col = safeColor(p.color);
         const crownBtn = ctx.isHost && !isMe
-            ? `<button type="button" class="slot-crown" data-act="host" data-player="${escapeHtml(p.id)}" title="${escapeHtml(p.name)} zum Host machen">👑</button>` : "";
+            ? `<button type="button" class="party-make-host" data-act="host" data-player="${escapeHtml(p.id)}" title="${escapeHtml(p.name)} zum Host machen"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m2 6 3 11h14l3-11-6 6-4-7-4 7-6-6z"/><path d="M5 20h14"/></svg></button>` : "";
         return `
-            <div class="slot ${p.isHost ? "host" : ""}" title="${escapeHtml(p.status || "Bereit")}">
-                <span class="slot-avatar" style="border-color:${safeColor(p.color)}">${renderAvatarHtml(p.avatar, p.color)}</span>
-                <span class="slot-name">${escapeHtml(p.name)}${isMe ? " <small>(Du)</small>" : ""}</span>
-                ${p.isHost ? '<span class="slot-tag">HOST</span>' : crownBtn}
+            <div class="party-member ${p.isHost ? "host" : ""}" title="${escapeHtml(p.status || "Bereit")}">
+                <div class="party-avatar-box" style="border-color:${col}; box-shadow: 0 6px 18px ${col}33;">
+                    ${renderAvatarHtml(p.avatar, p.color, "", !!p.isHost)}
+                    ${crownBtn}
+                </div>
+                <span class="party-member-name">${escapeHtml(p.name)}${isMe ? " <small>(Du)</small>" : ""}</span>
+                ${p.isHost ? '<span class="party-host-pill">HOST</span>' : ""}
             </div>`;
     }).join("");
     return `
-        <div class="tile-head"><span class="tile-label">SPIELER</span><span class="tile-count">${ctx.players.length}</span></div>
-        <div class="slots">${rows || '<span class="muted">Noch niemand da</span>'}</div>`;
+        <div class="tile-head"><span class="tile-label">PARTY</span><span class="tile-count">${ctx.players.length}</span></div>
+        <div class="party-roster">${cards || '<span class="muted">Noch niemand da</span>'}</div>`;
 }
 
 function renderTodayTile(ctx) {
-    const items = ctx.history.slice(-3).reverse().map((h, i) => {
+    const items = ctx.history.slice(-2).reverse().map((h, i) => {
         const g = partyState.games[h.gameId];
         if (!g) return "";
         const live = i === 0 && ctx.active && ctx.active.gameId === h.gameId;
@@ -184,10 +189,10 @@ function renderTodayTile(ctx) {
             </button>`;
     }).join("");
     const startVote = ctx.canVoteToggle
-        ? `<button type="button" class="btn-dashed" data-act="vote-toggle" id="toggleVoteBtn">Uneinig? Abstimmung starten</button>` : "";
+        ? `<button type="button" class="btn-dashed btn-vote-compact" data-act="vote-toggle" id="toggleVoteBtn">Abstimmen</button>` : "";
     return `
-        <div class="tile-head"><span class="tile-label">HEUTE GESPIELT</span>${startVote}</div>
-        ${items ? `<div class="today-list">${items}</div>` : `<p class="muted today-empty">Noch nichts gespielt. Sucht euch ein Spiel aus – der Host startet es für alle.</p>`}`;
+        <div class="tile-head"><span class="tile-label">ZULETZT GESPIELT</span>${startVote}</div>
+        ${items ? `<div class="today-list">${items}</div>` : `<p class="muted today-empty">Noch nichts gespielt. Sucht euch ein Spiel aus.</p>`}`;
 }
 
 function renderVoteTile(ctx) {
@@ -212,9 +217,10 @@ function renderGameTile(g, ctx) {
     const mine = partyState.userVotedGame === g.id;
     const votes = ctx.voting && g.votes > 0 ? `<span class="game-votes ${mine ? "mine" : ""}"><span class="vote-count">${g.votes}</span> ✋</span>` : "";
     const fitCls = g.fit.tone === "warn" ? "warn-fit" : "";
+    const legacyBadge = g.legacy ? `<span class="game-legacy-tag">LEGACY</span>` : "";
     return `
         <button type="button" class="game-btn ${on ? "on" : ""} ${fitCls}" data-act="select" data-game="${g.id}" aria-pressed="${on}">
-            <span class="game-media">${coverHtml(g, "game-cover")}${votes}</span>
+            <span class="game-media">${coverHtml(g, "game-cover")}${legacyBadge}${votes}</span>
             <span class="game-info">
                 <span class="game-text"><span class="game-title">${escapeHtml(g.title)}</span><span class="game-meta">${gameMeta(g)}</span></span>
                 <span class="fit ${g.fit.tone}">${escapeHtml(g.fit.short)}</span>

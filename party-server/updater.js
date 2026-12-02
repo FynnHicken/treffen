@@ -264,6 +264,7 @@ export async function triggerWebhookUpdate(channelId = '') {
             updateInProgress = false;
             return { status: resp.status, body: { error: data.error || data.message || `Webhook HTTP ${resp.status}` } };
         }
+        setTimeout(() => { updateInProgress = false; }, 180000).unref?.();
         return {
             status: 202,
             body: {
@@ -279,7 +280,7 @@ export async function triggerWebhookUpdate(channelId = '') {
 }
 
 export function verifyHubHostTicket(token, secret) {
-    if (!secret) return { ok: true, devMode: true };
+    if (!secret) return { ok: false, error: 'TREFFEN_TICKET_SECRET nicht konfiguriert – Updates über die API sind deaktiviert.' };
     if (!token || typeof token !== 'string' || !token.includes('.')) return { ok: false, error: 'Fehlendes Host-Ticket.' };
     const [body, sig] = token.split('.', 2);
     const expected = crypto.createHmac('sha256', secret).update(body).digest();
@@ -296,4 +297,30 @@ export function verifyHubHostTicket(token, secret) {
     } catch {
         return { ok: false, error: 'Defektes Host-Ticket.' };
     }
+}
+
+/**
+ * Prüft Berechtigung für /update/channel und /update/apply.
+ * Ist TREFFEN_ADMIN_TOKEN gesetzt, reicht ein beliebiges Raum-Host-Ticket nicht mehr –
+ * es muss das Admin-Token als Bearer-Header (oder adminToken im Body) mitgegeben werden.
+ * Ohne Admin-Token wird ein gültiges Host-Ticket verlangt, dessen Inhaber auch noch
+ * aktiver Host des jeweiligen Raums ist.
+ */
+export function verifyUpdateAuth({ bearer = '', bodyTicket = '', bodyAdminToken = '', ticketSecret = '', isActiveHost = null } = {}) {
+    const adminToken = (process.env.TREFFEN_ADMIN_TOKEN || '').trim();
+    if (adminToken) {
+        const provided = String(bearer || bodyAdminToken || '').trim();
+        const a = Buffer.from(provided, 'utf8');
+        const b = Buffer.from(adminToken, 'utf8');
+        if (a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b)) {
+            return { ok: true, admin: true };
+        }
+        return { ok: false, error: 'Admin-Token erforderlich (TREFFEN_ADMIN_TOKEN).' };
+    }
+    const auth = verifyHubHostTicket(bearer || bodyTicket, ticketSecret);
+    if (!auth.ok) return auth;
+    if (typeof isActiveHost === 'function' && !isActiveHost(auth.payload)) {
+        return { ok: false, error: 'Host-Ticket gehört zu keinem aktiven Raum-Host mehr.' };
+    }
+    return auth;
 }

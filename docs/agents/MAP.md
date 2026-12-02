@@ -1,0 +1,73 @@
+# Karte – wo liegt was?
+
+Nur den Abschnitt lesen, den deine Aufgabe braucht (`grep -n "^## " docs/agents/MAP.md`). Einstiegspunkte sind
+Funktions-/Variablennamen – mit `grep -n` finden statt Dateien ganz zu lesen.
+**Pflege:** Lange gesucht oder etwas Überraschendes gefunden? Eine Zeile im passenden Abschnitt ergänzen (im selben PR).
+
+## Hub (Lobby, Räume, Party-System)
+- **Client** `party-hub/app.js` (~2650 Zeilen): `partyState` (Spiele-Liste mit Titel, Cover, Dauer), `HUB_SETTING_LABELS`
+  (Texte der Raum-Einstellungen), `getGameUrl()` (Spiel-URL je Spiel), `gameTicketFragment()` (Ticket als `#ticket=`),
+  `SLOT_GAMES` (Spielautomat). Kacheln der Lobby: `party-hub/tiles.js` (`HUB_TILES`), Stil `party-hub/hub.css`, Avatare `avatar.js`.
+- **Server** `party-server/server.js`: `signTicket()` (HMAC mit `TREFFEN_TICKET_SECRET`), `HUB_SETTINGS_SCHEMA` (neue
+  Raum-Einstellung = Eintrag hier + Label im Client), `KNOWN_GAME_IDS`, Avatare `/party-ws/avatar/<RAUM>/<ID>.svg|json`,
+  `wss.on('connection')`. Updater `party-server/updater.js` (Fynns Bereich: Kanäle `stable` = FynnHicken/main,
+  `upstream` = dieses Repo).
+- **Nginx** `party-hub/nginx.conf` + gemeinsame Routen `party-hub/nginx-locations.conf` (Fly: `fly_nginx.conf`).
+- **Tests** `party-server/test/server.test.mjs`, Browser `party-hub/tests/browser_smoke.py`, `<spiel>_via_hub.py`.
+
+## Spieltisch-Engine (`packages/tabletop*`)
+- **Server** `packages/tabletop-server/tabletop_server/`: `app.py` (FastAPI, `create_app`), `rooms.py` (`GameDef`, `Variant`,
+  Räume, Hausregeln, Uhr, Rücknahme, freies Spiel), `rules.py` (Regel-API 2 `GameRules`: `setup/actions/apply/view/to_move/bot_action`,
+  Doku im Dateikopf), `boards.py` (`grid`, `hexgrid`, `ring_track`, `tray`, `layout`), `cards.py` (Decks, Zonen, mischen),
+  `persistence.py` (SQLite), `auth.py` (Tickets), `conformance.py` (Pflicht-Prüfung), `version.py`.
+- **Client** `packages/tabletop/src/`: `app/startTable.ts` (ganze Oberfläche in einem Aufruf), `app/hud.ts` (Statuszeile,
+  Siegerehrung aus Regel-Daten), `app/talk.ts` (Reaktionen, Verlauf), `engine/TableScene.ts`, `boards/generic.ts`,
+  `objects/` (`PieceLayer` Figuren/Karten/Stapel, `cards.ts`, `pieces.ts`, `MarkLayer`, `ClockLayer`), `dice/`, `net/TableClient.ts`
+  + `net/state.ts` (Protokoll), `ui/` (Platzschilder, Einstellungen, Avatare).
+- **Konzept** `docs/tabletop/KONZEPT.md`: §12.2 Regel-API, §12.3 „am Tisch statt Dialoge“, §12.5 neues Spiel, §12.7 Varianten,
+  §12.8 Karten, §12.9 freies Spiel, §12.10 Uhr/Rücknahme, Fahrplan (E2.8 ein Server für alle, E2.9 Material).
+- **Version** `src/version.ts` = `tabletop_server/version.py` = `packages/CHANGELOG.md`.
+- **Tests** `packages/tabletop-server/tests/test_{tabletop_ws,variants,free,table,conformance}.py`.
+
+## Neues Tisch-Spiel (Rezept)
+Vorlage `games/dame/` kopieren (kein eigener Client-Code nötig), Details `KONZEPT.md` §12.5:
+1. `server/layout.py` – Felder/Figuren über `tabletop_server.boards` (Karten: `cards`).
+2. `server/rules.py` – `GameRules`; Anzeige nur über Daten (`say`, `alerts`, `scores`, `marks`, `result`).
+3. `server/main.py` – `GameDef(…, seat_names, lobby, version)`; Port = nächster freier aus `AGENTS.md`.
+4. `client/` aus der Vorlage, `src/main.ts` = `startTable({ id, title })`, Port in `vite.config.ts`.
+5. Tests `tests/test_rules.py` (am Ende `check_game`), Browser `tests/ui/<spiel>_smoke.py`, Schritte in `.github/workflows/tests.yml`.
+6. Hub erst nach Entscheidung (Issue `entscheidung`). Beispiele: Karten `games/maumau/`, eigenes Brett `games/mensch/`, `games/schach/`.
+
+## Spiel in den Hub einbinden (berührt viele gemeinsame Dateien)
+Vorbild: Commit `e9c89e4` (Mau-Mau). `games/<spiel>/Dockerfile`, Dienst in `docker-compose.yml`, `Dockerfile.fly` +
+`fly_entrypoint.sh`, Route in `party-hub/nginx-locations.conf` + `fly_nginx.conf`, `party-hub/app.js` (`partyState.games`,
+`votes`, `getGameUrl`, iframe-Liste in `startGameView`, `SLOT_GAMES`), `party-hub/index.html` (`app.js?v=` hochzählen),
+Titelbild `party-hub/assets/cover_<spiel>.jpg` (aus dem echten Tisch: `games/maumau/tests/ui/make_cover.py`),
+`KNOWN_GAME_IDS` in `party-server/server.js`, `start.sh`, Test `party-hub/tests/<spiel>_via_hub.py` + CI-Schritt.
+
+## Monopoly 3D
+- **Server** `games/monopoly/server/`: `main.py` (API, WebSocket, Raum-Lock, Bot-Treiber, Timer), `game_state.py` (Spiellogik,
+  `CARD_TEXTS_DE`), `bot_ai.py`, `auth.py` (Ticket-Prüfung, Vorbild), `persistence.py`.
+- **Client** Vite-Projekt `games/monopoly/client/`: `src/legacy/game_client.js` (~3900 Zeilen: HUD, Modals),
+  `src/legacy/board3d.js` (Three.js), `src/style.css` (Handy-Layout am Ende). Gemeinsames: `packages/boardgame-kit/`.
+- **Doku/Tests** `games/monopoly/DEVELOPMENT.md` (§2 lokal starten, §3 Tests, Roadmap); `tests/run_tests.sh`, UI `tests/ui/walkthrough.py`.
+- **Tabus** `static/assets/` nicht verändern.
+
+## Andere Spiele (fremder Code, angepasst)
+skribbl `games/skribbl/` (Go; Ticket/Avatar `internal/game/hubticket.go`) · UNO `games/uno/` (Node/TS) · Codenames
+`games/codenames/` (Flask) · Guess The Price `games/guess-the-price/apps/{client,server}` (Ticket
+`apps/server/src/domain/hub/hub-ticket.ts`, Produktfotos + Lizenzen `apps/client/public/products/QUELLEN.md`).
+Lokal kaum Tests – abgesichert durch die Browser-Tests über den Hub in der CI.
+
+## Infrastruktur & Deployment
+- **Compose** `docker-compose.yml` (+ `docker-compose.caddy.yml` für HTTPS), `./start.sh` (erzeugt `TREFFEN_TICKET_SECRET` in `.env`), `./stop.sh`.
+- **Fly.io** `Dockerfile.fly`, `fly_entrypoint.sh`, `fly_nginx.conf`, `fly.toml`; Deploy per Workflow `.github/workflows/deploy-fly.yml` (Fynn).
+- **Unraid** `scripts/unraid-update.sh`. Mac mini: `AGY_INSTRUCTIONS.md`.
+- **CI** `.github/workflows/tests.yml`: Jobs `monopoly`, `hub`, `tabletop` (inkl. Browser), `build` (Images, `nginx -t`, alle Spiele über den Hub).
+  `review-gate.yml`: PR braucht Label `review-ok`.
+
+## Testen & lokal starten
+- `./scripts/check.sh` (`--list`, `--all`): passende schnelle Prüfungen, Python/Node im Container.
+- Tisch-Spiel lokal: `KONZEPT.md` §10 (Server starten, Client bauen, Browser-Test mit Screenshots). Browser-Tests laufen im
+  Image `games/monopoly/tests/ui/Containerfile` (`podman build -t localhost/mono-ui-test …`).
+- Container-Mounts mit `:z`. Eigene Testserver auf freien Ports (z. B. 8195+), nicht auf denen des laufenden Stacks.

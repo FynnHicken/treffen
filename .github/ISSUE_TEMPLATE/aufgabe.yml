@@ -1,0 +1,28 @@
+name: Aufgabe
+description: Etwas, das ein Agent bauen oder reparieren soll
+labels: []
+body:
+  - type: textarea
+    id: ziel
+    attributes:
+      label: Ziel
+      description: In einem bis drei Sätzen – was soll danach anders sein, und warum?
+    validations:
+      required: true
+  - type: textarea
+    id: wo
+    attributes:
+      label: Wo im Code (Einstiegspunkte)
+      description: Dateien, Funktionen, Abschnitt aus docs/agents/MAP.md. Je genauer, desto weniger muss der Agent suchen.
+  - type: textarea
+    id: fertig
+    attributes:
+      label: Fertig, wenn …
+      description: Prüfbare Punkte (z. B. „Test X grün“, „am Handy ist Y sichtbar“).
+    validations:
+      required: true
+  - type: textarea
+    id: nicht
+    attributes:
+      label: Gehört nicht dazu
+      description: Was ausdrücklich nicht Teil dieser Aufgabe ist (optional).

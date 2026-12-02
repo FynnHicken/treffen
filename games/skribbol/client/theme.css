@@ -1,0 +1,27 @@
+/* ==========================================================================
+ * Skribbol Design-Tokens (Theme)
+ * Hier liegen alle Farben, Rundungen, Schatten und Schriftarten zentral.
+ * Um das gesamte Design anzupassen, reicht es diese Datei zu ändern.
+ * ========================================================================== */
+:root {
+  --bg-top: #2654c8;
+  --bg-bottom: #18368a;
+  --bg-dot: rgba(255, 255, 255, 0.08);
+  --surface: #ffffff;
+  --surface-soft: #f1f5fb;
+  --surface-muted: #e5edf8;
+  --border: #d5e0f0;
+  --ink: #0f172a;
+  --muted: #52627a;
+  --primary: #3b82f6;
+  --primary-dark: #2563eb;
+  --accent: #f59e0b;
+  --success: #16a34a;
+  --danger: #dc2626;
+  --team-blue: #2563eb;
+  --team-coral: #f43f5e;
+  --radius: 14px;
+  --shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+  --font-ui: "Inter", "Nunito", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}

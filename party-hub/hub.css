@@ -197,50 +197,114 @@ button { font-family: inherit; }
 .invite-qr img { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 
 /* --------------------------------------------------------------------------
-   Spieler
+   Party-Kachel (2x1 groß – Avatare im Mittelpunkt)
    -------------------------------------------------------------------------- */
-.slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; overflow-y: auto; align-content: start; }
-.slot {
-    height: 40px; box-sizing: border-box; padding: 0 6px; border-radius: 8px;
-    border: 1px solid var(--hub-line-strong);
-    display: flex; align-items: center; gap: 7px; min-width: 0;
+.tile--players { padding: 14px 20px; }
+.party-roster {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    overflow-x: auto;
+    overflow-y: visible;
+    padding: 6px 4px 8px;
+    margin: auto 0;
 }
-.slot.host { border-color: rgba(255, 209, 102, 0.45); }
-.slot-avatar { width: 28px; height: 28px; flex: none; border-radius: 6px; border: 2px solid; overflow: hidden; background: var(--hub-tile-2); }
-.slot-avatar .treffen-avatar, .avatar-small .treffen-avatar { width: 100%; height: 100%; }
-.slot-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.slot-name small { color: var(--hub-muted); font-weight: 500; }
-.slot-tag { font-family: var(--hub-display); font-size: 10px; letter-spacing: 1px; color: var(--hub-gold); }
-.slot-crown { all: unset; cursor: pointer; font-size: 13px; opacity: 0.35; padding: 4px; }
-.slot-crown:hover, .slot-crown:focus-visible { opacity: 1; }
+.party-member {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 78px;
+    flex: none;
+    text-align: center;
+}
+.party-avatar-box {
+    position: relative;
+    width: 60px;
+    height: 60px;
+    border-radius: 16px;
+    border: 2.5px solid var(--hub-line-strong);
+    background: var(--hub-tile-2);
+    overflow: visible;
+}
+.party-avatar-box .treffen-avatar {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+.party-avatar-box .treffen-avatar-body,
+.party-avatar-box .treffen-avatar-face {
+    border-radius: 15px;
+    overflow: hidden;
+}
+.party-member-name {
+    font-size: 13px;
+    font-weight: 700;
+    max-width: 84px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.party-member-name small { color: var(--hub-muted); font-weight: 500; }
+.party-host-pill {
+    font-family: var(--hub-display);
+    font-size: 9px;
+    letter-spacing: 1.2px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(255, 209, 102, 0.16);
+    border: 1px solid rgba(255, 209, 102, 0.45);
+    color: var(--hub-gold);
+}
+.party-make-host {
+    position: absolute;
+    right: -7px;
+    top: -7px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1px solid var(--hub-line-strong);
+    background: #141933;
+    color: var(--hub-gold);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s ease, transform 0.12s ease;
+}
+.party-member:hover .party-make-host,
+.party-make-host:focus-visible { opacity: 1; }
+.party-make-host:hover { transform: scale(1.1); }
 
 /* --------------------------------------------------------------------------
-   Heute gespielt / Abstimmung
+   Zuletzt gespielt / Abstimmung (kompakt 1x1)
    -------------------------------------------------------------------------- */
-.tile--today, .tile--vote { padding: 18px 22px; }
-.today-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.tile--today, .tile--vote { padding: 16px 18px; }
+.btn-vote-compact { padding: 4px 10px !important; font-size: 11px !important; }
+.today-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
 .today-item {
-    border-radius: 12px; background: var(--hub-tile-2); border: 1px solid transparent;
-    display: flex; align-items: center; gap: 10px; padding: 10px; min-width: 0;
+    border-radius: 10px; background: var(--hub-tile-2); border: 1px solid transparent;
+    display: flex; align-items: center; gap: 10px; padding: 7px 9px; min-width: 0;
     cursor: pointer; font: inherit; color: inherit; text-align: left;
     transition: border-color 0.15s;
 }
 .today-item:hover { border-color: rgba(77, 232, 255, 0.45); }
 .today-item.live { border-color: rgba(141, 255, 184, 0.45); }
-.today-thumb { width: 54px; height: 54px; flex: none; border-radius: 8px; object-fit: cover; display: grid; }
-.today-thumb.cover-pattern { padding: 6px; gap: 2px; }
-.today-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.today-time { font-family: var(--hub-display); font-size: 12px; letter-spacing: 1px; color: var(--hub-muted); }
+.today-thumb { width: 38px; height: 38px; flex: none; border-radius: 7px; object-fit: cover; display: grid; }
+.today-thumb.cover-pattern { padding: 4px; gap: 2px; }
+.today-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.today-time { font-family: var(--hub-display); font-size: 10px; letter-spacing: 1px; color: var(--hub-muted); }
 .today-item.live .today-time { color: var(--hub-green); }
-.today-title { font-weight: 700; font-size: 14px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.today-empty { margin: auto 0; font-size: 14px; }
+.today-title { font-weight: 700; font-size: 13px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.today-empty { margin: auto 0; font-size: 13px; line-height: 1.4; }
 
 .tile--vote {
     border-color: rgba(255, 79, 216, 0.5);
     background: linear-gradient(135deg, rgba(255, 79, 216, 0.12), rgba(14, 17, 36, 0) 60%), var(--hub-tile);
     box-shadow: 0 0 30px rgba(255, 79, 216, 0.18);
 }
-.vote-row { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr) 28px; align-items: center; gap: 12px; }
+.vote-row { display: grid; grid-template-columns: minmax(0, 110px) minmax(0, 1fr) 22px; align-items: center; gap: 8px; }
 .vote-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vote-bar { height: 12px; border-radius: 99px; background: #1d2346; overflow: hidden; }
 .vote-bar span { display: block; height: 100%; background: #5d6390; transition: width 0.3s; }
@@ -270,6 +334,19 @@ button { font-family: inherit; }
     font-family: var(--hub-display); font-weight: 700; font-size: 14px;
 }
 .game-votes.mine { background: var(--hub-magenta); color: #1a0420; }
+.game-legacy-tag {
+    position: absolute; left: 8px; top: 8px; z-index: 2;
+    padding: 3px 8px; border-radius: 999px;
+    background: rgba(15, 23, 42, 0.85); color: #fcd34d;
+    border: 1px solid rgba(252, 211, 77, 0.55);
+    font-size: 10px; font-weight: 800; letter-spacing: 0.08em;
+}
+.chip.legacy {
+    background: rgba(245, 158, 11, 0.22);
+    border-color: rgba(252, 211, 77, 0.65);
+    color: #fde68a;
+    font-weight: 800;
+}
 .game-info { padding: 10px 14px 12px; display: flex; align-items: center; gap: 8px; }
 .game-text { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
 .game-title { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
