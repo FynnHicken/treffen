@@ -148,73 +148,21 @@ services:
       - party-net
 
   # =========================================================================
-  # Mensch ärgere dich nicht (Treffen-Spieltisch, 3D)
+  # Gemeinsamer Spieleserver (Mensch, Schach, Mau-Mau, Skribbol – 1 Container, 1 Port)
   # =========================================================================
-  mensch:
+  games-server:
     build:
       context: .
-      dockerfile: games/mensch/Dockerfile
-    container_name: mensch
+      dockerfile: games-server/Dockerfile
+    container_name: games-server
     restart: unless-stopped
     environment:
       - TREFFEN_TICKET_SECRET=${TREFFEN_TICKET_SECRET:-}
     volumes:
-      # Laufende Partien (SQLite) – überstehen Neustart, Update und Neubau des Containers
-      - ./data/mensch:/app/data
+      # Laufende Partien (SQLite pro Spiel) – überstehen Neustart, Update und Neubau
+      - ./data/games:/app/data
     ports:
       - "8095:8095"
-    networks:
-      - party-net
-
-  # =========================================================================
-  # Schach (Treffen-Spieltisch, 3D)
-  # =========================================================================
-  schach:
-    build:
-      context: .
-      dockerfile: games/schach/Dockerfile
-    container_name: schach
-    restart: unless-stopped
-    environment:
-      - TREFFEN_TICKET_SECRET=${TREFFEN_TICKET_SECRET:-}
-    volumes:
-      - ./data/schach:/app/data
-    ports:
-      - "8096:8096"
-    networks:
-      - party-net
-
-  # =========================================================================
-  # Mau-Mau (Treffen-Spieltisch, 3D-Karten)
-  # =========================================================================
-  maumau:
-    build:
-      context: .
-      dockerfile: games/maumau/Dockerfile
-    container_name: maumau
-    restart: unless-stopped
-    environment:
-      - TREFFEN_TICKET_SECRET=${TREFFEN_TICKET_SECRET:-}
-    volumes:
-      - ./data/maumau:/app/data
-    ports:
-      - "8098:8098"
-    networks:
-      - party-net
-
-  # =========================================================================
-  # Skribbol (Treffen Draw-Engine)
-  # =========================================================================
-  skribbol:
-    build:
-      context: .
-      dockerfile: games/skribbol/Dockerfile
-    container_name: skribbol
-    restart: unless-stopped
-    environment:
-      - TREFFEN_TICKET_SECRET=${TREFFEN_TICKET_SECRET:-}
-    ports:
-      - "8099:8099"
     networks:
       - party-net
 

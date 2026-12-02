@@ -45,11 +45,10 @@ Zeilen): gezielt suchen (`grep -n`), Einstiegspunkte stehen in der Karte.
 | skribbl (Legacy), UNO, Codenames | `games/{skribbl,uno,codenames}/` | Go / Node / Flask | 8080 / 8085 / 5000 | `/skribbl/` … |
 | Guess The Price | `games/guess-the-price/` | React + Express/Prisma | 8088 / 3005 | `/price-guess/` |
 | Monopoly 3D | `games/monopoly/` | FastAPI + Three.js | 8090 | `/monopoly/` |
-| Mensch, Schach, Mau-Mau | `games/{mensch,schach,maumau}/` | Spieltisch-Engine | 8095 / 8096 / 8098 | `/mensch/` … |
-| Dame (Vorlage, nicht im Hub) | `games/dame/` | Spieltisch-Engine | 8097 | – |
-| Skribbol | `games/skribbol/` | FastAPI + Draw-Engine (ES6/Canvas) | 8099 | `/skribbol/` |
+| Gemeinsamer Spieleserver | `games-server/` + `games/{mensch,schach,maumau,skribbol}/` | FastAPI (Spieltisch + Skribbol) | 8095 | `/mensch/`, `/schach/`, `/maumau/`, `/skribbol/` |
+| Dame (Vorlage, nicht im Hub) | `games/dame/` | Spieltisch-Engine | 8097 (einzeln) | – |
 
-Nächster freier Spiel-Port: **8100** (beim Vergeben hier hochzählen).
+Neue eigene Python/FastAPI-Spiele werden einfach in `games-server/main.py` gemountet (kein neuer Port nötig). Nächster freier Port für fremde Dienste: **8100**.
 
 ## Weitere Doku (nur bei Bedarf)
 Engine: `docs/tabletop/KONZEPT.md` (§12.5 neues Spiel) · Monopoly: `games/monopoly/DEVELOPMENT.md` ·
