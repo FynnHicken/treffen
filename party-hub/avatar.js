@@ -1,5 +1,5 @@
 // ==========================================================================
-// Treffen Avatar System – Skribbl-style Torso Color + Freehand Drawn Face
+// Treffen Avatar System – Körperfarbe + Pfeil-Gesichtsbaukasten + Freihand
 // ==========================================================================
 
 const AVATAR_BODY_COLORS = [
@@ -29,18 +29,31 @@ const AVATAR_BRUSH_SIZES = [
 const AVATAR_DATA_URL_RE = /^data:image\/(png|webp);base64,[A-Za-z0-9+/=]{1,32768}$/;
 const AVATAR_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
 
+const FACE_BROW_COUNT = 6;
+const FACE_EYE_COUNT = 8;
+const FACE_MOUTH_COUNT = 8;
+
+const AE_ICONS = {
+    chevL: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>',
+    chevR: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
+    eraser: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>',
+    undo: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>',
+    trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+    shuffle: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>',
+};
+
 function isSafeAvatarDataUrl(val) {
     return typeof val === "string" && AVATAR_DATA_URL_RE.test(val.trim());
 }
 
 function sanitizeAvatarColor(val) {
-    return typeof val === "string" && AVATAR_COLOR_RE.test(val) ? val : "#6366f1";
+    return typeof val === "string" && AVATAR_COLOR_RE.test(val) ? val : "#3b82f6";
 }
 
 function renderDefaultFaceSvg() {
     return `
         <svg class="treffen-avatar-face" viewBox="0 0 100 100" aria-hidden="true">
-            <g transform="translate(22, 11) scale(0.56)">
+            <g transform="translate(22, 13) scale(0.56)">
                 <circle cx="35" cy="42" r="7" fill="#111827" />
                 <circle cx="65" cy="42" r="7" fill="#111827" />
                 <circle cx="37" cy="40" r="2.2" fill="#ffffff" />
@@ -51,29 +64,46 @@ function renderDefaultFaceSvg() {
     `;
 }
 
-function renderAvatarHtml(avatarValue, colorValue, extraClass = "") {
+function renderHostCrownSvg() {
+    return `
+        <svg class="treffen-avatar-crown" viewBox="0 0 100 100" aria-hidden="true">
+            <g transform="translate(50 15) rotate(-7) scale(0.76) translate(-50 -15)">
+                <path d="M27,21 L31,6 L42,14 L50,3 L58,14 L69,6 L73,21 Z"
+                      fill="#fbbf24" stroke="#1e293b" stroke-width="4.6" stroke-linejoin="round" />
+                <rect x="27" y="19" width="46" height="6" rx="2.5"
+                      fill="#f59e0b" stroke="#1e293b" stroke-width="4" />
+                <circle cx="50" cy="14" r="2.6" fill="#fef3c7" />
+                <circle cx="37" cy="15.5" r="2" fill="#ef4444" />
+                <circle cx="63" cy="15.5" r="2" fill="#38bdf8" />
+            </g>
+        </svg>
+    `;
+}
+
+function renderAvatarHtml(avatarValue, colorValue, extraClass = "", isHost = false) {
     const bodyColor = sanitizeAvatarColor(colorValue);
     const faceHtml = isSafeAvatarDataUrl(avatarValue)
         ? `<img class="treffen-avatar-face" src="${avatarValue.trim()}" alt="" draggable="false" />`
         : renderDefaultFaceSvg();
+    const crownHtml = isHost ? renderHostCrownSvg() : "";
 
     return `
-        <div class="treffen-avatar ${extraClass}">
+        <div class="treffen-avatar ${isHost ? "is-host-avatar" : ""} ${extraClass}">
             <svg class="treffen-avatar-body" viewBox="0 0 100 100" aria-hidden="true">
                 <path d="M14,104 C14,72 30,62 50,62 C70,62 86,72 86,104 Z" fill="${bodyColor}" stroke="#1e293b" stroke-width="5" stroke-linejoin="round" />
-                <circle cx="50" cy="39" r="28" fill="${bodyColor}" stroke="#1e293b" stroke-width="5" />
-                <path d="M31,24 A22,22 0 0,1 48,16" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="3.5" stroke-linecap="round" />
+                <circle cx="50" cy="41" r="27" fill="${bodyColor}" stroke="#1e293b" stroke-width="5" />
+                <path d="M32,26 A21,21 0 0,1 48,18" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="3.5" stroke-linecap="round" />
             </svg>
             ${faceHtml}
+            ${crownHtml}
         </div>
     `;
 }
 
-function drawRandomFaceOnContext(ctx, size) {
+function drawFacePartsOnContext(ctx, size, browIdx, eyeIdx, mouthIdx) {
     ctx.clearRect(0, 0, size, size);
     ctx.save();
-    // Kopf-Bereich im 100x100-Charakter-Koordinatensystem: x=22%, y=11%, w=56%, h=56%
-    ctx.translate(size * 0.22, size * 0.11);
+    ctx.translate(size * 0.22, size * 0.13);
     const s = (size * 0.56) / 100;
     const ink = "#111827";
     ctx.strokeStyle = ink;
@@ -81,125 +111,142 @@ function drawRandomFaceOnContext(ctx, size) {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Eyes
-    const eyeStyle = Math.floor(Math.random() * 5);
-    if (eyeStyle === 0) {
-        // Classic dots with shine
-        [34, 66].forEach(x => {
+    // 1. Augenbrauen (nicht bei Sonnenbrille)
+    if (eyeIdx !== 4) {
+        ctx.lineWidth = 4.6 * s;
+        if (browIdx === 1) {
             ctx.beginPath();
-            ctx.arc(x * s, 42 * s, 6.5 * s, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = "#ffffff";
-            ctx.beginPath();
-            ctx.arc((x + 2) * s, 39.5 * s, 2.2 * s, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = ink;
-        });
-    } else if (eyeStyle === 1) {
-        // Happy ^ ^ eyes
-        ctx.lineWidth = 5.5 * s;
-        [34, 66].forEach(x => {
-            ctx.beginPath();
-            ctx.arc(x * s, 46 * s, 9 * s, Math.PI * 1.15, Math.PI * 1.85);
+            ctx.moveTo(24 * s, 26 * s); ctx.lineTo(42 * s, 26 * s);
+            ctx.moveTo(58 * s, 26 * s); ctx.lineTo(76 * s, 26 * s);
             ctx.stroke();
-        });
-    } else if (eyeStyle === 2) {
-        // Big googly eyes
-        [34, 66].forEach((x, idx) => {
-            ctx.fillStyle = "#ffffff";
-            ctx.lineWidth = 4 * s;
+        } else if (browIdx === 2) {
             ctx.beginPath();
-            ctx.arc(x * s, 40 * s, 10.5 * s, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.moveTo(24 * s, 23 * s); ctx.lineTo(43 * s, 30 * s);
+            ctx.moveTo(76 * s, 23 * s); ctx.lineTo(57 * s, 30 * s);
             ctx.stroke();
-            ctx.fillStyle = ink;
+        } else if (browIdx === 3) {
             ctx.beginPath();
-            ctx.arc((x + (idx === 0 ? 2 : -2)) * s, 41 * s, 4.5 * s, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.moveTo(24 * s, 28 * s); ctx.lineTo(42 * s, 26 * s);
+            ctx.moveTo(58 * s, 23 * s); ctx.quadraticCurveTo(67 * s, 17 * s, 76 * s, 24 * s);
+            ctx.stroke();
+        } else if (browIdx === 4) {
+            ctx.beginPath(); ctx.arc(34 * s, 30 * s, 10 * s, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+            ctx.beginPath(); ctx.arc(66 * s, 30 * s, 10 * s, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+        } else if (browIdx === 5) {
+            ctx.lineWidth = 6 * s;
+            ctx.beginPath(); ctx.moveTo(22 * s, 26 * s); ctx.lineTo(78 * s, 26 * s); ctx.stroke();
+        }
+    }
+
+    // 2. Augen
+    ctx.lineWidth = 5.2 * s;
+    if (eyeIdx === 0) {
+        [34, 66].forEach(x => {
+            ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(x * s, 43 * s, 6.8 * s, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc((x + 2) * s, 40.5 * s, 2.3 * s, 0, Math.PI * 2); ctx.fill();
         });
-    } else if (eyeStyle === 3) {
-        // Wink
-        ctx.beginPath();
-        ctx.arc(34 * s, 42 * s, 6.5 * s, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.lineWidth = 5.5 * s;
-        ctx.beginPath();
-        ctx.moveTo(57 * s, 42 * s);
-        ctx.lineTo(74 * s, 42 * s);
-        ctx.stroke();
-    } else {
-        // Cool shades
-        ctx.fillStyle = "#111827";
-        ctx.fillRect(19 * s, 33 * s, 26 * s, 16 * s);
-        ctx.fillRect(55 * s, 33 * s, 26 * s, 16 * s);
+    } else if (eyeIdx === 1) {
+        [34, 66].forEach(x => {
+            ctx.beginPath(); ctx.arc(x * s, 46 * s, 9 * s, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+        });
+    } else if (eyeIdx === 2) {
+        [34, 66].forEach((x, i) => {
+            ctx.fillStyle = "#fff"; ctx.lineWidth = 4 * s;
+            ctx.beginPath(); ctx.arc(x * s, 42 * s, 10.5 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = ink;
+            ctx.beginPath(); ctx.arc((x + (i === 0 ? 2 : -2)) * s, 43 * s, 4.4 * s, 0, Math.PI * 2); ctx.fill();
+        });
+    } else if (eyeIdx === 3) {
+        ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(34 * s, 43 * s, 6.8 * s, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(36 * s, 40.5 * s, 2.2 * s, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(57 * s, 43 * s); ctx.lineTo(75 * s, 43 * s); ctx.stroke();
+    } else if (eyeIdx === 4) {
+        ctx.fillStyle = ink;
+        ctx.fillRect(17 * s, 33 * s, 28 * s, 17 * s);
+        ctx.fillRect(55 * s, 33 * s, 28 * s, 17 * s);
         ctx.lineWidth = 5 * s;
+        ctx.beginPath(); ctx.moveTo(45 * s, 39 * s); ctx.lineTo(55 * s, 39 * s); ctx.stroke();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5 * s;
         ctx.beginPath();
-        ctx.moveTo(45 * s, 38 * s);
-        ctx.lineTo(55 * s, 38 * s);
-        ctx.stroke();
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 2.5 * s;
-        ctx.beginPath();
-        ctx.moveTo(24 * s, 37 * s);
-        ctx.lineTo(31 * s, 37 * s);
-        ctx.moveTo(60 * s, 37 * s);
-        ctx.lineTo(67 * s, 37 * s);
+        ctx.moveTo(22 * s, 38 * s); ctx.lineTo(30 * s, 38 * s);
+        ctx.moveTo(60 * s, 38 * s); ctx.lineTo(68 * s, 38 * s);
         ctx.stroke();
         ctx.strokeStyle = ink;
+    } else if (eyeIdx === 5) {
+        [34, 66].forEach(x => {
+            ctx.beginPath(); ctx.moveTo((x - 9) * s, 43 * s); ctx.lineTo((x + 9) * s, 43 * s); ctx.stroke();
+            ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(x * s, 45 * s, 4 * s, 0, Math.PI); ctx.fill();
+        });
+    } else if (eyeIdx === 6) {
+        [34, 66].forEach(x => {
+            ctx.beginPath();
+            ctx.moveTo(x * s, 34 * s); ctx.lineTo(x * s, 52 * s);
+            ctx.moveTo((x - 9) * s, 43 * s); ctx.lineTo((x + 9) * s, 43 * s);
+            ctx.stroke();
+        });
+    } else if (eyeIdx === 7) {
+        [34, 66].forEach(x => {
+            ctx.beginPath();
+            ctx.moveTo((x - 7) * s, 36 * s); ctx.lineTo((x + 7) * s, 50 * s);
+            ctx.moveTo((x + 7) * s, 36 * s); ctx.lineTo((x - 7) * s, 50 * s);
+            ctx.stroke();
+        });
     }
 
-    // Eyebrows (sometimes)
-    if (eyeStyle !== 4 && Math.random() > 0.35) {
-        ctx.lineWidth = 4 * s;
-        const tilt = (Math.random() - 0.5) * 6;
+    // 3. Mund
+    ctx.strokeStyle = ink;
+    ctx.fillStyle = ink;
+    ctx.lineWidth = 5.2 * s;
+    if (mouthIdx === 0) {
+        ctx.beginPath(); ctx.arc(50 * s, 57 * s, 16 * s, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    } else if (mouthIdx === 1) {
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(50 * s, 60 * s, 16 * s, 0, Math.PI); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (mouthIdx === 2) {
+        ctx.fillStyle = ink;
+        ctx.beginPath(); ctx.ellipse(50 * s, 69 * s, 8 * s, 10 * s, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (mouthIdx === 3) {
+        ctx.beginPath(); ctx.moveTo(35 * s, 68 * s); ctx.quadraticCurveTo(54 * s, 75 * s, 68 * s, 61 * s); ctx.stroke();
+    } else if (mouthIdx === 4) {
+        ctx.beginPath(); ctx.moveTo(36 * s, 68 * s); ctx.lineTo(64 * s, 68 * s); ctx.stroke();
+    } else if (mouthIdx === 5) {
+        ctx.beginPath(); ctx.arc(42 * s, 64 * s, 8 * s, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+        ctx.beginPath(); ctx.arc(58 * s, 64 * s, 8 * s, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+    } else if (mouthIdx === 6) {
+        ctx.lineWidth = 7 * s;
         ctx.beginPath();
-        ctx.moveTo(25 * s, (27 + tilt) * s);
-        ctx.lineTo(42 * s, (27 - tilt) * s);
-        ctx.moveTo(58 * s, (27 - tilt) * s);
-        ctx.lineTo(75 * s, (27 + tilt) * s);
+        ctx.moveTo(28 * s, 67 * s);
+        ctx.quadraticCurveTo(39 * s, 58 * s, 50 * s, 65 * s);
+        ctx.quadraticCurveTo(61 * s, 58 * s, 72 * s, 67 * s);
         ctx.stroke();
-    }
-
-    // Mouth
-    const mouthStyle = Math.floor(Math.random() * 4);
-    ctx.lineWidth = 5.5 * s;
-    if (mouthStyle === 0) {
-        ctx.beginPath();
-        ctx.arc(50 * s, 56 * s, 17 * s, 0.15 * Math.PI, 0.85 * Math.PI);
-        ctx.stroke();
-    } else if (mouthStyle === 1) {
-        // Open grin
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.arc(50 * s, 59 * s, 16 * s, 0, Math.PI);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-    } else if (mouthStyle === 2) {
-        // Surprised O
-        ctx.beginPath();
-        ctx.ellipse(50 * s, 68 * s, 7 * s, 9 * s, 0, 0, Math.PI * 2);
-        ctx.stroke();
-    } else {
-        // Smirk
-        ctx.beginPath();
-        ctx.moveTo(35 * s, 66 * s);
-        ctx.quadraticCurveTo(53 * s, 74 * s, 68 * s, 60 * s);
-        ctx.stroke();
+    } else if (mouthIdx === 7) {
+        ctx.beginPath(); ctx.moveTo(34 * s, 64 * s); ctx.lineTo(66 * s, 64 * s); ctx.stroke();
+        ctx.fillStyle = "#f43f5e";
+        ctx.beginPath(); ctx.arc(54 * s, 65 * s, 8 * s, 0, Math.PI); ctx.fill(); ctx.stroke();
     }
     ctx.restore();
+}
+
+function drawRandomFaceOnContext(ctx, size) {
+    const b = Math.floor(Math.random() * FACE_BROW_COUNT);
+    const e = Math.floor(Math.random() * FACE_EYE_COUNT);
+    const m = Math.floor(Math.random() * FACE_MOUTH_COUNT);
+    drawFacePartsOnContext(ctx, size, b, e, m);
+    return { b, e, m };
 }
 
 function createAvatarEditor(containerEl, opts = {}) {
     if (!containerEl) return null;
 
     const INTERNAL_SIZE = 200;
-    const EXPORT_SIZE = 200;
     const MAX_UNDO = 20;
 
     let bodyColor = sanitizeAvatarColor(opts.initialColor);
     let penColor = AVATAR_PEN_COLORS[0].color;
     let brushSize = AVATAR_BRUSH_SIZES[1].size;
+    let browIdx = 1;
+    let eyeIdx = 0;
+    let mouthIdx = 1;
     let isEraser = false;
     let isDrawing = false;
     let lastPt = null;
@@ -208,15 +255,34 @@ function createAvatarEditor(containerEl, opts = {}) {
     containerEl.innerHTML = `
         <div class="avatar-editor">
             <div class="avatar-editor-stage-wrap">
-                <div class="avatar-editor-stage">
-                    <svg class="treffen-avatar-body" viewBox="0 0 100 100" aria-hidden="true">
-                        <path class="ae-body-path" d="M14,104 C14,72 30,62 50,62 C70,62 86,72 86,104 Z" fill="${bodyColor}" stroke="#1e293b" stroke-width="5" stroke-linejoin="round" />
-                        <circle class="ae-head-circle" cx="50" cy="39" r="28" fill="${bodyColor}" stroke="#1e293b" stroke-width="5" />
-                        <path d="M31,24 A22,22 0 0,1 48,16" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="3.5" stroke-linecap="round" />
-                    </svg>
-                    <canvas class="avatar-draw-canvas" width="${INTERNAL_SIZE}" height="${INTERNAL_SIZE}"></canvas>
+                <div class="ae-stage-row">
+                    <div class="ae-arrow-col">
+                        <button type="button" class="ae-arrow-btn" data-part="brow" data-dir="-1" title="Brauen">${AE_ICONS.chevL}</button>
+                        <button type="button" class="ae-arrow-btn" data-part="eye" data-dir="-1" title="Augen">${AE_ICONS.chevL}</button>
+                        <button type="button" class="ae-arrow-btn" data-part="mouth" data-dir="-1" title="Mund">${AE_ICONS.chevL}</button>
+                    </div>
+
+                    <div class="ae-stage-frame">
+                        <button type="button" class="ae-random-fab" title="Zufälliger Avatar">${AE_ICONS.shuffle}</button>
+                        <div class="ae-crown-preview" style="display:none;">${renderHostCrownSvg()}</div>
+                        <div class="avatar-editor-stage">
+                            <svg class="treffen-avatar-body" viewBox="0 0 100 100" aria-hidden="true">
+                                <path class="ae-body-path" d="M14,104 C14,72 30,62 50,62 C70,62 86,72 86,104 Z" fill="${bodyColor}" stroke="#1e293b" stroke-width="5" stroke-linejoin="round" />
+                                <circle class="ae-head-circle" cx="50" cy="41" r="27" fill="${bodyColor}" stroke="#1e293b" stroke-width="5" />
+                                <path d="M32,26 A21,21 0 0,1 48,18" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="3.5" stroke-linecap="round" />
+                            </svg>
+                            <canvas class="avatar-draw-canvas" width="${INTERNAL_SIZE}" height="${INTERNAL_SIZE}"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="ae-arrow-col">
+                        <button type="button" class="ae-arrow-btn" data-part="brow" data-dir="1" title="Brauen">${AE_ICONS.chevR}</button>
+                        <button type="button" class="ae-arrow-btn" data-part="eye" data-dir="1" title="Augen">${AE_ICONS.chevR}</button>
+                        <button type="button" class="ae-arrow-btn" data-part="mouth" data-dir="1" title="Mund">${AE_ICONS.chevR}</button>
+                    </div>
                 </div>
-                <span class="avatar-editor-hint">Male direkt auf deinen Charakter</span>
+                <div class="ae-name-preview" style="display:none;"></div>
+                <span class="avatar-editor-hint">Pfeile klicken oder direkt aufs Gesicht malen</span>
             </div>
 
             <div class="avatar-editor-controls">
@@ -226,7 +292,7 @@ function createAvatarEditor(containerEl, opts = {}) {
                 </div>
 
                 <div class="ae-section">
-                    <span class="ae-label">Stiftfarbe & Größe</span>
+                    <span class="ae-label">Stift &amp; Größe</span>
                     <div class="ae-pen-row">
                         <div class="ae-pen-colors"></div>
                         <div class="ae-brush-sizes"></div>
@@ -234,10 +300,9 @@ function createAvatarEditor(containerEl, opts = {}) {
                 </div>
 
                 <div class="ae-actions">
-                    <button type="button" class="ae-tool-btn ae-eraser-btn" title="Radierer">🧽 Radierer</button>
-                    <button type="button" class="ae-tool-btn ae-undo-btn" title="Rückgängig">↩️ Zurück</button>
-                    <button type="button" class="ae-tool-btn ae-clear-btn" title="Gesicht leeren">🗑️ Leeren</button>
-                    <button type="button" class="ae-tool-btn ae-random-btn" title="Zufalls-Gesicht">🎲 Zufall</button>
+                    <button type="button" class="ae-tool-btn ae-eraser-btn" title="Radierer">${AE_ICONS.eraser}<span>Radieren</span></button>
+                    <button type="button" class="ae-tool-btn ae-undo-btn" title="Rückgängig">${AE_ICONS.undo}<span>Zurück</span></button>
+                    <button type="button" class="ae-tool-btn ae-clear-btn" title="Gesicht leeren">${AE_ICONS.trash}<span>Leeren</span></button>
                 </div>
             </div>
         </div>
@@ -247,13 +312,15 @@ function createAvatarEditor(containerEl, opts = {}) {
     const ctx = canvas.getContext("2d");
     const bodyPath = containerEl.querySelector(".ae-body-path");
     const headCircle = containerEl.querySelector(".ae-head-circle");
+    const crownPreview = containerEl.querySelector(".ae-crown-preview");
+    const namePreview = containerEl.querySelector(".ae-name-preview");
     const colorGrid = containerEl.querySelector(".ae-color-grid");
     const penColorsEl = containerEl.querySelector(".ae-pen-colors");
     const brushSizesEl = containerEl.querySelector(".ae-brush-sizes");
     const eraserBtn = containerEl.querySelector(".ae-eraser-btn");
     const undoBtn = containerEl.querySelector(".ae-undo-btn");
     const clearBtn = containerEl.querySelector(".ae-clear-btn");
-    const randomBtn = containerEl.querySelector(".ae-random-btn");
+    const randomFab = containerEl.querySelector(".ae-random-fab");
 
     function pushUndo() {
         try {
@@ -278,7 +345,32 @@ function createAvatarEditor(containerEl, opts = {}) {
         notifyChange();
     }
 
-    // Populate body colors
+    // Kompakte Pfeile für Brauen / Augen / Mund
+    containerEl.querySelectorAll(".ae-arrow-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            pushUndo();
+            const dir = Number(btn.dataset.dir);
+            const part = btn.dataset.part;
+            if (part === "brow") browIdx = (browIdx + dir + FACE_BROW_COUNT) % FACE_BROW_COUNT;
+            if (part === "eye") eyeIdx = (eyeIdx + dir + FACE_EYE_COUNT) % FACE_EYE_COUNT;
+            if (part === "mouth") mouthIdx = (mouthIdx + dir + FACE_MOUTH_COUNT) % FACE_MOUTH_COUNT;
+            drawFacePartsOnContext(ctx, INTERNAL_SIZE, browIdx, eyeIdx, mouthIdx);
+            notifyChange();
+        });
+    });
+
+    // Mix / Zufall oben rechts an der Avatar-Ecke
+    randomFab.addEventListener("click", () => {
+        pushUndo();
+        const picked = drawRandomFaceOnContext(ctx, INTERNAL_SIZE);
+        browIdx = picked.b;
+        eyeIdx = picked.e;
+        mouthIdx = picked.m;
+        const randomBody = AVATAR_BODY_COLORS[Math.floor(Math.random() * AVATAR_BODY_COLORS.length)];
+        updateBodyColor(randomBody);
+    });
+
+    // Körperfarben
     AVATAR_BODY_COLORS.forEach(c => {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -290,7 +382,7 @@ function createAvatarEditor(containerEl, opts = {}) {
         colorGrid.appendChild(btn);
     });
 
-    // Populate pen colors
+    // Stiftfarben
     AVATAR_PEN_COLORS.forEach(p => {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -309,7 +401,7 @@ function createAvatarEditor(containerEl, opts = {}) {
         penColorsEl.appendChild(btn);
     });
 
-    // Populate brush sizes
+    // Pinselgrößen
     AVATAR_BRUSH_SIZES.forEach(b => {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -347,13 +439,7 @@ function createAvatarEditor(containerEl, opts = {}) {
         notifyChange();
     });
 
-    randomBtn.addEventListener("click", () => {
-        pushUndo();
-        drawRandomFaceOnContext(ctx, INTERNAL_SIZE);
-        notifyChange();
-    });
-
-    // Pointer drawing on canvas
+    // Freihand-Zeichnen direkt auf dem Charakter
     function getCanvasPoint(e) {
         const rect = canvas.getBoundingClientRect();
         return {
@@ -408,7 +494,7 @@ function createAvatarEditor(containerEl, opts = {}) {
     canvas.addEventListener("pointerup", finishStroke);
     canvas.addEventListener("pointercancel", finishStroke);
 
-    // Initialize face
+    // Initiales Gesicht
     if (isSafeAvatarDataUrl(opts.initialFace)) {
         const img = new Image();
         img.onload = () => {
@@ -417,14 +503,15 @@ function createAvatarEditor(containerEl, opts = {}) {
         };
         img.src = opts.initialFace.trim();
     } else {
-        drawRandomFaceOnContext(ctx, INTERNAL_SIZE);
+        const picked = drawRandomFaceOnContext(ctx, INTERNAL_SIZE);
+        browIdx = picked.b;
+        eyeIdx = picked.e;
+        mouthIdx = picked.m;
     }
 
     function exportFaceDataUrl() {
         let url = canvas.toDataURL("image/png");
-        if (url.length > 32000) {
-            url = canvas.toDataURL("image/webp", 0.9);
-        }
+        if (url.length > 32000) url = canvas.toDataURL("image/webp", 0.9);
         if (url.length > 32000) {
             const out = document.createElement("canvas");
             out.width = 140;
@@ -437,6 +524,15 @@ function createAvatarEditor(containerEl, opts = {}) {
 
     return {
         getColor: () => bodyColor,
-        getFaceDataUrl: exportFaceDataUrl
+        getFaceDataUrl: exportFaceDataUrl,
+        setHostCrown: (show) => {
+            if (crownPreview) crownPreview.style.display = show ? "block" : "none";
+        },
+        setPreviewName: (name) => {
+            if (!namePreview) return;
+            const clean = (name || "").trim();
+            namePreview.textContent = clean;
+            namePreview.style.display = clean ? "inline-flex" : "none";
+        }
     };
 }

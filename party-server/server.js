@@ -5,7 +5,7 @@ import { checkForUpdate, setActiveChannel, triggerWebhookUpdate, verifyUpdateAut
 
 const PORT = parseInt(process.env.PORT || '3001', 10);
 
-const SOLO_ROOM_TTL_MS = 60000; // 60 seconds for unused rooms with <= 1 player
+const SOLO_ROOM_TTL_MS = 300000; // 5 minutes for unused rooms with <= 1 player
 const MAX_WS_PAYLOAD = 64 * 1024; // 64 KiB – reicht für 32-KB-Avatar + JSON, verhindert 100-MiB-DoS
 const MAX_ROOMS = 200;
 const MAX_PLAYERS_PER_ROOM = 32;

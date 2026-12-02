@@ -357,10 +357,32 @@ function showWelcomeOverlay(opts = {}) {
     }
 
     if (picker) {
+        const glowEl = document.getElementById("welcomeStudioGlow");
+        if (glowEl) glowEl.style.background = chosenColor;
         welcomeAvatarEditor = createAvatarEditor(picker, {
             initialColor: chosenColor,
-            initialFace: chosenFace
+            initialFace: chosenFace,
+            onChange: ({ color }) => {
+                if (glowEl && color) glowEl.style.background = color;
+            }
         });
+        if (welcomeAvatarEditor) {
+            welcomeAvatarEditor.setPreviewName(nameInput ? nameInput.value : "");
+            if (nameInput && !nameInput._previewBound) {
+                nameInput._previewBound = true;
+                nameInput.addEventListener("input", () => {
+                    if (welcomeAvatarEditor) welcomeAvatarEditor.setPreviewName(nameInput.value);
+                });
+            }
+            const createBtn = document.getElementById("btnWelcomeCreate");
+            if (createBtn && !createBtn._crownBound) {
+                createBtn._crownBound = true;
+                createBtn.addEventListener("mouseenter", () => welcomeAvatarEditor && welcomeAvatarEditor.setHostCrown(true));
+                createBtn.addEventListener("mouseleave", () => welcomeAvatarEditor && welcomeAvatarEditor.setHostCrown(false));
+                createBtn.addEventListener("focus", () => welcomeAvatarEditor && welcomeAvatarEditor.setHostCrown(true));
+                createBtn.addEventListener("blur", () => welcomeAvatarEditor && welcomeAvatarEditor.setHostCrown(false));
+            }
+        }
     }
 
     if (mode === "direct" && ROOM_CODE) {
@@ -436,18 +458,22 @@ function updateExpiryAnimations() {
         }
     });
 
-    // 2. Update active room solo banner
+    // 2. Update active room solo banner (erst in den letzten 30s einblenden, damit kein Stress entsteht)
     const banner = document.getElementById("soloRoomExpiryBanner");
     if (banner) {
         if (currentRoomExpiresAt && partyState.players.length <= 1) {
             hasActiveCountdown = true;
             const remMs = Math.max(0, currentRoomExpiresAt - now);
-            const pct = Math.max(0, Math.min(100, (remMs / currentRoomTtlMs) * 100));
-            banner.style.display = "flex";
-            const secSpan = document.getElementById("soloRoomExpirySec");
-            if (secSpan) secSpan.innerText = `${Math.ceil(remMs / 1000)}s`;
-            const barEl = document.getElementById("soloRoomExpiryBar");
-            if (barEl) barEl.style.width = `${pct}%`;
+            if (remMs <= 30000) {
+                const pct = Math.max(0, Math.min(100, (remMs / 30000) * 100));
+                banner.style.display = "flex";
+                const secSpan = document.getElementById("soloRoomExpirySec");
+                if (secSpan) secSpan.innerText = `${Math.ceil(remMs / 1000)}s`;
+                const barEl = document.getElementById("soloRoomExpiryBar");
+                if (barEl) barEl.style.width = `${pct}%`;
+            } else {
+                banner.style.display = "none";
+            }
         } else {
             banner.style.display = "none";
         }
@@ -520,7 +546,7 @@ window.refreshOpenRooms = async function() {
                             <div style="display: flex; flex-direction: column; gap: 2px;">
                                 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                                     <strong style="font-family: monospace; font-size: 0.95rem; letter-spacing: 0.08em;">#${escapeHtml(r.code)}</strong>
-                                    <span class="open-room-host-chip" style="font-size: 0.78rem; color: var(--ink-light); display: inline-flex; align-items: center; gap: 4px;">👑 ${renderAvatarHtml(r.hostAvatar, r.hostColor, "treffen-avatar-xs")} ${escapeHtml(r.hostName || 'Host')}</span>
+                                    <span class="open-room-host-chip" style="font-size: 0.78rem; color: var(--ink-light); display: inline-flex; align-items: center; gap: 4px;">${renderAvatarHtml(r.hostAvatar, r.hostColor, "treffen-avatar-xs", true)} ${escapeHtml(r.hostName || 'Host')}</span>
                                     ${expiryBadge}
                                 </div>
                                 <span style="font-size: 0.75rem; color: var(--ink-light); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">👥 ${Number(r.playerCount) || 0} Spieler: ${playersText}</span>
@@ -877,14 +903,14 @@ function updateHeaderUserBadge() {
     const nameEl = document.getElementById("userNameDisplay");
     const roleEl = document.getElementById("userRoleDisplay");
 
-    if (avatarEl) avatarEl.innerHTML = renderAvatarHtml(partyState.currentUser.avatar, partyState.currentUser.color);
+    if (avatarEl) avatarEl.innerHTML = renderAvatarHtml(partyState.currentUser.avatar, partyState.currentUser.color, "", !!partyState.isHost);
     if (nameEl) nameEl.innerText = partyState.currentUser.name;
     if (roleEl) {
         if (partyState.currentUser.isHost) {
-            roleEl.innerText = "👑 Party-Host";
+            roleEl.innerText = "Party-Host";
             roleEl.className = "user-role host";
         } else {
-            roleEl.innerText = "🎮 Mitspieler";
+            roleEl.innerText = "Mitspieler";
             roleEl.className = "user-role";
         }
     }
@@ -1289,6 +1315,9 @@ window.openProfileModal = function() {
             initialColor: partyState.currentUser.color,
             initialFace: partyState.currentUser.avatar
         });
+        if (profileAvatarEditor) {
+            profileAvatarEditor.setHostCrown(!!partyState.isHost);
+        }
     }
 
     modal.style.display = "flex";

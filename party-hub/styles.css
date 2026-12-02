@@ -3110,3 +3110,533 @@ body {
     flex-shrink: 0;
     cursor: pointer;
 }
+
+
+/* ==========================================================================
+ * Treffen Welcome Clean Redesign + Host Crown on Avatar (Zero-Emoji UI)
+ * ========================================================================== */
+.treffen-avatar {
+    position: relative;
+}
+.treffen-avatar-crown {
+    position: absolute;
+    inset: -2% 0 auto 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 4;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
+.ae-crown-preview {
+    position: absolute;
+    inset: -10% 0 auto 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 5;
+    animation: crownPop 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes crownPop {
+    from { opacity: 0; transform: translateY(-8px) scale(0.85); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.ae-name-preview {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: var(--ink);
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ae-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+.ae-preset-btn {
+    padding: 4px 9px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--ink);
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+}
+.ae-preset-btn:hover {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.55);
+}
+
+.ae-actions {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+}
+.ae-tool-btn {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px 9px !important;
+    font-size: 0.76rem !important;
+    border-radius: 9px !important;
+    border: 1px solid rgba(148, 163, 184, 0.25) !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    box-shadow: none !important;
+}
+.ae-tool-btn:hover {
+    background: rgba(255, 255, 255, 0.12) !important;
+}
+.ae-tool-btn.active {
+    background: rgba(56, 189, 248, 0.22) !important;
+    border-color: #38bdf8 !important;
+    color: #e0f2fe !important;
+}
+
+/* Weniger Box-in-Box in der Welcome Card */
+.welcome-card.welcome-clean {
+    border: 1px solid rgba(56, 189, 248, 0.26) !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important;
+}
+.welcome-brand-mark {
+    width: 46px;
+    height: 46px;
+    margin: 0 auto 10px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(16, 185, 129, 0.22));
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #7dd3fc;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.welcome-clean .welcome-profile-section {
+    background: rgba(255, 255, 255, 0.03) !important;
+    border: 1px solid rgba(148, 163, 184, 0.14) !important;
+    box-shadow: none !important;
+    border-radius: 14px;
+}
+.welcome-clean .avatar-editor {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 4px 0 0 !important;
+}
+.welcome-clean #welcomeNicknameInput,
+.welcome-clean #welcomeCodeInput {
+    box-shadow: none !important;
+    border: 1.5px solid rgba(148, 163, 184, 0.28) !important;
+    background: rgba(15, 23, 42, 0.55) !important;
+}
+.welcome-clean #welcomeNicknameInput:focus,
+.welcome-clean #welcomeCodeInput:focus {
+    border-color: #38bdf8 !important;
+}
+
+/* Schärferer Kontrast auf dem Haupt-CTA (dunkler Text auf Neongrün) */
+.welcome-clean .btn-welcome-create {
+    color: #052e1c !important;
+    box-shadow: 0 8px 24px rgba(16, 185, 129, 0.28) !important;
+}
+.welcome-clean .btn-welcome-create .btn-welcome-title {
+    color: #052e1c !important;
+}
+.welcome-clean .btn-welcome-create .btn-welcome-desc {
+    color: rgba(5, 46, 28, 0.78) !important;
+}
+.welcome-clean .btn-welcome-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #052e1c;
+}
+.welcome-clean .btn-welcome-join {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+/* Offene Party-Räume kompakter & mit pulsierendem Statuspunkt */
+.welcome-open-rooms { margin-top: 6px; text-align: left; }
+.welcome-open-rooms-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+}
+.welcome-open-rooms-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: var(--ink-light);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+.live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6);
+    animation: livePulse 2s infinite;
+}
+@keyframes livePulse {
+    0%   { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); }
+    70%  { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+}
+.welcome-refresh-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: none;
+    border: none;
+    color: var(--ink-light);
+    font-size: 0.76rem;
+    cursor: pointer;
+    font-weight: 700;
+}
+.welcome-refresh-btn:hover { color: var(--ink); }
+.welcome-open-rooms-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 140px;
+    overflow-y: auto;
+}
+.welcome-empty-rooms {
+    font-size: 0.82rem;
+    color: var(--ink-light);
+    text-align: center;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+}
+
+
+/* ==========================================================================
+ * Welcome Studio Split (Variante B, poliert für Desktop)
+ * ========================================================================== */
+.welcome-card.welcome-split {
+    max-width: 860px !important;
+    width: min(94vw, 860px) !important;
+    padding: 24px !important;
+    display: grid !important;
+    grid-template-columns: 360px 1fr;
+    gap: 24px;
+    align-items: stretch;
+    text-align: left !important;
+}
+@media (max-width: 820px) {
+    .welcome-card.welcome-split {
+        grid-template-columns: 1fr;
+        max-width: 480px !important;
+        padding: 18px !important;
+        gap: 16px;
+    }
+}
+
+.welcome-studio-col {
+    position: relative;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 16px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.welcome-studio-glow {
+    position: absolute;
+    top: -40px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 240px;
+    height: 150px;
+    border-radius: 50%;
+    background: #3b82f6;
+    filter: blur(65px);
+    opacity: 0.22;
+    pointer-events: none;
+    transition: background 0.25s ease;
+}
+.welcome-col-label {
+    position: relative;
+    z-index: 2;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-light);
+    text-align: center;
+}
+
+/* Im Studio-Split stapelt sich der Avatar-Editor vertikal: große Bühne oben, Tools sauber darunter */
+.welcome-split .avatar-editor {
+    position: relative;
+    z-index: 2;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 14px !important;
+    padding: 0 !important;
+}
+.welcome-split .avatar-editor-stage {
+    width: 168px !important;
+    height: 168px !important;
+    border-radius: 22px !important;
+    border: 2px solid rgba(255, 255, 255, 0.22) !important;
+    background: rgba(15, 23, 42, 0.65) !important;
+}
+.welcome-split .avatar-editor-controls {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.welcome-split .ae-color-grid {
+    display: grid !important;
+    grid-template-columns: repeat(7, 1fr) !important;
+    row-gap: 12px !important;
+    column-gap: 8px !important;
+    padding: 4px 2px !important;
+    justify-items: center;
+}
+.welcome-split .ae-color-swatch.selected {
+    transform: scale(1.06) !important;
+}
+.welcome-split .ae-actions {
+    justify-content: space-between;
+}
+.welcome-split .ae-tool-btn {
+    flex: 1;
+}
+
+.welcome-action-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 14px;
+}
+.welcome-header-left {
+    text-align: left !important;
+    margin-bottom: 2px !important;
+}
+.welcome-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.welcome-brand-row .welcome-brand-mark {
+    margin: 0 !important;
+    flex-shrink: 0;
+}
+.welcome-brand-row .welcome-title {
+    margin: 0 !important;
+    font-size: 1.45rem !important;
+    line-height: 1.15;
+}
+.welcome-brand-row .welcome-subtitle {
+    margin: 3px 0 0 !important;
+    font-size: 0.86rem !important;
+}
+
+
+/* ==========================================================================
+ * Kompakte Pfeile, Mix-FAB oben rechts, Crown-Overflow & Kontrast-Fixes
+ * ========================================================================== */
+.welcome-clean,
+.welcome-clean .welcome-title,
+.welcome-clean .welcome-field label,
+.welcome-clean .welcome-join-label,
+.welcome-clean .ae-tool-btn,
+.welcome-clean .ae-name-preview {
+    color: #f8fafc !important;
+}
+.welcome-clean .welcome-subtitle,
+.welcome-clean .welcome-col-label,
+.welcome-clean .ae-label,
+.welcome-clean .avatar-editor-hint,
+.welcome-clean .welcome-divider span {
+    color: #94a3b8 !important;
+}
+.welcome-clean input[type="text"] {
+    color: #f8fafc !important;
+    background: rgba(15, 23, 42, 0.72) !important;
+    border: 1.5px solid rgba(148, 163, 184, 0.3) !important;
+    box-shadow: none !important;
+}
+.welcome-clean input[type="text"]::placeholder {
+    color: rgba(148, 163, 184, 0.65) !important;
+}
+.welcome-clean input[type="text"]:focus {
+    border-color: #38bdf8 !important;
+}
+
+/* Avatar-Bühne + kompakte Pfeile + Mix-FAB oben rechts */
+.ae-stage-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+.ae-arrow-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 122px;
+}
+.ae-arrow-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(255, 255, 255, 0.05);
+    color: #cbd5e1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.1s ease, background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.ae-arrow-btn:hover {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: rgba(56, 189, 248, 0.65);
+    color: #ffffff;
+    transform: scale(1.08);
+}
+.ae-arrow-btn:active { transform: scale(0.94); }
+
+.ae-stage-frame {
+    position: relative;
+    overflow: visible;
+    margin-top: 10px;
+}
+.ae-stage-frame .ae-crown-preview {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 7;
+}
+.ae-random-fab {
+    position: absolute;
+    right: -11px;
+    top: -11px;
+    z-index: 9;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(148, 163, 184, 0.4);
+    background: #182036;
+    color: #e2e8f0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    transition: transform 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.ae-random-fab:hover {
+    transform: scale(1.06);
+    border-color: #38bdf8;
+    color: #38bdf8;
+}
+
+/* Host-Krone in Lobby-Spielerliste darf leicht über den Avatar-Kreis ragen */
+.slot-avatar,
+.user-avatar-badge {
+    overflow: visible !important;
+}
+.slot-avatar .treffen-avatar,
+.user-avatar-badge .treffen-avatar {
+    overflow: visible !important;
+}
+.slot-avatar .treffen-avatar-body,
+.user-avatar-badge .treffen-avatar-body {
+    border-radius: 50%;
+    overflow: hidden;
+}
+
+
+/* ==========================================================================
+ * Profile Modal – aligned mit Welcome-Editor (sauberes 7x2 Grid, kein Überlauf)
+ * ========================================================================== */
+.profile-modal-card {
+    max-width: 630px !important;
+    width: min(94vw, 630px) !important;
+    border: 1px solid rgba(56, 189, 248, 0.26) !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important;
+}
+.profile-modal-card .avatar-editor {
+    background: rgba(255, 255, 255, 0.03) !important;
+    border: 1px solid rgba(148, 163, 184, 0.16) !important;
+    border-radius: 16px !important;
+    padding: 16px !important;
+    gap: 20px !important;
+    align-items: center !important;
+    box-shadow: none !important;
+}
+.profile-modal-card .avatar-editor-stage {
+    width: 152px !important;
+    height: 152px !important;
+    border-radius: 20px !important;
+    border: 2px solid rgba(255, 255, 255, 0.22) !important;
+    background: rgba(15, 23, 42, 0.65) !important;
+    box-shadow: none !important;
+}
+.profile-modal-card .avatar-editor-controls {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.profile-modal-card .ae-color-grid {
+    display: grid !important;
+    grid-template-columns: repeat(7, 1fr) !important;
+    row-gap: 11px !important;
+    column-gap: 6px !important;
+    padding: 4px 2px !important;
+    justify-items: center;
+}
+.profile-modal-card .ae-color-swatch.selected {
+    transform: scale(1.06) !important;
+}
+.profile-modal-card .ae-pen-colors {
+    display: grid !important;
+    grid-template-columns: repeat(8, 1fr) !important;
+    gap: 5px !important;
+    justify-items: center;
+}
+.profile-modal-card .ae-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+}
+.profile-modal-card .ae-tool-btn {
+    flex: 1 1 auto;
+    padding: 6px 8px !important;
+    font-size: 0.74rem !important;
+    white-space: nowrap;
+}
