@@ -1,11 +1,17 @@
 import http from 'http';
 import crypto from 'crypto';
 import { WebSocketServer, WebSocket } from 'ws';
-import { checkForUpdate, setActiveChannel, triggerWebhookUpdate, verifyHubHostTicket } from './updater.js';
+import { checkForUpdate, setActiveChannel, triggerWebhookUpdate, verifyUpdateAuth } from './updater.js';
 
 const PORT = parseInt(process.env.PORT || '3001', 10);
 
 const SOLO_ROOM_TTL_MS = 60000; // 60 seconds for unused rooms with <= 1 player
+const MAX_WS_PAYLOAD = 64 * 1024; // 64 KiB – reicht für 32-KB-Avatar + JSON, verhindert 100-MiB-DoS
+const MAX_ROOMS = 200;
+const MAX_PLAYERS_PER_ROOM = 32;
+const MAX_GAME_SETTINGS_BYTES = 4096;
+const WS_PING_INTERVAL_MS = 30000;
+const LOBBY_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 // Spiel-Tickets: signierter Nachweis für Spiele (z. B. Monopoly), wer im Hub-Raum Host ist.
 // Gleicher Schlüssel muss im Spiel gesetzt sein (siehe games/monopoly/server/auth.py, packages/tabletop-server).
@@ -73,7 +79,7 @@ class Room {
         this.activeModalGameId = null;
         this.activeGame = null;
         this.history = []; // gestartete Spiele dieses Raums: { gameId, startedAt } (neueste zuletzt)
-        this.gameSettings = {};
+        this.gameSettings = Object.create(null);
         this.hostId = null;
         this.creatorId = null;
         this.hostTransferred = false;
@@ -93,7 +99,11 @@ class Room {
     }
 
     addPlayer(user, ws, secret) {
-        if (!user || typeof user.id !== 'string' || !user.id || user.id.length > 64) return false;
+        if (!user || typeof user.id !== 'string' || !user.id || user.id.length > 64) return 'invalid-id';
+        if (!this.players.has(user.id) && this.players.size >= MAX_PLAYERS_PER_ROOM) {
+            console.warn(`[Room ${this.code}] Rejected JOIN for ${user.id}: room full (${MAX_PLAYERS_PER_ROOM})`);
+            return 'room-full';
+        }
 
         // Eine Spieler-ID gehört dem Browser, der sie zuerst benutzt hat.
         // Verhindert, dass jemand die (im Roster sichtbare) Host-ID übernimmt.
@@ -101,7 +111,7 @@ class Room {
         if (this.secrets.has(user.id)) {
             if (this.secrets.get(user.id) !== clientSecret) {
                 console.warn(`[Room ${this.code}] Rejected JOIN for ${user.id}: secret mismatch`);
-                return false;
+                return 'id-in-use';
             }
         } else {
             this.secrets.set(user.id, clientSecret);
@@ -476,31 +486,47 @@ function serveAvatar(req, res, pathname) {
 function readJsonBody(req, maxBytes = 16384) {
     return new Promise((resolve, reject) => {
         let size = 0;
+        let tooLarge = false;
         const chunks = [];
         req.on('data', chunk => {
+            if (tooLarge) return;
             size += chunk.length;
             if (size > maxBytes) {
-                reject(new Error('Request body too large'));
-                req.destroy();
+                tooLarge = true;
+                chunks.length = 0;
                 return;
             }
             chunks.push(chunk);
         });
         req.on('end', () => {
+            if (tooLarge) {
+                const err = new Error('Request body too large');
+                err.code = 'PAYLOAD_TOO_LARGE';
+                return reject(err);
+            }
             const raw = Buffer.concat(chunks).toString('utf8').trim();
             if (!raw) return resolve({});
-            try { resolve(JSON.parse(raw)); } catch { reject(new Error('Invalid JSON')); }
+            try { resolve(JSON.parse(raw)); } catch {
+                const err = new Error('Invalid JSON');
+                err.code = 'INVALID_JSON';
+                reject(err);
+            }
         });
         req.on('error', reject);
     });
 }
 
-function sendJson(res, status, data) {
-    res.writeHead(status, {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': '*'
-    });
+function sendJson(res, status, data, { allowCors = false } = {}) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (allowCors) headers['Access-Control-Allow-Origin'] = '*';
+    res.writeHead(status, headers);
     res.end(JSON.stringify(data));
+}
+
+function isActiveRoomHost(payload) {
+    if (!payload || !payload.room || !payload.pid) return false;
+    const room = rooms.get(String(payload.room).toUpperCase());
+    return Boolean(room && room.hostId === payload.pid && room.players.has(payload.pid));
 }
 
 function extractBearerToken(req) {
@@ -514,11 +540,13 @@ const server = http.createServer(async (req, res) => {
     try {
         const reqUrl = new URL(req.url, 'http://localhost');
         if (req.method === 'OPTIONS') {
-            res.writeHead(204, {
-                'Access-Control-Allow-Origin': '*',
+            const isUpdatePath = reqUrl.pathname.startsWith('/update/') || reqUrl.pathname.startsWith('/party-ws/update/');
+            const headers = {
                 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
                 'Access-Control-Allow-Headers': 'Content-Type, Authorization'
-            });
+            };
+            if (!isUpdatePath) headers['Access-Control-Allow-Origin'] = '*';
+            res.writeHead(204, headers);
             res.end();
             return;
         }
@@ -532,7 +560,13 @@ const server = http.createServer(async (req, res) => {
         }
         if (req.method === 'POST' && (reqUrl.pathname === '/update/channel' || reqUrl.pathname === '/party-ws/update/channel')) {
             const body = await readJsonBody(req);
-            const auth = verifyHubHostTicket(extractBearerToken(req) || body.ticket, TICKET_SECRET);
+            const auth = verifyUpdateAuth({
+                bearer: extractBearerToken(req),
+                bodyTicket: body.ticket,
+                bodyAdminToken: body.adminToken,
+                ticketSecret: TICKET_SECRET,
+                isActiveHost: isActiveRoomHost
+            });
             if (!auth.ok) {
                 sendJson(res, 403, { error: auth.error });
                 return;
@@ -548,7 +582,13 @@ const server = http.createServer(async (req, res) => {
         }
         if (req.method === 'POST' && (reqUrl.pathname === '/update/apply' || reqUrl.pathname === '/party-ws/update/apply')) {
             const body = await readJsonBody(req);
-            const auth = verifyHubHostTicket(extractBearerToken(req) || body.ticket, TICKET_SECRET);
+            const auth = verifyUpdateAuth({
+                bearer: extractBearerToken(req),
+                bodyTicket: body.ticket,
+                bodyAdminToken: body.adminToken,
+                ticketSecret: TICKET_SECRET,
+                isActiveHost: isActiveRoomHost
+            });
             if (!auth.ok) {
                 sendJson(res, 403, { error: auth.error });
                 return;
@@ -579,14 +619,24 @@ const server = http.createServer(async (req, res) => {
                     });
                 }
             }
-            res.writeHead(200, {
-                'Content-Type': 'application/json',
-                'Access-Control-Allow-Origin': '*'
-            });
-            res.end(JSON.stringify({ rooms: activeRooms }));
+            sendJson(res, 200, { rooms: activeRooms }, { allowCors: true });
             return;
         }
-    } catch (e) {}
+    } catch (e) {
+        if (e && e.code === 'PAYLOAD_TOO_LARGE') {
+            sendJson(res, 413, { error: 'Request body too large' });
+            return;
+        }
+        if (e && e.code === 'INVALID_JSON') {
+            sendJson(res, 400, { error: 'Invalid JSON' });
+            return;
+        }
+        console.error('HTTP request error:', e);
+        if (!res.headersSent) {
+            sendJson(res, 500, { error: 'Internal server error' });
+        }
+        return;
+    }
 
     if (req.url === '/health' || req.url === '/') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -602,9 +652,24 @@ const server = http.createServer(async (req, res) => {
 });
 
 // WebSocket Server
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ server, maxPayload: MAX_WS_PAYLOAD });
+
+// Tote TCP-Verbindungen zuverlässig erkennen und aufräumen
+setInterval(() => {
+    for (const ws of wss.clients) {
+        if (ws.isAlive === false) {
+            ws.terminate();
+            continue;
+        }
+        ws.isAlive = false;
+        try { ws.ping(); } catch {}
+    }
+}, WS_PING_INTERVAL_MS).unref?.();
 
 wss.on('connection', (ws, req) => {
+    ws.isAlive = true;
+    ws.on('pong', () => { ws.isAlive = true; });
+
     const url = new URL(req.url, 'http://localhost');
     const roomCode = (url.searchParams.get('room') || 'DEFAULT').toUpperCase();
     // Raumcodes werden in /rooms öffentlich gelistet → nur harmlose Zeichen zulassen
@@ -612,9 +677,14 @@ wss.on('connection', (ws, req) => {
         ws.close(1008, 'invalid room code');
         return;
     }
+    if (!rooms.has(roomCode) && rooms.size >= MAX_ROOMS) {
+        ws.close(1013, 'room limit reached');
+        return;
+    }
     const room = getOrCreateRoom(roomCode);
 
     ws.on('message', (message) => {
+        ws.isAlive = true;
         try {
             const data = JSON.parse(message.toString());
             if (!data || !data.type) return;
@@ -626,11 +696,13 @@ wss.on('connection', (ws, req) => {
             }
 
             switch (data.type) {
-                case 'JOIN':
-                    if (!room.addPlayer(data.user, ws, data.secret) && ws.readyState === WebSocket.OPEN) {
-                        ws.send(JSON.stringify({ type: 'JOIN_REJECTED', reason: 'id-in-use' }));
+                case 'JOIN': {
+                    const joinRes = room.addPlayer(data.user, ws, data.secret);
+                    if (joinRes !== true && ws.readyState === WebSocket.OPEN) {
+                        ws.send(JSON.stringify({ type: 'JOIN_REJECTED', reason: typeof joinRes === 'string' ? joinRes : 'id-in-use' }));
                     }
                     break;
+                }
 
                 case 'UPDATE_USER':
                     room.updateUser(senderId, data.user);
@@ -655,15 +727,18 @@ wss.on('connection', (ws, req) => {
                         console.warn(`[Room ${room.code}] Non-host tried to open game modal.`);
                         break;
                     }
+                    if (!KNOWN_GAME_IDS.includes(data.gameId)) break;
+                    const lobbyId = (typeof data.lobbyId === 'string' && LOBBY_ID_RE.test(data.lobbyId)) ? data.lobbyId : null;
                     room.activeModalGameId = data.gameId;
-                    if (data.lobbyId) {
-                        room.activeLobbyId = data.lobbyId;
+                    if (lobbyId) {
+                        room.activeLobbyId = lobbyId;
                     }
+                    const sender = room.players.get(senderId);
                     room.broadcast({
                         type: 'OPEN_GAME_MODAL',
                         gameId: data.gameId,
-                        lobbyId: data.lobbyId || null,
-                        initiatedBy: data.initiatedBy
+                        lobbyId,
+                        initiatedBy: sender ? sender.name : 'Host'
                     }, ws);
                     break;
                 }
@@ -682,12 +757,17 @@ wss.on('connection', (ws, req) => {
                         console.warn(`[Room ${room.code}] Non-host tried to update game settings.`);
                         break;
                     }
-                    if (!room.gameSettings) room.gameSettings = {};
-                    room.gameSettings[data.gameId] = data.settings;
+                    if (!KNOWN_GAME_IDS.includes(data.gameId)) break;
+                    if (!data.settings || typeof data.settings !== 'object' || Array.isArray(data.settings)) break;
+                    const serialized = JSON.stringify(data.settings);
+                    if (serialized.length > MAX_GAME_SETTINGS_BYTES) break;
+                    const safeSettings = JSON.parse(serialized);
+                    if (!room.gameSettings) room.gameSettings = Object.create(null);
+                    room.gameSettings[data.gameId] = safeSettings;
                     room.broadcast({
                         type: 'GAME_SETTINGS_SYNC',
                         gameId: data.gameId,
-                        settings: data.settings
+                        settings: safeSettings
                     }, ws);
                     break;
                 }
@@ -726,7 +806,7 @@ wss.on('connection', (ws, req) => {
                         break;
                     }
                     if (!KNOWN_GAME_IDS.includes(data.gameId)) break;
-                    const lobbyId = (typeof data.lobbyId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(data.lobbyId)) ? data.lobbyId : null;
+                    const lobbyId = (typeof data.lobbyId === "string" && LOBBY_ID_RE.test(data.lobbyId)) ? data.lobbyId : null;
                     room.activeGame = { gameId: data.gameId, lobbyId };
                     room.history.push({ gameId: data.gameId, startedAt: Date.now() });
                     if (room.history.length > HISTORY_LIMIT) room.history.splice(0, room.history.length - HISTORY_LIMIT);
@@ -752,6 +832,7 @@ wss.on('connection', (ws, req) => {
                 }
 
                 case 'EXTEND_ROOM_TTL': {
+                    if (!senderId) break;
                     room.updateExpiryTimer(true);
                     room.broadcastRoster();
                     break;
@@ -773,7 +854,7 @@ wss.on('connection', (ws, req) => {
                 }
 
                 case 'SLOT_MODAL_SYNC': {
-                    if (room.isSenderHost(ws)) {
+                    if (room.isSenderHost(ws) && (data.action === 'open' || data.action === 'close')) {
                         room.broadcast({
                             type: 'SLOT_MODAL_SYNC',
                             action: data.action
@@ -783,11 +864,11 @@ wss.on('connection', (ws, req) => {
                 }
 
                 case 'SLOT_SPIN_START': {
-                    if (room.isSenderHost(ws)) {
+                    if (room.isSenderHost(ws) && KNOWN_GAME_IDS.includes(data.winningGameId)) {
                         room.broadcast({
                             type: 'SLOT_SPIN_START',
                             winningGameId: data.winningGameId,
-                            spinId: data.spinId
+                            spinId: Number.isFinite(data.spinId) ? data.spinId : Date.now()
                         }, ws);
                     }
                     break;

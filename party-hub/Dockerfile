@@ -12,8 +12,12 @@ RUN chmod +x /docker-entrypoint.d/40-enable-ssl.sh /docker-entrypoint.d/15-treff
     && mkdir -p /etc/nginx/ssl-enabled \
     && echo 'resolver 127.0.0.11 valid=10s ipv6=off;' > /etc/nginx/treffen-resolver.conf
 
-# Copy all static assets into Nginx webroot
+# Copy static web assets into Nginx webroot (ohne Tests, Dockerfiles, Nginx-Konfigs oder Skripte)
 COPY . /usr/share/nginx/html
+RUN rm -rf /usr/share/nginx/html/tests \
+    /usr/share/nginx/html/Dockerfile \
+    /usr/share/nginx/html/*.conf \
+    /usr/share/nginx/html/*.sh
 
 EXPOSE 80
 

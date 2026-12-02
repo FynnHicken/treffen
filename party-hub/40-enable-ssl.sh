@@ -4,6 +4,10 @@
 set -e
 
 SSL_DOMAIN="${SSL_DOMAIN:-treffen.ddns.net}"
+if ! printf '%s' "$SSL_DOMAIN" | grep -Eq '^[A-Za-z0-9.-]+$'; then
+    echo "40-enable-ssl: ungültige SSL_DOMAIN '${SSL_DOMAIN}' – übersprungen" >&2
+    exit 1
+fi
 CERT_DIR="/etc/letsencrypt/live/${SSL_DOMAIN}"
 TARGET="/etc/nginx/ssl-enabled/treffen-ssl.conf"
 

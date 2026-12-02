@@ -207,3 +207,78 @@ test('Avatar als SVG: Farbe + gemaltes Gesicht, unbekannte Spieler 404, ETag', a
     assert.equal((await fetch(`http://127.0.0.1:${port}/party-ws/avatar/R9/..%2Fx.svg`)).status, 404);
     ws.close();
 });
+
+test('Payload-Validierung: GAME_SETTINGS_UPDATE, OPEN_GAME_MODAL, SLOT_* und maxPayload', async () => {
+    const a = await client('R10', 'alice', 'secret-a', 'Alice');
+    const b = await client('R10', 'bob', 'secret-b', 'Bob');
+    await Promise.all([a.waitFor(rosterWith(2)), b.waitFor(rosterWith(2))]);
+    b.clear();
+
+    // Unbekanntes Spiel & Prototype-Pollution-Schlüssel werden ignoriert
+    a.send({ type: 'GAME_SETTINGS_UPDATE', gameId: '__proto__', settings: { polluted: true } });
+    a.send({ type: 'GAME_SETTINGS_UPDATE', gameId: 'gibtsnicht', settings: { x: 1 } });
+    a.send({ type: 'GAME_SETTINGS_UPDATE', gameId: 'skribbol', settings: { big: 'x'.repeat(5000) } });
+    a.send({ type: 'OPEN_GAME_MODAL', gameId: 'gibtsnicht', lobbyId: 'abc' });
+    a.send({ type: 'SLOT_MODAL_SYNC', action: 'evil' });
+    a.send({ type: 'SLOT_SPIN_START', winningGameId: 'gibtsnicht' });
+    await sleep(150);
+    assert.equal(b.msgs.length, 0, 'ungültige Nachrichten werden nicht weitergeleitet');
+
+    // Gültiges OPEN_GAME_MODAL übernimmt Namen vom Server, nicht aus der Nachricht
+    a.send({ type: 'OPEN_GAME_MODAL', gameId: 'skribbol', lobbyId: '<bad>', initiatedBy: 'FakeName' });
+    const modal = await b.waitFor(m => m.type === 'OPEN_GAME_MODAL');
+    assert.equal(modal.gameId, 'skribbol');
+    assert.equal(modal.lobbyId, null);
+    assert.equal(modal.initiatedBy, 'Alice');
+
+    // Übergroßer WebSocket-Frame (> 64 KiB) wird abgelehnt (Code 1009)
+    const bigWs = new WebSocket(`ws://127.0.0.1:${port}/?room=R10`);
+    await new Promise(r => bigWs.on('open', r));
+    const closeCode = new Promise(r => bigWs.on('close', c => r(c)));
+    bigWs.send(JSON.stringify({ type: 'HEARTBEAT', pad: 'A'.repeat(70 * 1024) }));
+    assert.equal(await closeCode, 1009);
+
+    a.close(); b.close();
+});
+
+test('HTTP-Fehlercodes & Updater-Auth: 400 bei ungültigem JSON, 413 bei zu großem Body, 403 ohne Host/nach Transfer', async () => {
+    const badJson = await fetch(`http://127.0.0.1:${port}/party-ws/update/channel`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{kaputt'
+    });
+    assert.equal(badJson.status, 400);
+    assert.equal(badJson.headers.get('access-control-allow-origin'), null, 'kein CORS * auf /update/*');
+
+    const tooBig = await fetch(`http://127.0.0.1:${port}/party-ws/update/channel`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pad: 'x'.repeat(20000) })
+    });
+    assert.equal(tooBig.status, 413);
+
+    // Ohne Ticket → 403
+    const noAuth = await fetch(`http://127.0.0.1:${port}/party-ws/update/channel`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channel: 'upstream' })
+    });
+    assert.equal(noAuth.status, 403);
+
+    // Altes Host-Ticket nach Host-Übergabe wird abgelehnt
+    const a = await client('R11', 'alice');
+    const b = await client('R11', 'bob');
+    await a.waitFor(rosterWith(2));
+    const oldAliceTicket = a.lastRoster().gameTicket;
+    a.send({ type: 'TRANSFER_HOST', targetPlayerId: 'bob' });
+    await b.waitFor(m => m.type === 'HOST_TRANSFERRED' && m.newHostId === 'bob');
+
+    const revoked = await fetch(`http://127.0.0.1:${port}/party-ws/update/channel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${oldAliceTicket}` },
+        body: JSON.stringify({ channel: 'upstream' })
+    });
+    assert.equal(revoked.status, 403);
+
+    a.close(); b.close();
+});
+
+test('verifyHubHostTicket: fail-closed ohne Secret', async () => {
+    const { verifyHubHostTicket } = await import('../updater.js');
+    const res = verifyHubHostTicket('irgendwas.abc', '');
+    assert.equal(res.ok, false);
+});
