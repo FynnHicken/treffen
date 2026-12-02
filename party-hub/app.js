@@ -190,13 +190,25 @@ const partyState = {
     currentUser: null,
     players: [],
     games: {
+        skribbol_v2: {
+            id: "skribbol_v2",
+            title: "Skribbol",
+            icon: "",
+            minPlayers: 1,
+            maxPlayers: 12,
+            desc: "Zeichnen und Raten neu gedacht: Klassisch, Duo & Team-Malen auf einer Leinwand, Draw-Battle mit blindem Ranking, Stille Post und Blur-Kopie.",
+            cover: "assets/cover_skribbol.jpg",
+            minutes: 15,
+            embedUrl: "/skribbol/"
+        },
         skribbol: {
             id: "skribbol",
-            title: "skribbl",
-            icon: "🎨",
+            title: "skribbl (Legacy)",
+            legacy: true,
+            icon: "",
             minPlayers: 2,
             maxPlayers: 12,
-            desc: "Kreatives Zeichnen und Erraten im Freundeskreis. Durch unser neues Framework könnt ihr spannende Custom Modes wählen!",
+            desc: "Klassische Open-Source-Version (wird bald durch Skribbol abgelöst).",
             cover: "assets/cover_skribbol.jpg",
             minutes: 15,
             embedUrl: "/skribbl/"
@@ -284,6 +296,7 @@ const partyState = {
     },
     isVotingActive: false,
     votes: {
+        skribbol_v2: 0,
         skribbol: 0,
         uno: 0,
         codenames: 0,
@@ -2052,7 +2065,9 @@ function gameTicketFragment() {
 
 function getGameUrl(game, lobbyId) {
     const userName = partyState.currentUser ? partyState.currentUser.name : "Gast";
-    if (game.id === "skribbol") {
+    if (game.id === "skribbol_v2") {
+        return `/skribbol/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
+    } else if (game.id === "skribbol") {
         const id = lobbyId || partyState.currentLobbyId;
         const skribblSession = getSkribblUserSession();
         if (id) {
@@ -2091,7 +2106,7 @@ function startGameView(game, lobbyId) {
     const hudStatus = document.getElementById("hudStatus");
     if (hudStatus) hudStatus.innerText = `${partyState.players.length} im Raum`;
 
-    if (game.id === "skribbol" || game.id === "uno" || game.id === "codenames" || game.id === "monopoly" || game.id === "mensch" || game.id === "schach" || game.id === "maumau" || game.id === "price_guess") {
+    if (game.id === "skribbol_v2" || game.id === "skribbol" || game.id === "uno" || game.id === "codenames" || game.id === "monopoly" || game.id === "mensch" || game.id === "schach" || game.id === "maumau" || game.id === "price_guess") {
         iframe.src = getGameUrl(game, lobbyId);
     } else {
         iframe.srcdoc = `
@@ -2246,7 +2261,8 @@ function castVote(gameId) {
 
 const SLOT_GAMES = [
     { id: "uno",         title: "UNO",             icon: "🃏" },
-    { id: "skribbol",    title: "skribbl",         icon: "🎨" },
+    { id: "skribbol_v2", title: "Skribbol",         icon: "" },
+    { id: "skribbol",    title: "skribbl (Legacy)", icon: "" },
     { id: "codenames",   title: "Codenames",       icon: "🕵️‍♂️" },
     { id: "price_guess", title: "Guess The Price", icon: "🏷️" },
     { id: "monopoly",    title: "Monopoly 3D",     icon: "🎩" },

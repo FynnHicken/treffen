@@ -1,0 +1,9 @@
+"""Registriert alle Spielmodi von Skribbol in Anzeige-Reihenfolge."""
+from . import classic      # noqa: F401
+from . import duo_team     # noqa: F401
+from . import imposter     # noqa: F401
+from . import draw_battle  # noqa: F401
+from . import stille_post  # noqa: F401
+from . import blur_copy    # noqa: F401
+from . import klappbild    # noqa: F401
+from . import daumenkino   # noqa: F401

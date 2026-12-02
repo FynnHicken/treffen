@@ -202,6 +202,22 @@ services:
     networks:
       - party-net
 
+  # =========================================================================
+  # Skribbol (Treffen Draw-Engine)
+  # =========================================================================
+  skribbol:
+    build:
+      context: .
+      dockerfile: games/skribbol/Dockerfile
+    container_name: skribbol
+    restart: unless-stopped
+    environment:
+      - TREFFEN_TICKET_SECRET=${TREFFEN_TICKET_SECRET:-}
+    ports:
+      - "8099:8099"
+    networks:
+      - party-net
+
 networks:
   party-net:
     driver: bridge

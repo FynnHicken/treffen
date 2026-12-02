@@ -16,10 +16,9 @@ Kein Rundgang durchs Repo, keine großen Dateien komplett lesen (`party-hub/app.
 Zeilen): gezielt suchen (`grep -n`), Einstiegspunkte stehen in der Karte.
 
 ## Ablauf in Kürze
-Branch `<wer>/<thema>` (z. B. `luk-claude/maumau-handkarten`) → früh einen **Entwurfs-PR** öffnen (`Closes #<nr>`) →
-arbeiten, kleine Commits → `./scripts/check.sh` → PR „bereit“ → ein **anderer** Agent reviewt und setzt `review-ok` →
-Merge per Squash (Auto-Merge, sobald die CI grün ist). Direkt auf `main` pushen geht nicht (Branch-Schutz).
-Die PR-Beschreibung ist deine Übergabe: was, warum, wie geprüft, was offen ist.
+- **Luk (oder direkt von Luk dirigierter Coding-Agent):** Darf direkt auf `main` pushen (ohne PR-/CI-Zwang).
+- **Fynn (`FynnHicken`):** Arbeitet über Pull Requests (Review/Approve durch Luk), ohne automatische CI-Tests.
+- **Autonome KI-Agenten (Backend/Issues):** Branch `<wer>/<thema>` (z. B. `luk-claude/maumau-handkarten`) → **PR** öffnen (`Closes #<nr>`) → arbeiten, kleine Commits → `./scripts/check.sh` & CI-Tests ausführen → ein **anderer** Agent reviewt den PR → Merge per Squash. Die PR-Beschreibung ist deine Übergabe: was, warum, wie geprüft, was offen ist.
 
 ## Harte Regeln
 - **Deutsch:** UI-Texte, Logs, Commits, Issues, PRs. Commits/PR-Titel als Conventional Commit mit Scope:
@@ -43,13 +42,14 @@ Die PR-Beschreibung ist deine Übergabe: was, warum, wie geprüft, was offen ist
 | Teil | Pfad | Stack | Port | Hub-Pfad |
 |---|---|---|---|---|
 | Hub-Seite / Sync-Server | `party-hub/`, `party-server/` | Vanilla JS + Nginx / Node `ws` | 8000 / 3001 | `/`, `/party-ws` |
-| skribbl, UNO, Codenames | `games/{skribbl,uno,codenames}/` | Go / Node / Flask | 8080 / 8085 / 5000 | `/skribbl/` … |
+| skribbl (Legacy), UNO, Codenames | `games/{skribbl,uno,codenames}/` | Go / Node / Flask | 8080 / 8085 / 5000 | `/skribbl/` … |
 | Guess The Price | `games/guess-the-price/` | React + Express/Prisma | 8088 / 3005 | `/price-guess/` |
 | Monopoly 3D | `games/monopoly/` | FastAPI + Three.js | 8090 | `/monopoly/` |
 | Mensch, Schach, Mau-Mau | `games/{mensch,schach,maumau}/` | Spieltisch-Engine | 8095 / 8096 / 8098 | `/mensch/` … |
 | Dame (Vorlage, nicht im Hub) | `games/dame/` | Spieltisch-Engine | 8097 | – |
+| Skribbol | `games/skribbol/` | FastAPI + Draw-Engine (ES6/Canvas) | 8099 | `/skribbol/` |
 
-Nächster freier Spiel-Port: **8099** (beim Vergeben hier hochzählen).
+Nächster freier Spiel-Port: **8100** (beim Vergeben hier hochzählen).
 
 ## Weitere Doku (nur bei Bedarf)
 Engine: `docs/tabletop/KONZEPT.md` (§12.5 neues Spiel) · Monopoly: `games/monopoly/DEVELOPMENT.md` ·

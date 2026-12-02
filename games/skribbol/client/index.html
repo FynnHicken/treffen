@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Skribbol – Treffen</title>
+  <link rel="stylesheet" href="theme.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" id="brandIcon"></div>
+        <div>
+          <div class="brand-title">Skribbol</div>
+          <div class="brand-sub" id="roomBadge">Raum: –</div>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <div id="timerPill" class="timer-pill hidden">
+          <span id="timerIcon"></span>
+          <span id="timerText">60</span>
+        </div>
+        <div id="wordHintBar" class="word-hint-bar hidden"></div>
+        <div id="phaseBanner" class="phase-pill">Lobby</div>
+      </div>
+
+      <div class="topbar-right">
+        <div id="teamScoreBar" class="team-score-bar hidden"></div>
+        <div id="playerStrip" class="player-strip"></div>
+        <button id="backLobbyBtn" class="btn btn-ghost btn-sm hidden" title="Zurück zur Lobby">
+          <span id="backLobbyIcon"></span><span>Lobby</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Stage -->
+    <main id="stage" class="stage">
+      <!-- Join Card -->
+      <section id="joinView" class="card join-card hidden">
+        <h2>Willkommen bei Skribbol</h2>
+        <p class="muted">Wähle deinen Namen und Raum-Code – oder starte direkt über den Treffen Party-Hub.</p>
+        <form id="joinForm" class="stack">
+          <label class="field">
+            <span>Dein Name</span>
+            <input id="joinName" type="text" maxlength="24" placeholder="z. B. Lukas" required />
+          </label>
+          <label class="field">
+            <span>Raum-Code</span>
+            <input id="joinRoom" type="text" maxlength="32" placeholder="DEMO" required />
+          </label>
+          <button type="submit" class="btn btn-primary btn-lg">Beitreten</button>
+        </form>
+      </section>
+
+      <!-- Lobby View -->
+      <section id="lobbyView" class="lobby-grid hidden">
+        <div class="card">
+          <div class="card-head">
+            <h2>Spielmodus wählen</h2>
+            <span class="badge" id="engineVersionBadge">Skribbol</span>
+          </div>
+          <div id="modeList" class="mode-grid"></div>
+
+          <div class="divider"></div>
+
+          <div id="dynamicSettings" class="settings-grid"></div>
+
+          <div class="divider"></div>
+
+          <div class="mutator-section">
+            <div class="section-label">Chaos-Mutatoren (optional, kombinierbar)</div>
+            <div id="mutatorList" class="mutator-grid"></div>
+          </div>
+
+          <div class="lobby-actions">
+            <button id="startGameBtn" class="btn btn-primary btn-lg">
+              <span id="startGameIcon"></span><span>Spiel starten</span>
+            </button>
+            <div id="waitHostHint" class="muted hidden">Warte darauf, dass der Host das Spiel startet…</div>
+          </div>
+        </div>
+
+        <aside class="card players-card">
+          <div class="card-head">
+            <h3>Spieler (<span id="playerCount">0</span>)</h3>
+          </div>
+          <div id="lobbyPlayers" class="lobby-players"></div>
+          <p class="muted small">Tipp: Öffne zum Testen einfach einen zweiten Tab mit demselben Raum-Code.</p>
+        </aside>
+      </section>
+
+      <!-- Prompt / Guess Text View -->
+      <section id="textView" class="card center-card hidden">
+        <div class="round-tag" id="textRoundTag">Schritt 1</div>
+        <h2 id="textTitle">Denk dir einen Satz aus</h2>
+        <div id="guessImageWrap" class="guess-image-wrap hidden">
+          <img id="guessImage" alt="Zu erratendes Bild" />
+        </div>
+        <form id="textForm" class="stack">
+          <input id="textInput" type="text" maxlength="100" autocomplete="off" placeholder="Schreib etwas Lustiges…" required />
+          <div class="row-actions">
+            <button type="button" id="randomPromptBtn" class="btn btn-ghost hidden">Zufalls-Idee</button>
+            <button type="submit" id="textSubmitBtn" class="btn btn-primary btn-lg">Absenden</button>
+          </div>
+        </form>
+        <div id="textSubmittedBox" class="submitted-box hidden">
+          <div class="submitted-badge" id="textSubmittedIcon"></div>
+          <div>Abgegeben – warte auf die anderen…</div>
+          <div id="textProgress" class="muted small"></div>
+          <button id="textForceBtn" class="btn btn-ghost btn-sm hidden">Weiter (Host)</button>
+        </div>
+      </section>
+
+      <!-- Main Draw Arena (supports both Skribbl 3-column Live AND Parallel Party Draw) -->
+      <section id="arenaView" class="arena-shell hidden">
+        <!-- Optional Party-Draw Prompt Header (Draw-Battle / Blur / Stille Post) -->
+        <div id="partyDrawHeader" class="card draw-header hidden">
+          <div>
+            <div class="round-tag" id="drawRoundTag">Runde 1</div>
+            <div id="drawPrompt" class="draw-prompt">–</div>
+            <div id="drawSubtitle" class="muted small"></div>
+          </div>
+          <div class="draw-header-right">
+            <div id="activeMutatorBadges" class="mutator-badges"></div>
+            <div id="drawProgress" class="muted small"></div>
+          </div>
+        </div>
+
+        <div id="arenaGrid" class="arena-grid">
+          <!-- Left Sidebar: Live Players (Skribbl.io style) -->
+          <aside id="livePlayerSidebar" class="card live-sidebar hidden">
+            <div class="sidebar-title">Spieler</div>
+            <div id="livePlayerList" class="live-player-list"></div>
+          </aside>
+
+          <!-- Optional Reference Panel (Blur-Kopie) -->
+          <aside id="refPanel" class="card ref-panel hidden">
+            <div class="sidebar-title">Vorlage (geblurred)</div>
+            <div class="ref-img-frame">
+              <img id="refImg" alt="Vorlage" />
+            </div>
+          </aside>
+
+          <!-- Center: Canvas + Overlays + Toolbar -->
+          <div class="canvas-stage card">
+            <div class="canvas-wrap">
+              <img id="onionSkinOverlay" class="onion-skin hidden" alt="" />
+              <div id="seamStripOverlay" class="seam-strip hidden"></div>
+              <canvas id="drawCanvas" width="800" height="600"></canvas>
+              <div id="canvasOverlayNotice" class="canvas-notice hidden"></div>
+
+              <!-- Word Choice Overlay (Klassisch / Duo) -->
+              <div id="chooseOverlay" class="stage-overlay hidden">
+                <div class="overlay-card">
+                  <div class="round-tag" id="chooseSub">Wortauswahl</div>
+                  <h2 id="chooseTitle">Wähle ein Wort zum Malen</h2>
+                  <div id="wordChoices" class="word-choice-row"></div>
+                  <button id="chooseForceBtn" class="btn btn-ghost btn-sm hidden">Zufall wählen (Host)</button>
+                </div>
+              </div>
+
+              <!-- Turn End Overlay (Klassisch / Duo) -->
+              <div id="turnEndOverlay" class="stage-overlay hidden">
+                <div class="overlay-card">
+                  <div class="round-tag">Runde beendet</div>
+                  <h2 class="reveal-word-title">Das Wort war: <span id="turnEndWord"></span></h2>
+                  <div id="turnEndGains" class="turn-gains"></div>
+                  <button id="turnEndForceBtn" class="btn btn-ghost btn-sm hidden">Weiter (Host)</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tool Dock -->
+            <div id="canvasToolbar" class="toolbar">
+              <div id="colorPalette" class="color-palette"></div>
+              <div class="tool-group">
+                <button class="tool-btn active" data-tool="pen" id="toolPen" title="Pinsel"></button>
+                <button class="tool-btn" data-tool="eraser" id="toolEraser" title="Radierer"></button>
+                <button class="tool-btn" data-tool="fill" id="toolFill" title="Füllen"></button>
+                <span class="tool-sep"></span>
+                <button class="size-btn" data-size="4" title="Klein"><span style="width:6px;height:6px"></span></button>
+                <button class="size-btn active" data-size="10" title="Mittel"><span style="width:11px;height:11px"></span></button>
+                <button class="size-btn" data-size="22" title="Groß"><span style="width:17px;height:17px"></span></button>
+                <button class="size-btn" data-size="40" title="Sehr groß"><span style="width:23px;height:23px"></span></button>
+                <span class="tool-sep"></span>
+                <button id="undoBtn" class="tool-btn" title="Rückgängig"></button>
+                <button id="redoBtn" class="tool-btn" title="Wiederholen"></button>
+                <button id="clearBtn" class="tool-btn" title="Leeren"></button>
+              </div>
+              <div class="submit-group">
+                <button id="submitDrawBtn" class="btn btn-primary hidden">Fertig abgeben</button>
+                <button id="drawForceBtn" class="btn btn-ghost btn-sm hidden">Weiter (Host)</button>
+              </div>
+            </div>
+
+            <!-- Reactions Bar under Live Canvas -->
+            <div id="liveReactionRow" class="live-reaction-row hidden">
+              <span class="muted small">Reaktion:</span>
+              <div id="liveReactions" class="reaction-bar"></div>
+            </div>
+          </div>
+
+          <!-- Right Sidebar: Live Guess Chat (Skribbl.io style) -->
+          <aside id="chatSidebar" class="card chat-sidebar hidden">
+            <div class="sidebar-title">Raten &amp; Chat</div>
+            <div id="chatMessages" class="chat-messages"></div>
+            <form id="chatForm" class="chat-form">
+              <input id="chatInput" type="text" maxlength="120" autocomplete="off" placeholder="Wort eingeben…" />
+              <button type="submit" id="chatSendBtn" class="btn btn-primary btn-sm" title="Senden"></button>
+            </form>
+          </aside>
+        </div>
+      </section>
+
+      <!-- Blind Vote View -->
+      <section id="voteView" class="stack hidden">
+        <div class="card vote-header">
+          <div>
+            <div class="round-tag" id="voteRoundTag">Blindes Ranking</div>
+            <h2>Bewerte die Bilder zu „<span id="voteWord"></span>“</h2>
+            <p class="muted small">Alle Bilder sind anonym – vergib 1 bis 5 Sterne.</p>
+          </div>
+          <div id="voteProgress" class="muted small"></div>
+        </div>
+        <div id="voteGrid" class="vote-grid"></div>
+        <div class="center-actions">
+          <button id="submitVotesBtn" class="btn btn-primary btn-lg">Bewertung abschicken</button>
+          <button id="voteForceBtn" class="btn btn-ghost btn-sm hidden">Auswerten (Host)</button>
+        </div>
+      </section>
+
+      <!-- Imposter Suspect Vote View -->
+      <section id="playerVoteView" class="card center-card stack hidden">
+        <div class="round-tag">Imposter-Abstimmung</div>
+        <h2 id="playerVoteTitle">Wer ist der Imposter?</h2>
+        <p id="playerVoteSubtitle" class="muted small"></p>
+        <div id="playerVoteGrid" class="suspect-grid"></div>
+        <div class="row-actions">
+          <span id="playerVoteProgress" class="muted small"></span>
+          <button id="playerVoteForceBtn" class="btn btn-ghost btn-sm hidden">Auswerten (Host)</button>
+        </div>
+      </section>
+
+      <!-- Album Reveal View -->
+      <section id="revealView" class="stack hidden">
+        <div class="card reveal-header">
+          <div>
+            <div class="round-tag" id="revealTitle">Album 1 / 1</div>
+            <h2>Auflösung &amp; Album</h2>
+          </div>
+          <div id="revealChainTabs" class="chain-tabs"></div>
+        </div>
+
+        <div id="revealTimeline" class="reveal-timeline"></div>
+
+        <div class="card reveal-controls">
+          <div class="reaction-bar" id="revealReactions"></div>
+          <div class="row-actions">
+            <button id="revealPrevBtn" class="btn btn-ghost hidden">Zurück</button>
+            <button id="revealNextBtn" class="btn btn-primary hidden">Weiter</button>
+            <button id="revealLobbyBtn" class="btn btn-primary hidden">Neue Runde in der Lobby</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Podium View -->
+      <section id="podiumView" class="stack hidden">
+        <div class="card podium-header">
+          <div>
+            <div class="round-tag" id="podiumRoundTag">Ergebnis</div>
+            <h2>Auflösung: <span id="podiumWord"></span></h2>
+          </div>
+          <div class="row-actions">
+            <button id="podiumNextBtn" class="btn btn-primary btn-lg hidden">Nächste Runde</button>
+          </div>
+        </div>
+
+        <div id="podiumTeams" class="team-podium-grid hidden"></div>
+        <div id="podiumGrid" class="podium-grid hidden"></div>
+
+        <div class="card">
+          <h3>Gesamtwertung</h3>
+          <div id="leaderboardList" class="leaderboard"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Reactions Layer -->
+    <div id="reactionLayer" class="reaction-layer"></div>
+    <div id="toast" class="toast"></div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

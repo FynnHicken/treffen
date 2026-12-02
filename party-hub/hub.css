@@ -270,6 +270,19 @@ button { font-family: inherit; }
     font-family: var(--hub-display); font-weight: 700; font-size: 14px;
 }
 .game-votes.mine { background: var(--hub-magenta); color: #1a0420; }
+.game-legacy-tag {
+    position: absolute; left: 8px; top: 8px; z-index: 2;
+    padding: 3px 8px; border-radius: 999px;
+    background: rgba(15, 23, 42, 0.85); color: #fcd34d;
+    border: 1px solid rgba(252, 211, 77, 0.55);
+    font-size: 10px; font-weight: 800; letter-spacing: 0.08em;
+}
+.chip.legacy {
+    background: rgba(245, 158, 11, 0.22);
+    border-color: rgba(252, 211, 77, 0.65);
+    color: #fde68a;
+    font-weight: 800;
+}
 .game-info { padding: 10px 14px 12px; display: flex; align-items: center; gap: 8px; }
 .game-text { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
 .game-title { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
