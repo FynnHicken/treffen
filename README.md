@@ -1,4 +1,4 @@
-# Treffen – Der werbefreie Spieleabend
+# Treffen – Der Spieleabend
 
 Komplettes, orchestriertes Paket für deinen Spieleabend-Server mit synchroner Party-Lobby, Live-Präsenz und diesen Spielen:
 -  **skribbl** (Go)
