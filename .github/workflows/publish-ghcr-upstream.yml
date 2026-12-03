@@ -32,7 +32,11 @@ jobs:
       - name: Check if NobleBrains/treffen main has a new commit
         id: check
         run: |
-          UPSTREAM_SHA=$(curl -fsSL "https://api.github.com/repos/NobleBrains/treffen/commits/main" | jq -r '.sha')
+          UPSTREAM_SHA=$(git ls-remote https://github.com/NobleBrains/treffen.git refs/heads/main | awk '{print $1}')
+          if [ -z "$UPSTREAM_SHA" ]; then
+            echo "Failed to resolve NobleBrains/treffen main SHA"
+            exit 1
+          fi
           SHORT_SHA=$(echo "$UPSTREAM_SHA" | cut -c1-7)
           BUILT_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           CURRENT_SHA=$(docker buildx imagetools inspect ghcr.io/fynnhicken/treffen:upstream --format '{{json .}}' 2>/dev/null \
@@ -42,7 +46,7 @@ jobs:
           echo "short_sha=$SHORT_SHA" >> "$GITHUB_OUTPUT"
           echo "built_at=$BUILT_AT" >> "$GITHUB_OUTPUT"
           echo "Upstream HEAD: $UPSTREAM_SHA | Published :upstream: ${CURRENT_SHA:-none}"
-          if [ "$UPSTREAM_SHA" = "$CURRENT_SHA" ] && [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
+          if [ -n "$CURRENT_SHA" ] && [ "$UPSTREAM_SHA" = "$CURRENT_SHA" ] && [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
             echo "should_build=false" >> "$GITHUB_OUTPUT"
           else
             echo "should_build=true" >> "$GITHUB_OUTPUT"
