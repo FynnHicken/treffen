@@ -73,11 +73,6 @@
 
 body {
     background-color: var(--bg-page);
-    background-image: var(--body-bg-pattern, 
-        linear-gradient(var(--bg-grid) 1.5px, transparent 1.5px),
-        linear-gradient(90deg, var(--bg-grid) 1.5px, transparent 1.5px));
-    background-size: var(--body-bg-size, 26px 26px);
-    background-attachment: fixed;
     color: var(--ink);
     font-family: var(--font-body);
     font-size: 16px;
@@ -85,7 +80,20 @@ body {
     display: flex;
     flex-direction: column;
     overflow-x: hidden;
+    isolation: isolate;
     transition: background-color 0.25s, color 0.25s;
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: var(--body-bg-pattern,
+        linear-gradient(var(--bg-grid) 1.5px, transparent 1.5px),
+        linear-gradient(90deg, var(--bg-grid) 1.5px, transparent 1.5px));
+    background-size: var(--body-bg-size, 26px 26px);
 }
 
 /* ==========================================================================
@@ -1037,8 +1045,7 @@ body {
     left: 0;
     width: 100vw;
     height: 100vh;
-    background: rgba(30, 41, 59, 0.6);
-    backdrop-filter: blur(4px);
+    background: rgba(15, 23, 42, 0.74);
     z-index: 500;
     display: flex;
     align-items: center;
@@ -1402,8 +1409,7 @@ body {
     left: 0;
     width: 100vw;
     height: 100vh;
-    background: rgba(248, 250, 252, 0.95);
-    backdrop-filter: blur(8px);
+    background: rgba(248, 250, 252, 0.96);
     z-index: 2000;
     display: flex;
     align-items: center;
@@ -2144,9 +2150,7 @@ body {
     left: 0;
     width: 100vw;
     height: 100vh;
-    background: rgba(15, 23, 42, 0.78);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: rgba(8, 10, 22, 0.86);
     z-index: 10000;
     padding: 16px;
     box-sizing: border-box;
@@ -3289,17 +3293,24 @@ body {
     letter-spacing: 0.05em;
 }
 .live-dot {
+    position: relative;
     width: 8px;
     height: 8px;
     border-radius: 50%;
     background: #22c55e;
-    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6);
-    animation: livePulse 2s infinite;
 }
-@keyframes livePulse {
-    0%   { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); }
-    70%  { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+.live-dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: rgba(34, 197, 94, 0.55);
+    animation: liveDotRing 2s infinite ease-out;
+}
+@keyframes liveDotRing {
+    0%   { transform: scale(1); opacity: 0.75; }
+    70%  { transform: scale(2.6); opacity: 0; }
+    100% { transform: scale(2.6); opacity: 0; }
 }
 .welcome-refresh-btn {
     display: inline-flex;
@@ -3365,17 +3376,15 @@ body {
 }
 .welcome-studio-glow {
     position: absolute;
-    top: -40px;
+    top: -65px;
     left: 50%;
     transform: translateX(-50%);
-    width: 240px;
-    height: 150px;
+    width: 340px;
+    height: 240px;
     border-radius: 50%;
-    background: #3b82f6;
-    filter: blur(65px);
-    opacity: 0.22;
+    background: radial-gradient(ellipse at center, var(--studio-glow-color, #3b82f6) 0%, transparent 70%);
+    opacity: 0.28;
     pointer-events: none;
-    transition: background 0.25s ease;
 }
 .welcome-col-label {
     position: relative;

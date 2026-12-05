@@ -389,12 +389,12 @@ function showWelcomeOverlay(opts = {}) {
 
     if (picker) {
         const glowEl = document.getElementById("welcomeStudioGlow");
-        if (glowEl) glowEl.style.background = chosenColor;
+        if (glowEl) glowEl.style.setProperty("--studio-glow-color", chosenColor);
         welcomeAvatarEditor = createAvatarEditor(picker, {
             initialColor: chosenColor,
             initialFace: chosenFace,
             onChange: ({ color }) => {
-                if (glowEl && color) glowEl.style.background = color;
+                if (glowEl && color) glowEl.style.setProperty("--studio-glow-color", color);
             }
         });
         if (welcomeAvatarEditor) {
@@ -2855,13 +2855,13 @@ function applyAuthProfileToLocal(user) {
     const overlay = document.getElementById("welcomeOverlay");
     if (picker && overlay && overlay.style.display !== "none" && typeof createAvatarEditor === "function") {
         const glowEl = document.getElementById("welcomeStudioGlow");
-        if (glowEl) glowEl.style.background = profile.color;
+        if (glowEl) glowEl.style.setProperty("--studio-glow-color", profile.color);
         welcomeAvatarEditor = createAvatarEditor(picker, {
             initialColor: profile.color,
             initialFace: profile.avatar,
             initialName: profile.name,
             onChange: ({ color }) => {
-                if (glowEl) glowEl.style.background = color;
+                if (glowEl) glowEl.style.setProperty("--studio-glow-color", color);
             }
         });
     }

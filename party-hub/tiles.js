@@ -81,7 +81,7 @@ function gameMeta(g) {
 }
 
 function coverHtml(g, cls) {
-    if (g.cover) return `<img class="${cls}" src="${escapeHtml(g.cover)}" alt="" loading="lazy">`;
+    if (g.cover) return `<img class="${cls}" src="${escapeHtml(g.cover)}" alt="" loading="lazy" decoding="async">`;
     // Spiele ohne Titelbild (Codenames): Muster aus Kartenfarben
     const colors = ["#ff6b6b", "#5aa0ff", "#3a3f63", "#5aa0ff", "#ff6b6b"];
     const cells = Array.from({ length: 25 }, (_, i) => `<span style="background:${colors[(i * 7 + 3) % 5]}"></span>`).join("");
