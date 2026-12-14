@@ -45,12 +45,11 @@ Zeilen): gezielt suchen (`grep -n`), Einstiegspunkte stehen in der Karte.
 | skribbl (Legacy), UNO, Codenames | `games/{skribbl,uno,codenames}/` | Go / Node / Flask | 8080 / 8085 / 5000 | `/skribbl/` … |
 | Guess The Price | `games/guess-the-price/` | React + Express/Prisma | 8088 / 3005 | `/price-guess/` |
 | Monopoly 3D | `games/monopoly/` | FastAPI + Three.js | 8090 | `/monopoly/` |
-| Gemeinsamer Spieleserver | `games-server/` + `games/{mensch,schach,maumau,monopoly2,skribbol}/` | FastAPI (Spieltisch + Skribbol) | 8095 | `/mensch/`, `/schach/`, `/maumau/`, `/monopoly2/`, `/skribbol/` |
+| Gemeinsamer Spieleserver | `games-server/` + `games/{mensch,schach,maumau,monopoly2,aale,skribbol}/` | FastAPI (Spieltisch + Skribbol) | 8095 | `/mensch/`, `/schach/`, `/maumau/`, `/monopoly2/`, `/aale/`, `/skribbol/` |
 | CS2-Inventar (fremder Code) | `games/cs2/` | React Router + PostgreSQL | 3010 (nur intern) | `/cs2/` |
 | Dame (Vorlage, nicht im Hub) | `games/dame/` | Spieltisch-Engine | 8097 (einzeln) | – |
-| Aale und Rolltreppen (Leiterspiel, nicht im Hub) | `games/aale/` | Spieltisch-Engine | 8101 (einzeln) | – |
 
-Neue eigene Python/FastAPI-Spiele werden einfach in `games-server/main.py` gemountet (kein neuer Port nötig). Nächster freier Port für fremde Dienste: **8100** (8101 belegt: Aale einzeln).
+Neue eigene Python/FastAPI-Spiele werden einfach in `games-server/main.py` gemountet (kein neuer Port nötig). Nächster freier Port für fremde Dienste: **8100** (8101: Aale einzeln zum Testen).
 
 ## Weitere Doku (nur bei Bedarf)
 Engine: `docs/tabletop/KONZEPT.md` (§12.5 neues Spiel) · Monopoly: `games/monopoly/DEVELOPMENT.md` ·

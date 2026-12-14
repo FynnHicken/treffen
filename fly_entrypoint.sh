@@ -62,6 +62,12 @@ if [ -f /app/monopoly2/games/monopoly2/server/main.py ]; then
     cd /app/monopoly2 && PORT=8094 HOST=0.0.0.0 MONOPOLY_ASSETS=/app/monopoly/static/assets python3 games/monopoly2/server/main.py &
 fi
 
+# 4h. Aale und Rolltreppen (Python on port 8093)
+if [ -f /app/aale/games/aale/server/main.py ]; then
+    echo "Starting aale..."
+    cd /app/aale && PORT=8093 HOST=0.0.0.0 python3 games/aale/server/main.py &
+fi
+
 # 4g. CS2-Inventar (Node 24 on port 3010 + PostgreSQL)
 if [ -f /app/cs2/allinone.sh ]; then
     echo "Starting cs2..."

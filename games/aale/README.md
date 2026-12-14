@@ -17,4 +17,5 @@ Hausregeln (Standard aus): **Zurückprallen** (überzählige Augen von 100 zurü
 
 Lokal: `python games/aale/server/main.py` (Port 8101), Client `games/aale/client` (`npm run build`).
 Tests: `python -I games/aale/tests/test_rules.py`, Browser `tests/ui/aale_smoke.py`.
-Noch nicht im Hub und nicht im gemeinsamen Spieleserver eingebunden (Entscheidung Luk).
+Im Hub unter `/aale/` (gemeinsamer Spieleserver, Komplett-Image intern Port 8093). Titelbild: `tests/ui/make_cover.py`,
+Test über den Hub: `party-hub/tests/aale_via_hub.py`.

@@ -1,5 +1,5 @@
 /**
- * Aale und Rolltreppen – 3D-Spieltisch (eigenständig auf Port 8101 oder im Spieleserver unter /aale/).
+ * Aale und Rolltreppen – 3D-Spieltisch (eigenständig auf Port 8101 oder im Hub unter /aale/).
  * Alles Spielneutrale (Oberfläche, Statuszeile, Würfel, Figuren, Lobby) kommt aus der Spieltisch-App der Engine;
  * hier steht nur das Brett. Statuszeile und Hinweise (Rolltreppe, Aal) schreiben die Regeln.
  */

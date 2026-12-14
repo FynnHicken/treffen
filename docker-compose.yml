@@ -156,7 +156,7 @@ services:
       - party-net
 
   # =========================================================================
-  # Gemeinsamer Spieleserver (Mensch, Schach, Mau-Mau, Monopoly am Tisch, Skribbol – 1 Container, 1 Port)
+  # Gemeinsamer Spieleserver (Mensch, Schach, Mau-Mau, Monopoly am Tisch, Aale und Rolltreppen, Skribbol – 1 Container, 1 Port)
   # =========================================================================
   games-server:
     build:
