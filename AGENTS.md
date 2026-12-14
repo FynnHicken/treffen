@@ -48,8 +48,9 @@ Zeilen): gezielt suchen (`grep -n`), Einstiegspunkte stehen in der Karte.
 | Gemeinsamer Spieleserver | `games-server/` + `games/{mensch,schach,maumau,monopoly2,skribbol}/` | FastAPI (Spieltisch + Skribbol) | 8095 | `/mensch/`, `/schach/`, `/maumau/`, `/monopoly2/`, `/skribbol/` |
 | CS2-Inventar (fremder Code) | `games/cs2/` | React Router + PostgreSQL | 3010 (nur intern) | `/cs2/` |
 | Dame (Vorlage, nicht im Hub) | `games/dame/` | Spieltisch-Engine | 8097 (einzeln) | – |
+| Aale und Rolltreppen (Leiterspiel, nicht im Hub) | `games/aale/` | Spieltisch-Engine | 8101 (einzeln) | – |
 
-Neue eigene Python/FastAPI-Spiele werden einfach in `games-server/main.py` gemountet (kein neuer Port nötig). Nächster freier Port für fremde Dienste: **8100**.
+Neue eigene Python/FastAPI-Spiele werden einfach in `games-server/main.py` gemountet (kein neuer Port nötig). Nächster freier Port für fremde Dienste: **8100** (8101 belegt: Aale einzeln).
 
 ## Weitere Doku (nur bei Bedarf)
 Engine: `docs/tabletop/KONZEPT.md` (§12.5 neues Spiel) · Monopoly: `games/monopoly/DEVELOPMENT.md` ·

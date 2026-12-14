@@ -68,6 +68,7 @@ jobs:
             games/dame/client/package-lock.json
             games/maumau/client/package-lock.json
             games/monopoly2/client/package-lock.json
+            games/aale/client/package-lock.json
       - run: pip install -r packages/tabletop-server/requirements.txt
       - name: Server-Tests (Sitzplätze, Host, Präsenz, Reconnect)
         working-directory: /tmp
@@ -110,6 +111,12 @@ jobs:
       - name: Monopoly-am-Spieltisch-Regeln (Geldscheine, Miete auf Verlangen, Handel)
         working-directory: /tmp
         run: python -I "$GITHUB_WORKSPACE/games/monopoly2/tests/test_rules.py"
+      - name: Aale-und-Rolltreppen-Regeln (Rolltreppen, Aale, genau 100, Hausregeln)
+        working-directory: /tmp
+        run: python -I "$GITHUB_WORKSPACE/games/aale/tests/test_rules.py"
+      - name: Aale-und-Rolltreppen-Client (TypeScript-Prüfung + Vite-Build)
+        working-directory: games/aale/client
+        run: npm ci && npm run build
       - name: Monopoly-am-Spieltisch-Client (TypeScript-Prüfung + Vite-Build)
         working-directory: games/monopoly2/client
         run: npm ci && npm run build
