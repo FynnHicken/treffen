@@ -10,7 +10,7 @@ export { woodTextures, feltTexture, seededRandom } from './engine/materials';
 export { TableClient } from './net/TableClient';
 export type { PresenceData } from './net/TableClient';
 export { applyEvent } from './net/state';
-export type { Member, GameInfo, Mark, TableState, TableEvent, Layout, FieldSpec, PieceSpec, PieceState, PlayState, Roll, ThrowSpec, SettingSpec, SettingValue } from './net/state';
+export type { Member, GameInfo, Mark, TableState, TableEvent, Layout, FieldSpec, PieceSpec, PieceState, PlayState, Move, Pay, Tap, Roll, ThrowSpec, SettingSpec, SettingValue } from './net/state';
 export { Presence } from './presence/Presence';
 export { SeatLabels } from './ui/SeatLabels';
 export { avatarUrl, avatarImgHtml, avatarCanvas } from './ui/avatar';
@@ -38,6 +38,10 @@ export { MarkLayer } from './objects/MarkLayer';
 export { createCard, CARD_W, CARD_H, CARD_T } from './objects/cards';
 export type { CardFace } from './objects/cards';
 // Engine 2.6: Schachuhr
+// Engine 2.8: Geldscheine, Antippen
+export { MoneyLayer, NOTE_W, NOTE_D } from './objects/MoneyLayer';
+export type { MoneyLayerOptions } from './objects/MoneyLayer';
+export { TapLayer } from './objects/TapLayer';
 export { ClockLayer, formatClock } from './objects/ClockLayer';
 // Engine 2.7: Tischgespräch (Reaktionen, Verlauf)
 export { setupTalk, screenOf, REACTIONS } from './app/talk';

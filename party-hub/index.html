@@ -4,9 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Treffen – Dein Spieleabend</title>
-    <link rel="stylesheet" href="styles.css?v=2.6">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0b1120">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Treffen">
+    <link rel="apple-touch-icon" href="assets/logo.jpg">
+    <link rel="stylesheet" href="styles.css?v=2.10">
     <link rel="stylesheet" href="themes.css?v=2.5">
-    <link rel="stylesheet" href="hub.css?v=4">
+    <link rel="stylesheet" href="hub.css?v=6">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Orbitron:wght@600;800&family=Plus+Jakarta+Sans:wght@600;800&display=swap" rel="stylesheet">
@@ -17,6 +24,16 @@
         <div class="hub-logo">TREFFEN<span>_</span></div>
         <span class="online-pill"><span class="live-dot-badge" id="liveIndicator" title="Live-Synchronisation verbunden"></span><span id="onlineCount">ONLINE</span></span>
         <div class="hub-header-spacer"></div>
+        <button type="button" class="icon-square" id="hubFullscreenBtn" data-fullscreen-btn title="Vollbild umschalten" aria-label="Vollbild umschalten" onclick="toggleTreffenFullscreen()">
+            <svg class="fs-icon-enter" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+            <svg class="fs-icon-exit" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none;"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+        </button>
+        <button type="button" class="icon-square" id="hubAdminBtn" title="Admin-Panel" aria-label="Admin-Panel" style="display: none;" onclick="openAdminModal()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+        </button>
+        <button type="button" class="icon-square" id="hubAccountBtn" title="Konto (optional)" aria-label="Konto" onclick="openAuthModal()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+        </button>
         <button type="button" class="icon-square" id="hubSettingsBtn" title="Raum-Einstellungen (nur Host)" aria-label="Raum-Einstellungen" style="display: none;">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
         </button>
@@ -44,6 +61,10 @@
             <div class="hud-right">
                 <span class="hud-room">Code: <strong id="hudRoomCode">------</strong></span>
             </div>
+            <button type="button" class="hud-btn hud-fullscreen-btn" id="gameFullscreenBtn" data-fullscreen-btn title="Vollbild umschalten" aria-label="Vollbild umschalten" onclick="toggleTreffenFullscreen()">
+                <svg class="fs-icon-enter" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+                <svg class="fs-icon-exit" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none;"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+            </button>
         </div>
         <div class="game-frame-container">
             <iframe id="gameIframe" src="about:blank" frameborder="0"></iframe>
@@ -340,6 +361,10 @@
                         <span class="direct-badge-label">Party-Code:</span>
                         <strong class="direct-badge-code" id="welcomeDirectCodeDisplay">------</strong>
                     </div>
+                    <div class="welcome-auth-bar" id="welcomeAuthBar">
+                        <span class="welcome-auth-status" id="welcomeAuthStatus">Gast-Modus (Konto optional)</span>
+                        <button type="button" class="welcome-auth-btn" id="welcomeAuthActionBtn" onclick="openAuthModal()">Anmelden</button>
+                    </div>
                 </div>
 
                 <div class="welcome-field">
@@ -477,11 +502,173 @@
         </div>
     </div>
 
+    <!-- Optionales Konto-Modal (Anmelden / Registrieren / Passwort-Reset) -->
+    <div class="modal-backdrop" id="authModal" style="display: none; z-index: 10050;">
+        <div class="modal-card auth-modal-card welcome-clean">
+            <button class="close-modal-btn" onclick="closeAuthModal()" aria-label="Schließen">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+            <div class="modal-header">
+                <span class="welcome-brand-mark" style="margin:0; flex-shrink:0;" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                </span>
+                <div>
+                    <h2 id="authModalTitle">Treffen-Konto</h2>
+                    <span class="modal-meta" id="authModalMeta">Optional – speichert Avatar &amp; spätere Statistiken</span>
+                </div>
+            </div>
+
+            <!-- Ansicht wenn NICHT angemeldet -->
+            <div id="authGuestView" class="auth-modal-body">
+                <div class="auth-tabs" role="tablist">
+                    <button type="button" class="auth-tab active" data-auth-tab="login" onclick="switchAuthTab('login')">Anmelden</button>
+                    <button type="button" class="auth-tab" data-auth-tab="register" onclick="switchAuthTab('register')">Registrieren</button>
+                    <button type="button" class="auth-tab" data-auth-tab="reset" onclick="switchAuthTab('reset')">Reset-Code</button>
+                </div>
+
+                <div class="auth-notice" id="authFirstAdminNotice" style="display: none;">
+                    Auf diesem Server gibt es noch keinen Admin – der erste registrierte Account erhält automatisch Admin-Rechte.
+                </div>
+
+                <form id="authLoginForm" class="auth-form" onsubmit="handleAuthLogin(event)">
+                    <div class="welcome-field">
+                        <label for="authLoginUser">Benutzername</label>
+                        <input type="text" id="authLoginUser" maxlength="20" autocomplete="username" placeholder="z. B. luk" required>
+                    </div>
+                    <div class="welcome-field">
+                        <label for="authLoginPass">Passwort</label>
+                        <input type="password" id="authLoginPass" maxlength="128" autocomplete="current-password" placeholder="••••••••" required>
+                    </div>
+                    <div class="auth-error" id="authLoginError" style="display: none;"></div>
+                    <button type="submit" class="btn-primary-launch auth-submit-btn">Anmelden</button>
+                </form>
+
+                <form id="authRegisterForm" class="auth-form" style="display: none;" onsubmit="handleAuthRegister(event)">
+                    <div class="welcome-field">
+                        <label for="authRegUser">Benutzername (2–20 Zeichen)</label>
+                        <input type="text" id="authRegUser" maxlength="20" autocomplete="username" placeholder="z. B. luk" required>
+                    </div>
+                    <div class="welcome-field">
+                        <label for="authRegPass">Passwort (mind. 6 Zeichen)</label>
+                        <input type="password" id="authRegPass" minlength="6" maxlength="128" autocomplete="new-password" placeholder="Mindestens 6 Zeichen" required>
+                    </div>
+                    <p class="auth-hint">Dein aktueller Nickname und Avatar werden direkt mit deinem Konto verknüpft.</p>
+                    <div class="auth-error" id="authRegError" style="display: none;"></div>
+                    <button type="submit" class="btn-primary-launch auth-submit-btn">Konto erstellen</button>
+                </form>
+
+                <form id="authResetForm" class="auth-form" style="display: none;" onsubmit="handleAuthResetPassword(event)">
+                    <div class="welcome-field">
+                        <label for="authResetUser">Benutzername</label>
+                        <input type="text" id="authResetUser" maxlength="20" autocomplete="username" placeholder="z. B. luk" required>
+                    </div>
+                    <div class="welcome-field">
+                        <label for="authResetCode">Einmal-Reset-Code (vom Admin)</label>
+                        <input type="text" id="authResetCode" maxlength="16" autocomplete="off" placeholder="z. B. A1B2C3D4" required>
+                    </div>
+                    <div class="welcome-field">
+                        <label for="authResetPass">Neues Passwort (mind. 6 Zeichen)</label>
+                        <input type="password" id="authResetPass" minlength="6" maxlength="128" autocomplete="new-password" placeholder="Neues Passwort" required>
+                    </div>
+                    <div class="auth-error" id="authResetError" style="display: none;"></div>
+                    <button type="submit" class="btn-primary-launch auth-submit-btn">Passwort zurücksetzen</button>
+                </form>
+            </div>
+
+            <!-- Ansicht wenn ANGEMELDET -->
+            <div id="authSignedInView" class="auth-modal-body" style="display: none;">
+                <div class="auth-account-card">
+                    <div>
+                        <div class="auth-account-name" id="authSignedInName">@user</div>
+                        <div class="auth-account-role" id="authSignedInRole">Spieler</div>
+                    </div>
+                    <span class="auth-role-pill" id="authSignedInPill">KONTO</span>
+                </div>
+                <p class="auth-hint">Änderungen an Name, Farbe und Avatar werden automatisch in deinem Konto gespeichert.</p>
+                <div class="auth-signedin-actions">
+                    <button type="button" class="btn-outline cyan" id="authOpenAdminFromAccountBtn" style="display: none;" onclick="closeAuthModal(); openAdminModal();">Admin-Panel öffnen</button>
+                    <button type="button" class="btn-secondary" onclick="handleAuthLogout()">Abmelden</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin-Panel Modal (nur für Admins sichtbar & serverseitig abgesichert) -->
+    <div class="modal-backdrop" id="adminModal" style="display: none; z-index: 10060;">
+        <div class="modal-card admin-modal-card welcome-clean">
+            <button class="close-modal-btn" onclick="closeAdminModal()" aria-label="Schließen">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+            <div class="modal-header">
+                <span class="welcome-brand-mark" style="margin:0; flex-shrink:0;" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                </span>
+                <div>
+                    <h2>Admin-Panel</h2>
+                    <span class="modal-meta" id="adminModalHostMeta">Server-Status, Partys, Nutzer &amp; Updates</span>
+                </div>
+                <button type="button" class="btn-outline small" style="margin-left:auto; margin-right: 34px;" onclick="refreshAdminOverview()">Aktualisieren</button>
+            </div>
+
+            <div class="admin-modal-body" id="adminModalBody">
+                <!-- Live-Kennzahlen -->
+                <div class="admin-stats-grid" id="adminStatsGrid">
+                    <div class="admin-stat-card">
+                        <span class="admin-stat-label">Prozess-RAM</span>
+                        <strong class="admin-stat-val" id="adminStatRss">–</strong>
+                        <span class="admin-stat-sub" id="adminStatHeap">Heap: –</span>
+                    </div>
+                    <div class="admin-stat-card">
+                        <span class="admin-stat-label">System-RAM</span>
+                        <strong class="admin-stat-val" id="adminStatSysMem">–</strong>
+                        <div class="admin-bar-track"><div class="admin-bar-fill" id="adminStatSysMemBar" style="width:0%"></div></div>
+                    </div>
+                    <div class="admin-stat-card">
+                        <span class="admin-stat-label">Partys / Spieler</span>
+                        <strong class="admin-stat-val" id="adminStatParties">–</strong>
+                        <span class="admin-stat-sub" id="adminStatGames">Spiele: –</span>
+                    </div>
+                    <div class="admin-stat-card">
+                        <span class="admin-stat-label">Accounts / Uptime</span>
+                        <strong class="admin-stat-val" id="adminStatUsers">–</strong>
+                        <span class="admin-stat-sub" id="adminStatUptime">Uptime: –</span>
+                    </div>
+                </div>
+
+                <!-- Aktive Partys -->
+                <div class="admin-section">
+                    <div class="admin-section-title">Aktive Partys</div>
+                    <div class="admin-list" id="adminRoomsList">
+                        <div class="admin-empty">Lade Daten…</div>
+                    </div>
+                </div>
+
+                <!-- Nutzerverwaltung -->
+                <div class="admin-section">
+                    <div class="admin-section-title">Registrierte Accounts</div>
+                    <div class="admin-reset-banner" id="adminResetCodeBanner" style="display: none;"></div>
+                    <div class="admin-list" id="adminUsersList">
+                        <div class="admin-empty">Lade Daten…</div>
+                    </div>
+                </div>
+
+                <!-- Software-Update (Admin-geschützt) -->
+                <div class="admin-section">
+                    <div class="admin-section-title">Software-Update</div>
+                    <div class="admin-update-row">
+                        <span class="admin-update-hint">Updates und Kanalwechsel sind für Admins geschützt, sobald ein Admin-Konto existiert.</span>
+                        <button type="button" class="btn-outline cyan small" onclick="closeAdminModal(); openHubSettingsModal();">Update-Menü öffnen</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Notification -->
     <div class="toast" id="toast">Link kopiert!</div>
 
     <script src="avatar.js?v=4"></script>
-    <script src="app.js?v=skribbol5-meme1"></script>
-    <script src="tiles.js?v=skribbol3"></script>
+    <script src="app.js?v=aale-1-meme1"></script>
+    <script src="tiles.js?v=skribbol5"></script>
 </body>
 </html>

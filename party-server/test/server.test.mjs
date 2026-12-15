@@ -4,13 +4,16 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import net from 'node:net';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { WebSocket } from 'ws';
 
 const SECRET = 'test-ticket-secret';
 const DIR = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'treffen-server-test-'));   // nie echte Konten anfassen
 let server, port;
 
 function freePort() {
@@ -22,14 +25,18 @@ function freePort() {
 before(async () => {
     port = await freePort();
     server = spawn(process.execPath, ['server.js'], {
-        cwd: DIR, env: { ...process.env, PORT: String(port), TREFFEN_TICKET_SECRET: SECRET }, stdio: ['ignore', 'pipe', 'inherit']
+        cwd: DIR, env: { ...process.env, PORT: String(port), TREFFEN_TICKET_SECRET: SECRET, TREFFEN_DATA_DIR: DATA_DIR,
+            TREFFEN_ADMIN_USERS: '', TREFFEN_ADMIN_TOKEN: '' }, stdio: ['ignore', 'pipe', 'inherit']
     });
     await new Promise((resolve, reject) => {
         server.stdout.on('data', d => { if (String(d).includes('listening')) resolve(); });
         server.on('exit', code => reject(new Error(`server.js beendet (${code})`)));
     });
 });
-after(() => server && server.kill());
+after(() => {
+    if (server) server.kill();
+    fs.rmSync(DATA_DIR, { recursive: true, force: true });
+});
 
 /** Client mit Nachrichten-Puffer und waitFor(predicate). */
 async function client(room, id, secret = `secret-${id}`, name = id) {
@@ -281,4 +288,31 @@ test('verifyHubHostTicket: fail-closed ohne Secret', async () => {
     const { verifyHubHostTicket } = await import('../updater.js');
     const res = verifyHubHostTicket('irgendwas.abc', '');
     assert.equal(res.ok, false);
+});
+
+test('Updater: Host-Ticket reicht nur, solange es keinen Admin gibt – danach nur die Admin-Sitzung', async () => {
+    const post = (url, body, headers = {}) => fetch(`http://127.0.0.1:${port}/party-ws${url}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body)
+    });
+    const host = await client('R12', 'hanna');
+    await host.waitFor(rosterWith(1));
+    const ticket = host.lastRoster().gameTicket;
+    const bearer = { Authorization: `Bearer ${ticket}` };
+    // Unbekannter Kanal: Berechtigung wird geprüft, aber nichts umgestellt (400 = durfte)
+    assert.equal((await post('/update/channel', { channel: 'gibtsnicht' }, bearer)).status, 400);
+
+    const reg = await post('/auth/register', { username: 'chef', password: 'geheim1' });
+    assert.equal(reg.status, 201);
+    const cookie = reg.headers.get('set-cookie').split(';')[0];
+    for (const url of ['/update/channel', '/update/apply']) {
+        assert.equal((await post(url, { channel: 'gibtsnicht' }, bearer)).status, 403, `${url} per Bearer`);
+        assert.equal((await post(url, { channel: 'gibtsnicht', ticket }, {})).status, 403, `${url} per Body`);
+        assert.equal((await post(url, { channel: 'gibtsnicht', adminToken: 'x' }, {})).status, 403, `${url} mit erfundenem Token`);
+    }
+    assert.equal((await post('/update/channel', { channel: 'gibtsnicht' }, { cookie })).status, 400, 'Admin darf');
+
+    const me = await fetch(`http://127.0.0.1:${port}/party-ws/auth/me`, { headers: { cookie: `x=%; ${cookie}` } });
+    assert.equal(me.status, 200);
+    assert.equal((await me.json()).user.username, 'chef');
+    host.close();
 });

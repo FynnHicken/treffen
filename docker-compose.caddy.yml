@@ -7,6 +7,11 @@ version: '3.8'
 # =============================================================================
 
 services:
+  party-server:
+    environment:
+      # Caddy + Hub-Nginx: die echte Client-IP steht an vorletzter Stelle
+      - TREFFEN_PROXY_HOPS=2
+
   caddy:
     image: caddy:2-alpine
     container_name: partyhub-caddy

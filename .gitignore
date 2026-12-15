@@ -61,3 +61,8 @@ games/dame/static/
 games/dame/tests/ui/shots/
 games/maumau/static/
 games/maumau/tests/ui/shots/
+games/monopoly2/static/
+games/monopoly2/data/
+games/aale/static/
+games/aale/data/
+games/monopoly2/tests/ui/shots/

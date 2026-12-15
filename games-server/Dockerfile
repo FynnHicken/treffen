@@ -1,4 +1,4 @@
-# Gemeinsamer Spieleserver für alle eigenen Treffen-Spiele (Mensch, Schach, Mau-Mau, Skribbol).
+# Gemeinsamer Spieleserver für alle eigenen Treffen-Spiele (Mensch, Schach, Mau-Mau, Monopoly am Tisch, Skribbol).
 # Build-Kontext ist das Repo-Wurzelverzeichnis (siehe docker-compose.yml).
 
 # 1) Alle TypeScript/Vite-Clients der Spieltisch-Spiele in einem Node-Stage bauen
@@ -21,6 +21,16 @@ COPY games/maumau/client/package.json games/maumau/client/package-lock.json game
 RUN cd games/maumau/client && npm ci --no-audit --no-fund
 COPY games/maumau/client games/maumau/client
 RUN cd games/maumau/client && npm run build
+
+COPY games/monopoly2/client/package.json games/monopoly2/client/package-lock.json games/monopoly2/client/
+RUN cd games/monopoly2/client && npm ci --no-audit --no-fund
+COPY games/monopoly2/client games/monopoly2/client
+RUN cd games/monopoly2/client && npm run build
+
+COPY games/aale/client/package.json games/aale/client/package-lock.json games/aale/client/
+RUN cd games/aale/client && npm ci --no-audit --no-fund
+COPY games/aale/client games/aale/client
+RUN cd games/aale/client && npm run build
 
 # 2) Stockfish für Schach holen
 FROM python:3.11-slim AS stockfish
@@ -47,6 +57,15 @@ COPY --from=stockfish /opt/stockfish /opt/stockfish
 
 COPY games/maumau/server /app/games/maumau/server
 COPY --from=clients /repo/games/maumau/static /app/games/maumau/static
+
+# Monopoly am Tisch (Bilder und Modelle liegen beim bisherigen Monopoly)
+COPY games/monopoly2/server /app/games/monopoly2/server
+COPY --from=clients /repo/games/monopoly2/static /app/games/monopoly2/static
+
+# Aale und Rolltreppen
+COPY games/aale/server /app/games/aale/server
+COPY --from=clients /repo/games/aale/static /app/games/aale/static
+COPY games/monopoly/static/assets /app/games/monopoly/static/assets
 
 # Skribbol (Draw-Engine)
 COPY games/skribbol /app/games/skribbol

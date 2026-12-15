@@ -6,7 +6,9 @@
     align-items: center;
     gap: 6px;
     pointer-events: auto;
+    -webkit-user-select: none;
     user-select: none;
+    -webkit-touch-callout: none;
     white-space: nowrap;
     font: 600 12px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
 }

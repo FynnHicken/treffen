@@ -57,10 +57,17 @@ interface Vis {
     goal: THREE.Vector3;        // Ziel beim Folgen (drag/held)
     hop?: { from: THREE.Vector3; to: THREE.Vector3; t: number; dur: number; height: number; sound: boolean; b0: Base; b1: Base; landSound?: 'goal' };
     /** weitere Felder, über die die Figur Feld für Feld hüpft */
-    queue?: THREE.Vector3[];
+    queue?: Pose[];
     stepIdx?: number;
+    /** hochgehoben zum Lesen: dorthin drehen/vergrößern */
+    read?: Base;
     pendingField?: string;      // eigener Drop, auf Bestätigung wartend
     tilt: THREE.Vector2;
+}
+
+/** gleicher Winkel, aber auf dem kürzesten Weg von `from` aus */
+function nearTurn(yaw: number, from: number): number {
+    return yaw + Math.round((from - yaw) / (2 * Math.PI)) * 2 * Math.PI;
 }
 
 const HOP_DURATION = 0.32;
@@ -78,6 +85,8 @@ export class PieceLayer {
     /** angetippte Figur, die auf die Wahl des Ziels wartet */
     private selected: Vis | null = null;
     private dragWasSelected = false;
+    /** Karte, die ich mir nur ansehe (Engine 2.8) */
+    private reading: Vis | null = null;
     private animating = false;
     private layout: Layout | null = null;
     private lastState: TableState | null = null;
@@ -132,7 +141,7 @@ export class PieceLayer {
             let v = this.vis.get(id);
             const kind = ps.kind || s.layout.pieces[id]?.kind;
             if (v && kind && (kind !== v.kind || (ps.show ?? '') !== v.show)) v = this.rebuildPiece(v, kind, ps.show ?? '');
-            if (!v || v === this.dragging || v === this.selected || v.mode === 'hop' || v.pendingField) continue;
+            if (!v || v === this.dragging || v === this.selected || v === this.reading || v.mode === 'hop' || v.pendingField) continue;
             if (ps.held_by && ps.held_by !== this.client.you) {
                 if (v.mode !== 'held') this.onGrabbedByOther(id);
             } else if (v.mode !== 'rest') {
@@ -140,7 +149,7 @@ export class PieceLayer {
             } else {
                 // In Ruhe: rückt nach, wenn sich die Zone geändert hat (Hand fächert neu auf)
                 const pose = this.restPose(id);
-                if (pose.pos.distanceTo(v.pos) > 0.004 || Math.abs(pose.yaw - v.base.yaw) + Math.abs(pose.pitch - v.base.pitch)
+                if (pose.pos.distanceTo(v.pos) > 0.004 || Math.abs(nearTurn(pose.yaw, v.base.yaw) - v.base.yaw) + Math.abs(pose.pitch - v.base.pitch)
                     + Math.abs((pose.scale ?? 1) - (v.base.scale ?? 1)) > 0.01) {
                     this.flyTo(v, pose, false, { height: 0.04, dur: 0.22 });
                 }
@@ -218,6 +227,18 @@ export class PieceLayer {
         const fid = field ?? ps?.field ?? '';
         const f = this.layout?.fields[fid];
         const pos = this.fieldPos(fid);
+        if (s && f?.share) {
+            // Mehrere Figuren auf einem Feld: kleines Raster, in Blickrichtung des Felds gedreht
+            const here = Object.entries(s.pieces).filter(([pid, p]) => p.field === fid || pid === id).map(([pid]) => pid).sort();
+            const n = here.length, i = here.indexOf(id), yaw = -THREE.MathUtils.degToRad(f.angle ?? 0);
+            if (n > 1) {
+                const rows = Math.ceil(n / 2), gap = Math.min(0.36, this.spacing * 0.45);
+                const dx = (i % 2 - 0.5) * gap, dz = (Math.floor(i / 2) - (rows - 1) / 2) * gap * 1.15;
+                pos.x += Math.cos(yaw) * dx + Math.sin(yaw) * dz;
+                pos.z += -Math.sin(yaw) * dx + Math.cos(yaw) * dz;
+            }
+            return { pos, yaw, pitch: 0, roll: 0 };
+        }
         if (!s || !f?.zone) return { pos, ...FLAT };
         const show = (pid: string) => s.pieces[pid]?.show ?? null;
         const mates = Object.entries(s.pieces).filter(([pid, p]) => pid !== id && p.field === fid)
@@ -317,6 +338,7 @@ export class PieceLayer {
             r.visible = i < fields.length;
             if (r.visible) {
                 const p = this.fieldPos(fields[i]);
+                r.scale.setScalar(Math.min(2.6, Math.max(1, (this.layout?.fields[fields[i]]?.r ?? 0) / 0.5)));
                 r.position.set(p.x, this.surfaceY + 0.004, p.z);
             }
         });
@@ -355,6 +377,14 @@ export class PieceLayer {
         const id = hits.map(h => h.object.userData.pieceId as string | undefined).find(x => x && this.canTouch(x));
         const sel = this.selected;
         this.dragWasSelected = false;
+        if (this.reading) {
+            // Angesehene Karte zurücklegen (Tipp irgendwohin)
+            const r = this.reading;
+            this.reading = null;
+            r.read = undefined;
+            this.flyTo(r, this.restPose(r.id), false);
+            if (hits[0]?.object.userData.pieceId === r.id) { ev.stopPropagation(); return; }
+        }
         if (sel) {
             if (id === sel.id) {
                 this.dragWasSelected = true;               // ausgewählte Figur: weiterziehen oder antippen = zurücklegen
@@ -373,7 +403,10 @@ export class PieceLayer {
                 this.cancelSelection();
             }
         }
-        if (!id) return;                                   // nichts Greifbares → Kamera darf drehen
+        if (!id) {                                         // nichts Greifbares → Kamera darf drehen
+            this.maybeRead(hits[0]?.object.userData.pieceId as string | undefined, ev);
+            return;
+        }
         ev.stopPropagation();
         ev.preventDefault();
         const v = this.vis.get(id)!;
@@ -385,7 +418,8 @@ export class PieceLayer {
         const hint = this.hintRings.get(id);
         if (hint) hint.visible = false;
         v.mode = 'drag';
-        v.base = { ...v.base, pitch: 0, scale: 1 };       // gekippte Handkarte liegt beim Ziehen flach
+        if (!this.dragWasSelected) v.base = { ...v.base, pitch: 0, scale: 1 };   // gekippte Handkarte liegt beim Ziehen flach
+        v.read = undefined;
         v.goal.copy(v.pos).setY(this.surfaceY + this.lift);
         this.client.grab(id);
         lift();
@@ -410,6 +444,7 @@ export class PieceLayer {
         const v = this.dragging;
         if (!v) return;
         this.dragDist = Math.max(this.dragDist, this.downAt.distanceTo(new THREE.Vector2(ev.clientX, ev.clientY)));
+        if (this.dragDist >= 8) v.base = { ...v.base, pitch: 0, scale: 1 };
         const p = this.table.pickPlane(ev.clientX, ev.clientY, this.surfaceY);
         if (!p) return;
         const lim = this.table.tableSize / 2 - 0.4;
@@ -426,14 +461,47 @@ export class PieceLayer {
         const s = this.lastState;
         const p = this.table.pickPlane(clientX, clientY, this.surfaceY);
         if (!s || !p) return null;
-        let best: string | null = null, bestD = this.spacing * 0.6;
-        for (const fid of this.candidates(id)) {
-            const f = s.layout.fields[fid];
+        return this.closest(this.candidates(id), p);
+    }
+
+    private closest(fields: string[], p: THREE.Vector3): string | null {
+        let best: string | null = null, bestD = Infinity;
+        for (const fid of fields) {
+            const f = this.layout?.fields[fid];
             if (!f) continue;
             const d = Math.hypot(f.x - p.x, f.z - p.z);
-            if (d < bestD) { bestD = d; best = fid; }
+            if (d < (f.r ?? this.spacing * 0.6) && d < bestD) { bestD = d; best = fid; }
         }
         return best;
+    }
+
+    /** Offene Karte antippen = groß ansehen (nur wenn das Spiel es will: layout.board.inspect) */
+    private maybeRead(id: string | undefined, ev: PointerEvent): void {
+        const v = id ? this.vis.get(id) : undefined;
+        if (!v || v.kind !== 'card' || v.mode !== 'rest' || !this.layout?.board?.inspect || !this.lastState?.pieces[v.id]?.show) return;
+        const up = (e: PointerEvent) => {
+            window.removeEventListener('pointerup', up);
+            window.removeEventListener('pointercancel', up);
+            if (e.type === 'pointercancel' || Math.hypot(e.clientX - ev.clientX, e.clientY - ev.clientY) > 8 || v.mode !== 'rest') return;
+            this.reading = v;
+            this.liftToRead(v);
+        };
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
+    }
+
+    /** Karte vor die Kamera heben, zum Betrachter gedreht – quer links, hochkant unten (das Brett bleibt frei) */
+    private liftToRead(v: Vis): void {
+        const cam = this.table.camera, portrait = this.table.isPortrait, dist = 6;
+        const ray = new THREE.Vector3(portrait ? 0 : -0.66, portrait ? -0.62 : 0.02, 0.5).unproject(cam).sub(cam.position).normalize();
+        v.mode = 'selected';
+        v.goal.copy(cam.position).addScaledVector(ray, dist);
+        const view = 2 * dist * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+        v.read = { yaw: this.table.controls.getAzimuthalAngle(), pitch: this.table.controls.getPolarAngle(), roll: 0,
+            scale: view * (portrait ? 0.3 : 0.46) / CARD_H };
+        v.base = { ...v.base, yaw: nearTurn(v.base.yaw, v.read.yaw) };
+        lift();
+        this.kick();
     }
 
     /** Auswahl aufheben: Figur sinkt zurück aufs Feld */
@@ -441,6 +509,7 @@ export class PieceLayer {
         const v = this.selected;
         if (!v) return;
         this.selected = null;
+        v.read = undefined;
         this.showTargets([]);
         this.client.release(v.id);
         this.flyTo(v, this.restPose(v.id), true);
@@ -450,6 +519,12 @@ export class PieceLayer {
     /** Figur auf ein Feld setzen (Server entscheidet; abgelehnt → gleitet zurück) */
     private commit(v: Vis, field: string): void {
         this.showTargets([]);
+        v.read = undefined;
+        if (this.client.moveOf(v.id, field)?.walk) {       // läuft los, sobald der Server den Weg schickt
+            this.client.drop(v.id, field);
+            this.flyTo(v, this.restPose(v.id), false);
+            return;
+        }
         v.pendingField = field;
         this.client.drop(v.id, field);
         this.flyTo(v, this.restPose(v.id, this.lastState ?? undefined, field, 1e6), true);
@@ -459,15 +534,7 @@ export class PieceLayer {
 
     private updateSnap(v: Vis, p: THREE.Vector3): void {
         const s = this.lastState;
-        let best: string | null = null, bestD = this.spacing * 0.6;
-        if (s) {
-            for (const fid of this.candidates(v.id)) {
-                const f = s.layout.fields[fid];
-                if (!f) continue;
-                const d = Math.hypot(f.x - p.x, f.z - p.z);
-                if (d < bestD) { bestD = d; best = fid; }
-            }
-        }
+        const best = s ? this.closest(this.candidates(v.id), p) : null;
         if (best !== this.snapField) {
             this.snapField = best;
             if (best) {
@@ -492,13 +559,15 @@ export class PieceLayer {
         // Antippen statt Ziehen: Gibt es genau ein erlaubtes Ziel, dorthin ziehen
         if (tapped) {
             const legal = this.client.legalTargets(v.id) ?? this.candidates(v.id);
-            if (legal.length === 1 && this.client.legalTargets(v.id) !== null) {
+            const read = !!this.client.moveOf(v.id)?.select;
+            if (legal.length === 1 && this.client.legalTargets(v.id) !== null && !read) {
                 field = legal[0];
             } else if (legal.length > 0 && !this.dragWasSelected) {
                 // Mehrere Ziele: Figur bleibt angehoben, Ziele leuchten – nächster Tipp wählt
                 this.selected = v;
                 v.mode = 'selected';
-                v.goal.copy(this.restPose(v.id).pos).setY(this.surfaceY + this.lift * 0.6);
+                if (read && v.kind === 'card') this.liftToRead(v);
+                else v.goal.copy(this.restPose(v.id).pos).setY(this.surfaceY + this.lift * 0.6);
                 this.showTargets(legal);
                 this.kick();
                 return;
@@ -523,6 +592,8 @@ export class PieceLayer {
         const v = this.vis.get(id);
         if (!v) return;
         if (v === this.selected) { this.selected = null; this.showTargets([]); }
+        if (v === this.reading) this.reading = null;
+        v.read = undefined;
         if (by === this.client.you && v.pendingField === to) {
             v.pendingField = undefined;          // bestätigt – Animation läuft schon
             return;
@@ -543,7 +614,8 @@ export class PieceLayer {
         }
         if (path && path.length > 1 && v.mode !== 'held') {
             // Feld für Feld hüpfen (Züge anderer, Computer)
-            const pts = path.map(f => this.fieldPos(f));
+            const pts: Pose[] = path.map((f, i) => i === path.length - 1 ? target : { pos: this.fieldPos(f), ...FLAT,
+                yaw: this.layout?.fields[f]?.share ? -THREE.MathUtils.degToRad(this.layout.fields[f].angle ?? 0) : 0 });
             v.queue = pts.slice(1);
             v.stepIdx = 0;
             this.flyTo(v, pts[0], true, { height: 0.3, dur: 0.2, landSound });
@@ -581,7 +653,7 @@ export class PieceLayer {
     private flyTo(v: Vis, target: THREE.Vector3 | Pose, sound: boolean, opt?: { height?: number; dur?: number; roll?: number; landSound?: 'goal' }): void {
         const to = target instanceof THREE.Vector3 ? target : target.pos;
         const b1: Base = target instanceof THREE.Vector3 ? { ...FLAT }
-            : { yaw: target.yaw, pitch: target.pitch, roll: 0, scale: target.scale ?? 1 };
+            : { yaw: nearTurn(target.yaw, v.base.yaw), pitch: target.pitch, roll: 0, scale: target.scale ?? 1 };
         const dist = Math.hypot(to.x - v.pos.x, to.z - v.pos.z);
         v.mode = 'hop';
         v.hop = {
@@ -632,7 +704,8 @@ export class PieceLayer {
                             }
                         }
                         if (next) {
-                            v.hop = { from: v.pos.clone(), to: next, t: 0, dur: 0.2, height: 0.3, sound: true, b0: { ...v.base }, b1: { ...v.base }, landSound: h.landSound };
+                            v.hop = { from: v.pos.clone(), to: next.pos.clone(), t: 0, dur: 0.2, height: 0.3, sound: true, b0: { ...v.base },
+                                b1: { yaw: nearTurn(next.yaw, v.base.yaw), pitch: next.pitch, roll: 0, scale: next.scale ?? 1 }, landSound: h.landSound };
                         } else {
                             v.mode = 'rest';
                             v.hop = undefined;
@@ -654,7 +727,12 @@ export class PieceLayer {
                     const vel = v.pos.clone().sub(before).divideScalar(Math.max(dt, 1e-3));
                     const tx = THREE.MathUtils.clamp(vel.x * 0.05, -0.35, 0.35);
                     const tz = THREE.MathUtils.clamp(vel.z * 0.05, -0.35, 0.35);
-                    v.tilt.lerp(new THREE.Vector2(tx, tz), 1 - Math.exp(-dt * 10));
+                    v.tilt.lerp(v.read ? new THREE.Vector2() : new THREE.Vector2(tx, tz), 1 - Math.exp(-dt * 10));
+                    if (v.read) {
+                        const k = 1 - Math.exp(-dt * 12);
+                        v.base = { yaw: THREE.MathUtils.lerp(v.base.yaw, v.read.yaw, k), pitch: THREE.MathUtils.lerp(v.base.pitch, v.read.pitch, k),
+                            roll: 0, scale: THREE.MathUtils.lerp(v.base.scale ?? 1, v.read.scale ?? 1, k) };
+                    }
                 }
                 this.place(v);
             }

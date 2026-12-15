@@ -20,6 +20,8 @@ import { SeatLabels } from '../ui/SeatLabels';
 import { SettingsPanel } from '../ui/SettingsPanel';
 import { PieceLayer } from '../objects/PieceLayer';
 import { MarkLayer } from '../objects/MarkLayer';
+import { MoneyLayer } from '../objects/MoneyLayer';
+import { TapLayer } from '../objects/TapLayer';
 import { ClockLayer } from '../objects/ClockLayer';
 import { DiceLayer, type Obstacle } from '../dice/DiceLayer';
 import { unlockAudioOnGesture } from '../audio/sfx';
@@ -61,6 +63,10 @@ export interface TableAppOptions {
     /** Figuren-Oberfläche, wenn das Brett sie nicht meldet */
     surfaceY?: number;
     liftHeight?: number;
+    /** Kantenlänge der Tischplatte (Standard 14) – mehr Platz vor den Spielern für Karten und Geld (Engine 2.8) */
+    tableSize?: number;
+    /** Bild eines Geldscheins (Standard: schlicht gezeichnet) */
+    noteUrl?: (value: number) => string;
     /** Kurzer Bedienhinweis unten (verschwindet nach ein paar Sekunden) */
     hint?: string;
     /** Text beim Teilen des Raum-Links */
@@ -80,6 +86,7 @@ export interface TableApp {
     pieces: PieceLayer;
     marks: MarkLayer;
     clock: ClockLayer;
+    money: MoneyLayer;
     talk: Talk;
     dice: DiceLayer | null;
     hud: Hud;
@@ -185,7 +192,7 @@ export async function startTable(o: TableAppOptions): Promise<TableApp> {
         catch { hudToast(url); }
     });
 
-    const table = new TableScene({ container: document.getElementById('table')!, seats: 2 });
+    const table = new TableScene({ container: document.getElementById('table')!, seats: 2, tableSize: o.tableSize });
     const name = await askName(params, `${o.id}_name`);
     const client = new TableClient({ namespace: o.id, room, name });
     const presence = new Presence(table, client);
@@ -225,6 +232,8 @@ export async function startTable(o: TableAppOptions): Promise<TableApp> {
         }
     });
 
+    // Geld vor den Figuren anmelden: Scheine liegen obenauf, wo beides in Frage kommt
+    const money = new MoneyLayer(table, client, { surfaceY: () => surfaceY, noteUrl: o.noteUrl });
     const pieces = new PieceLayer(table, client, {
         surfaceY: () => surfaceY,
         liftHeight: o.liftHeight,
@@ -232,6 +241,7 @@ export async function startTable(o: TableAppOptions): Promise<TableApp> {
             ? createCard(client.state?.pieces[id]?.show ?? null, layout) : createPiece(spec, layout)),
     });
 
+    new TapLayer(table, client, () => surfaceY);
     const clock = new ClockLayer(table, client);
     const hud = setupHud(client, o.texts ?? {}, o.status, seat => clock.remaining(seat));
     const talk = setupTalk(table, client, hud.ctx);
@@ -250,7 +260,7 @@ export async function startTable(o: TableAppOptions): Promise<TableApp> {
     setTimeout(() => document.getElementById('hint')?.classList.add('fade'), 6000);
 
     app = {
-        table, client, presence, labels, pieces, marks, hud, clock, talk,
+        table, client, presence, labels, pieces, marks, hud, clock, money, talk,
         get dice() { return dice; },
         get board() { return board; },
     };

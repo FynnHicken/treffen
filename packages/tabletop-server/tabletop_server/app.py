@@ -116,6 +116,10 @@ def create_app(game: GameDef, client_dist: Optional[Path] = None, db_path: Optio
                     seat, seq = m.seat, room.seq
                 # Überlegen außerhalb des Locks (Schach-Computer rechnet etwas), danach prüfen, ob sich nichts geändert hat
                 action = await asyncio.to_thread(room.bot_plan, seat)
+                # Regeln können Computer warten lassen, damit Menschen noch eingreifen können (Engine 2.8)
+                pause = room.bot_pause(seat, action)
+                if pause > 0:
+                    await asyncio.sleep(pause / BOT_SPEED)
                 async with lock(room_id):
                     if room.seq != seq or not auto_member(room):
                         delay = 0.2

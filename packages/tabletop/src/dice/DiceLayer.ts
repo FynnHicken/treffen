@@ -76,6 +76,8 @@ export class DiceLayer {
     private lastHandShake = -Infinity;
     private lastRattle = 0;
     private lastValues: number[] = [];
+    /** Ich trage den Becher gerade zum Nächsten (Engine 2.8) */
+    private carry: { pos: THREE.Vector3; released: number } | null = null;
     /** In wessen Becher liegen die Würfel gerade (unsichtbar)? */
     private inCup: number | null = null;
     private readonly size: number;
@@ -379,8 +381,10 @@ export class DiceLayer {
     private onPointerDown(ev: PointerEvent): void {
         const me = this.client.me;
         if (!me || me.seat === null || this.holding || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
-        if (!this.client.canRoll) return;              // nicht dran → Becher bleibt stehen, Kamera darf drehen
+        const pass = !this.client.canRoll && this.client.state?.status === 'playing' && !!this.client.state.play?.can_pass;
+        if (!this.client.canRoll && !pass) return;     // nicht dran → Becher bleibt stehen, Kamera darf drehen
         if (!this.cup.visible || !this.table.pickObjects(ev.clientX, ev.clientY, [this.cup]).length) return;
+        if (pass) { this.startPass(ev); return; }
         // In der Lobby darf jeder: der Becher kommt zu einem herüber
         const startSeat = this.cupSeat;
         this.lobbyHolder = me.seat;
@@ -411,7 +415,42 @@ export class DiceLayer {
         return bestSeat;
     }
 
-    private startShake(ev: PointerEvent, startSeat: number | null): void {
+    /** Becher nehmen und weitergeben: antippen oder vom eigenen Platz wegziehen */
+    private startPass(ev: PointerEvent): void {
+        ev.stopImmediatePropagation();
+        ev.preventDefault();
+        const home = this.cupBase.clone();
+        this.carry = { pos: home.clone(), released: 0 };
+        let moved = 0;
+        vibrate(6);
+        const move = (e: PointerEvent) => {
+            moved = Math.max(moved, Math.hypot(e.clientX - ev.clientX, e.clientY - ev.clientY));
+            const p = this.table.pickPlane(e.clientX, e.clientY, 0.3);
+            const lim = this.table.tableSize / 2 - 0.4;
+            if (!p || !this.carry) return;
+            this.carry.pos.set(THREE.MathUtils.clamp(p.x, -lim, lim), 0, THREE.MathUtils.clamp(p.z, -lim, lim));
+            this.client.sendPresence({ x: this.carry.pos.x, z: this.carry.pos.z, down: true });
+            this.animate();
+        };
+        const up = (e: PointerEvent) => {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            window.removeEventListener('pointercancel', up);
+            if (!this.carry) return;
+            const away = this.carry.pos.distanceTo(home) > 1.2;
+            if (e.type !== 'pointercancel' && (moved < 8 || away)) {
+                this.carry.released = performance.now();
+                this.client.act({ type: 'pass' });
+            } else this.carry = null;
+            this.animate();
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
+        this.animate();
+    }
+
+    private startShake(ev: PointerEvent, startSeat: number | null = null): void {
         const motion = (e: DeviceMotionEvent) => {
             const a = e.acceleration ?? e.accelerationIncludingGravity;
             if (!a || !this.holding || this.holding.dragging) return;
@@ -594,6 +633,18 @@ export class DiceLayer {
             // (z. B. nach dem 3. Fehlversuch) schon beim Nächsten ist – sonst wartet der Wurf ewig.
             const holder = this.queued ? this.queued.thr.seat : this.holderSeat();
             const diceBusy = !!this.gather || (!!this.recording && this.playTime !== Infinity);
+            // Von mir getragen: bleibt am Finger, bis der Server den Nächsten nennt (oder nach 1 s zurück)
+            if (this.carry) {
+                if (this.carry.released && (holder !== this.cupSeat || now - this.carry.released > 1000)) {
+                    this.cupBase.copy(this.carry.pos);
+                    this.carry = null;
+                } else {
+                    cup.rotation.set(0, 0, 0);
+                    cup.position.copy(this.carry.pos).setY(0.35);
+                    this.playing = true;
+                    return true;
+                }
+            }
             if (!this.travel && holder !== null && holder !== this.cupSeat && !diceBusy && this.tipT === null && !this.holding) {
                 this.moveCupTo(holder);
             }

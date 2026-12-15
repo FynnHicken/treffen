@@ -73,11 +73,6 @@
 
 body {
     background-color: var(--bg-page);
-    background-image: var(--body-bg-pattern, 
-        linear-gradient(var(--bg-grid) 1.5px, transparent 1.5px),
-        linear-gradient(90deg, var(--bg-grid) 1.5px, transparent 1.5px));
-    background-size: var(--body-bg-size, 26px 26px);
-    background-attachment: fixed;
     color: var(--ink);
     font-family: var(--font-body);
     font-size: 16px;
@@ -85,7 +80,20 @@ body {
     display: flex;
     flex-direction: column;
     overflow-x: hidden;
+    isolation: isolate;
     transition: background-color 0.25s, color 0.25s;
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: var(--body-bg-pattern,
+        linear-gradient(var(--bg-grid) 1.5px, transparent 1.5px),
+        linear-gradient(90deg, var(--bg-grid) 1.5px, transparent 1.5px));
+    background-size: var(--body-bg-size, 26px 26px);
 }
 
 /* ==========================================================================
@@ -1037,8 +1045,7 @@ body {
     left: 0;
     width: 100vw;
     height: 100vh;
-    background: rgba(30, 41, 59, 0.6);
-    backdrop-filter: blur(4px);
+    background: rgba(15, 23, 42, 0.74);
     z-index: 500;
     display: flex;
     align-items: center;
@@ -1402,8 +1409,7 @@ body {
     left: 0;
     width: 100vw;
     height: 100vh;
-    background: rgba(248, 250, 252, 0.95);
-    backdrop-filter: blur(8px);
+    background: rgba(248, 250, 252, 0.96);
     z-index: 2000;
     display: flex;
     align-items: center;
@@ -2144,9 +2150,7 @@ body {
     left: 0;
     width: 100vw;
     height: 100vh;
-    background: rgba(15, 23, 42, 0.78);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: rgba(8, 10, 22, 0.86);
     z-index: 10000;
     padding: 16px;
     box-sizing: border-box;
@@ -3289,17 +3293,24 @@ body {
     letter-spacing: 0.05em;
 }
 .live-dot {
+    position: relative;
     width: 8px;
     height: 8px;
     border-radius: 50%;
     background: #22c55e;
-    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6);
-    animation: livePulse 2s infinite;
 }
-@keyframes livePulse {
-    0%   { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); }
-    70%  { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+.live-dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: rgba(34, 197, 94, 0.55);
+    animation: liveDotRing 2s infinite ease-out;
+}
+@keyframes liveDotRing {
+    0%   { transform: scale(1); opacity: 0.75; }
+    70%  { transform: scale(2.6); opacity: 0; }
+    100% { transform: scale(2.6); opacity: 0; }
 }
 .welcome-refresh-btn {
     display: inline-flex;
@@ -3365,17 +3376,15 @@ body {
 }
 .welcome-studio-glow {
     position: absolute;
-    top: -40px;
+    top: -65px;
     left: 50%;
     transform: translateX(-50%);
-    width: 240px;
-    height: 150px;
+    width: 340px;
+    height: 240px;
     border-radius: 50%;
-    background: #3b82f6;
-    filter: blur(65px);
-    opacity: 0.22;
+    background: radial-gradient(ellipse at center, var(--studio-glow-color, #3b82f6) 0%, transparent 70%);
+    opacity: 0.28;
     pointer-events: none;
-    transition: background 0.25s ease;
 }
 .welcome-col-label {
     position: relative;
@@ -3639,4 +3648,846 @@ body {
     padding: 6px 8px !important;
     font-size: 0.74rem !important;
     white-space: nowrap;
+}
+
+
+/* ==========================================================================
+ * Mobile Welcome & Avatar-Editor (iPhone 15 Pro 393×852 & kleine Handys)
+ * Desktop (> 700px Breite & > 520px Höhe) bleibt unverändert.
+ * ========================================================================== */
+@media (max-width: 700px) {
+    .welcome-backdrop {
+        height: 100dvh;
+        padding: max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom));
+        overflow: hidden;
+    }
+
+    .welcome-card.welcome-split {
+        width: 100% !important;
+        max-width: 430px !important;
+        max-height: calc(100dvh - 16px) !important;
+        padding: 12px !important;
+        gap: 10px !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+        overflow-y: auto;
+        overflow-x: hidden !important;
+        border-radius: 20px !important;
+    }
+
+    .welcome-studio-col,
+    .welcome-action-col,
+    .welcome-split .avatar-editor-host,
+    .welcome-split .avatar-editor,
+    .welcome-split .avatar-editor-controls,
+    .welcome-split .ae-section {
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .welcome-studio-col {
+        padding: 10px 12px !important;
+        gap: 6px !important;
+        border-radius: 14px !important;
+    }
+
+    .welcome-col-label {
+        font-size: 0.68rem;
+        margin: 0;
+    }
+
+    .welcome-split .avatar-editor {
+        gap: 8px !important;
+    }
+
+    .welcome-split .avatar-editor-stage-wrap {
+        gap: 4px;
+    }
+
+    .welcome-split .ae-stage-frame {
+        margin-top: 4px;
+    }
+
+    .welcome-split .avatar-editor-stage {
+        width: 124px !important;
+        height: 124px !important;
+        border-radius: 18px !important;
+    }
+
+    .welcome-split .ae-arrow-col {
+        height: 102px;
+    }
+
+    .welcome-split .ae-arrow-btn {
+        width: 28px;
+        height: 28px;
+    }
+
+    .welcome-split .ae-random-fab {
+        width: 28px;
+        height: 28px;
+        right: -8px;
+        top: -8px;
+    }
+
+    .welcome-split .ae-name-preview {
+        display: none !important;
+    }
+
+    .welcome-split .avatar-editor-hint {
+        font-size: 0.66rem;
+        line-height: 1.2;
+    }
+
+    .welcome-split .avatar-editor-controls {
+        gap: 7px !important;
+    }
+
+    .welcome-split .ae-section {
+        gap: 4px;
+    }
+
+    .welcome-split .ae-label {
+        font-size: 0.65rem;
+    }
+
+    .welcome-split .ae-color-grid {
+        grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+        row-gap: 7px !important;
+        column-gap: 6px !important;
+        padding: 2px 0 !important;
+    }
+
+    .welcome-split .ae-color-swatch {
+        width: 24px;
+        height: 24px;
+    }
+
+    .welcome-split .ae-pen-row {
+        flex-wrap: nowrap;
+        gap: 6px;
+        width: 100%;
+    }
+
+    .welcome-split .ae-pen-colors {
+        display: grid;
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+        gap: 4px;
+        flex: 1;
+        min-width: 0;
+        justify-items: center;
+    }
+
+    .welcome-split .ae-pen-swatch {
+        width: 21px;
+        height: 21px;
+        border-radius: 6px;
+    }
+
+    .welcome-split .ae-brush-sizes {
+        gap: 4px;
+        flex-shrink: 0;
+    }
+
+    .welcome-split .ae-brush-btn {
+        width: 25px;
+        height: 25px;
+        border-radius: 7px;
+    }
+
+    .welcome-split .ae-actions {
+        gap: 6px !important;
+        width: 100%;
+    }
+
+    .welcome-split .ae-tool-btn {
+        min-width: 0;
+        padding: 6px 6px !important;
+        font-size: 0.72rem !important;
+        gap: 4px;
+        white-space: nowrap;
+    }
+
+    .welcome-action-col {
+        gap: 8px !important;
+    }
+
+    .welcome-header-left {
+        margin-bottom: 0 !important;
+    }
+
+    .welcome-brand-row {
+        gap: 10px;
+    }
+
+    .welcome-brand-row .welcome-brand-mark {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+    }
+
+    .welcome-brand-row .welcome-brand-mark svg {
+        width: 17px;
+        height: 17px;
+    }
+
+    .welcome-brand-row .welcome-title {
+        font-size: 1.12rem !important;
+    }
+
+    .welcome-brand-row .welcome-subtitle {
+        font-size: 0.74rem !important;
+        margin-top: 1px !important;
+        line-height: 1.25;
+    }
+
+    .welcome-field {
+        gap: 4px;
+    }
+
+    .welcome-field label,
+    .welcome-join-label {
+        font-size: 0.78rem;
+    }
+
+    #welcomeNicknameInput {
+        padding: 8px 11px;
+        font-size: 1rem;
+        border-radius: 10px;
+    }
+
+    .welcome-actions-section {
+        gap: 8px;
+    }
+
+    .btn-welcome-create {
+        padding: 9px 14px;
+        gap: 10px;
+        border-radius: 13px;
+    }
+
+    .btn-welcome-create .btn-welcome-icon svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    .btn-welcome-title {
+        font-size: 1.02rem;
+    }
+
+    .btn-welcome-desc {
+        font-size: 0.73rem;
+    }
+
+    .welcome-divider {
+        margin: 0;
+        font-size: 0.68rem;
+    }
+
+    .welcome-join-box {
+        gap: 4px;
+    }
+
+    .welcome-join-form {
+        gap: 6px;
+    }
+
+    #welcomeCodeInput {
+        min-width: 0;
+        width: 100%;
+        padding: 8px 10px;
+        font-size: 1rem;
+        letter-spacing: 0.1em;
+        border-radius: 10px;
+    }
+
+    .btn-welcome-join {
+        padding: 8px 14px;
+        font-size: 0.92rem;
+        border-radius: 10px;
+        flex-shrink: 0;
+    }
+
+    .welcome-open-rooms {
+        margin-top: 2px;
+    }
+
+    .welcome-open-rooms-head {
+        margin-bottom: 4px;
+    }
+
+    .welcome-open-rooms-label,
+    .welcome-refresh-btn {
+        font-size: 0.7rem;
+    }
+
+    .welcome-open-rooms-list {
+        max-height: 72px;
+        gap: 4px;
+    }
+
+    .welcome-empty-rooms {
+        font-size: 0.76rem;
+        padding: 6px 8px;
+    }
+
+    /* Profil-Modal auf Mobilgeräten ebenfalls überlauffrei & kompakt */
+    .profile-modal-card {
+        width: calc(100vw - 20px) !important;
+        max-width: 430px !important;
+        max-height: calc(100dvh - 20px) !important;
+        padding: 14px 12px !important;
+        overflow-x: hidden !important;
+    }
+
+    .profile-modal-card .avatar-editor {
+        flex-direction: column !important;
+        align-items: center !important;
+        padding: 10px !important;
+        gap: 10px !important;
+    }
+
+    .profile-modal-card .avatar-editor-stage {
+        width: 124px !important;
+        height: 124px !important;
+    }
+
+    .profile-modal-card .avatar-editor-controls {
+        width: 100%;
+    }
+
+    .profile-modal-card .ae-pen-row {
+        flex-wrap: nowrap;
+        gap: 6px;
+        width: 100%;
+    }
+
+    .profile-modal-card .ae-pen-colors {
+        flex: 1;
+        min-width: 0;
+        gap: 4px !important;
+    }
+
+    .profile-modal-card .ae-pen-swatch {
+        width: 21px;
+        height: 21px;
+    }
+
+    .profile-modal-card .ae-brush-btn {
+        width: 25px;
+        height: 25px;
+    }
+}
+
+/* Sehr niedrige Handys (z. B. iPhone SE 375×667) */
+@media (max-width: 700px) and (max-height: 740px) {
+    .welcome-card.welcome-split {
+        padding: 9px 10px !important;
+        gap: 7px !important;
+    }
+
+    .welcome-studio-col {
+        padding: 8px 10px !important;
+        gap: 4px !important;
+    }
+
+    .welcome-split .avatar-editor-stage {
+        width: 102px !important;
+        height: 102px !important;
+    }
+
+    .welcome-split .ae-arrow-col {
+        height: 86px;
+    }
+
+    .welcome-split .ae-arrow-btn {
+        width: 25px;
+        height: 25px;
+    }
+
+    .welcome-split .avatar-editor-hint,
+    .welcome-brand-row .welcome-subtitle {
+        display: none !important;
+    }
+
+    .welcome-split .ae-color-swatch {
+        width: 22px;
+        height: 22px;
+    }
+}
+
+/* Handy Querformat (z. B. iPhone 15 Pro Landscape 852×393): 2-Spalten-Split bleibt nutzbar */
+@media (max-height: 520px) and (orientation: landscape) {
+    .welcome-backdrop {
+        height: 100dvh;
+        padding: 6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left));
+    }
+
+    .welcome-card.welcome-split {
+        width: min(96vw, 820px) !important;
+        max-height: calc(100dvh - 12px) !important;
+        padding: 12px 14px !important;
+        gap: 14px !important;
+        grid-template-columns: 300px minmax(0, 1fr) !important;
+        overflow-y: auto;
+        overflow-x: hidden !important;
+    }
+
+    .welcome-studio-col {
+        padding: 10px 12px !important;
+        gap: 6px !important;
+    }
+
+    .welcome-split .avatar-editor {
+        gap: 8px !important;
+    }
+
+    .welcome-split .avatar-editor-stage {
+        width: 104px !important;
+        height: 104px !important;
+    }
+
+    .welcome-split .ae-arrow-col {
+        height: 88px;
+    }
+
+    .welcome-split .ae-name-preview,
+    .welcome-split .avatar-editor-hint {
+        display: none !important;
+    }
+
+    .welcome-split .ae-color-grid {
+        row-gap: 6px !important;
+    }
+
+    .welcome-split .ae-color-swatch {
+        width: 22px;
+        height: 22px;
+    }
+
+    .welcome-split .ae-pen-row {
+        flex-wrap: nowrap;
+        gap: 5px;
+    }
+
+    .welcome-split .ae-pen-swatch {
+        width: 19px;
+        height: 19px;
+    }
+
+    .welcome-split .ae-brush-btn {
+        width: 23px;
+        height: 23px;
+    }
+
+    .welcome-action-col {
+        gap: 8px !important;
+        min-width: 0;
+    }
+
+    .welcome-brand-row .welcome-brand-mark {
+        width: 34px;
+        height: 34px;
+    }
+
+    .welcome-brand-row .welcome-title {
+        font-size: 1.1rem !important;
+    }
+
+    .welcome-brand-row .welcome-subtitle {
+        font-size: 0.75rem !important;
+    }
+
+    .btn-welcome-create {
+        padding: 9px 14px;
+    }
+
+    #welcomeCodeInput {
+        min-width: 0;
+    }
+}
+
+/* ==========================================================================
+ * Vollbild-Button & PWA Standalone Safe-Area (iPhone Dynamic Island / Notch)
+ * ========================================================================== */
+.hud-fullscreen-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 8px;
+    margin-left: 6px;
+    flex-shrink: 0;
+}
+
+[data-fullscreen-btn].is-fullscreen {
+    border-color: var(--primary, #38bdf8);
+    color: var(--primary, #38bdf8);
+}
+
+@media (display-mode: standalone) {
+    .hub-header {
+        padding-top: max(10px, env(safe-area-inset-top));
+    }
+
+    .game-hud {
+        padding-top: max(6px, env(safe-area-inset-top));
+    }
+}
+
+/* ==========================================================================
+ * Optionales Konto-System & Admin-Panel
+ * ========================================================================== */
+.welcome-auth-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+}
+.welcome-auth-status {
+    font-size: 0.76rem;
+    color: #94a3b8;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.welcome-auth-btn {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(56, 189, 248, 0.12);
+    color: #7dd3fc;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.welcome-auth-btn:hover {
+    background: rgba(56, 189, 248, 0.22);
+}
+
+#hubAccountBtn {
+    position: relative;
+}
+#hubAccountBtn.has-account::after {
+    content: "";
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 8px #22c55e;
+}
+#hubAdminBtn {
+    border-color: rgba(255, 209, 102, 0.45);
+    color: #ffd166;
+}
+
+.auth-modal-card {
+    max-width: 440px !important;
+    width: min(94vw, 440px) !important;
+    border: 1px solid rgba(56, 189, 248, 0.28) !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.58) !important;
+}
+.auth-modal-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 12px;
+}
+.auth-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 4px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+}
+.auth-tab {
+    padding: 7px 8px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.auth-tab.active {
+    background: rgba(56, 189, 248, 0.2);
+    color: #e0f2fe;
+}
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.auth-form input[type="text"],
+.auth-form input[type="password"] {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    border-radius: 10px;
+    font-size: 1rem;
+    color: #f8fafc;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1.5px solid rgba(148, 163, 184, 0.3);
+}
+.auth-form input:focus {
+    outline: none;
+    border-color: #38bdf8;
+}
+.auth-submit-btn {
+    width: 100%;
+    justify-content: center;
+    margin-top: 2px;
+}
+.auth-notice {
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: rgba(255, 209, 102, 0.12);
+    border: 1px solid rgba(255, 209, 102, 0.38);
+    color: #fde68a;
+    font-size: 0.78rem;
+    line-height: 1.35;
+}
+.auth-hint {
+    margin: 0;
+    font-size: 0.78rem;
+    color: #94a3b8;
+    line-height: 1.35;
+}
+.auth-error {
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: rgba(239, 68, 68, 0.15);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #fca5a5;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+.auth-account-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+}
+.auth-account-name {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #f8fafc;
+}
+.auth-account-role {
+    font-size: 0.8rem;
+    color: #94a3b8;
+}
+.auth-role-pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    background: rgba(56, 189, 248, 0.16);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.4);
+}
+.auth-role-pill.is-admin {
+    background: rgba(255, 209, 102, 0.18);
+    color: #ffd166;
+    border-color: rgba(255, 209, 102, 0.5);
+}
+.auth-signedin-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.auth-signedin-actions > * {
+    flex: 1;
+}
+
+/* Admin-Panel Modal */
+.admin-modal-card {
+    max-width: 720px !important;
+    width: min(95vw, 720px) !important;
+    max-height: 90dvh !important;
+    overflow-y: auto;
+    border: 1px solid rgba(255, 209, 102, 0.32) !important;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62) !important;
+}
+.admin-modal-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 14px;
+}
+.admin-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+.admin-stat-card {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.admin-stat-label {
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #94a3b8;
+}
+.admin-stat-val {
+    font-size: 1.08rem;
+    font-weight: 800;
+    color: #f8fafc;
+}
+.admin-stat-sub {
+    font-size: 0.75rem;
+    color: #94a3b8;
+}
+.admin-bar-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 99px;
+    background: rgba(148, 163, 184, 0.18);
+    overflow: hidden;
+    margin-top: 2px;
+}
+.admin-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #38bdf8, #22c55e);
+    transition: width 0.25s ease;
+}
+.admin-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.admin-section-title {
+    font-size: 0.76rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #cbd5e1;
+}
+.admin-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.admin-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+}
+.admin-row-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+.admin-row-sub {
+    font-size: 0.78rem;
+    color: #94a3b8;
+}
+.admin-row-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.admin-badge {
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    background: rgba(148, 163, 184, 0.18);
+    color: #cbd5e1;
+}
+.admin-badge.is-admin {
+    background: rgba(255, 209, 102, 0.2);
+    color: #ffd166;
+}
+.admin-reset-banner {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #e0f2fe;
+    font-size: 0.82rem;
+}
+.admin-reset-banner code {
+    font-size: 0.95rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.65);
+    color: #7dd3fc;
+}
+.admin-danger-btn {
+    border-color: rgba(239, 68, 68, 0.5) !important;
+    color: #fca5a5 !important;
+}
+.admin-update-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+}
+.admin-update-hint {
+    font-size: 0.78rem;
+    color: #94a3b8;
+    flex: 1;
+    min-width: 180px;
+}
+.admin-empty {
+    font-size: 0.82rem;
+    color: #94a3b8;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.02);
+}
+
+@media (max-width: 700px) {
+    .welcome-auth-bar {
+        margin-top: 5px;
+        padding: 4px 8px;
+    }
+    .welcome-auth-status,
+    .welcome-auth-btn {
+        font-size: 0.7rem;
+    }
+    .admin-stats-grid {
+        grid-template-columns: 1fr;
+    }
 }

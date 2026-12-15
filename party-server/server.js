@@ -1,7 +1,17 @@
 import http from 'http';
+import os from 'os';
 import crypto from 'crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import { checkForUpdate, setActiveChannel, triggerWebhookUpdate, verifyUpdateAuth } from './updater.js';
+import {
+    createAuthStore,
+    buildSessionCookie,
+    buildClearSessionCookie,
+    isHttpsRequest,
+    getClientIp
+} from './auth.js';
+
+const authStore = createAuthStore();
 
 const PORT = parseInt(process.env.PORT || '3001', 10);
 
@@ -63,7 +73,7 @@ function defaultHubSettings() {
     return Object.fromEntries(Object.entries(HUB_SETTINGS_SCHEMA).map(([k, v]) => [k, v.default]));
 }
 
-const KNOWN_GAME_IDS = ['skribbol_v2', 'skribbol', 'uno', 'codenames', 'price_guess', 'monopoly', 'mensch', 'schach', 'maumau', 'meme'];
+const KNOWN_GAME_IDS = ['skribbol_v2', 'skribbol', 'uno', 'codenames', 'price_guess', 'monopoly', 'mensch', 'schach', 'maumau', 'meme', 'monopoly2', 'aale', 'cs2'];
 const HISTORY_LIMIT = 12; // so viele gestartete Spiele merkt sich ein Raum („Heute gespielt“)
 
 class Room {
@@ -516,8 +526,8 @@ function readJsonBody(req, maxBytes = 16384) {
     });
 }
 
-function sendJson(res, status, data, { allowCors = false } = {}) {
-    const headers = { 'Content-Type': 'application/json' };
+function sendJson(res, status, data, { allowCors = false, headers: extraHeaders = {} } = {}) {
+    const headers = { 'Content-Type': 'application/json', ...extraHeaders };
     if (allowCors) headers['Access-Control-Allow-Origin'] = '*';
     res.writeHead(status, headers);
     res.end(JSON.stringify(data));
@@ -533,6 +543,25 @@ function extractBearerToken(req) {
     const auth = req.headers['authorization'] || '';
     if (auth.startsWith('Bearer ')) return auth.slice(7).trim();
     return '';
+}
+
+/**
+ * Wer darf den Updater bedienen? Angemeldete Admins oder TREFFEN_ADMIN_TOKEN. Ein Host-Ticket reicht nur,
+ * solange es auf diesem Server noch keinen Admin gibt (der Hub schickt es bei jedem Host als Bearer mit).
+ */
+function authorizeUpdate(req, body, adminError) {
+    const user = authStore.getUserFromRequest(req);
+    if (user && user.role === 'admin') return { ok: true, admin: true };
+    if (authStore.hasAnyAdmin() && !(process.env.TREFFEN_ADMIN_TOKEN || '').trim()) {
+        return { ok: false, error: adminError };
+    }
+    return verifyUpdateAuth({
+        bearer: extractBearerToken(req),
+        bodyTicket: body.ticket,
+        bodyAdminToken: body.adminToken,
+        ticketSecret: TICKET_SECRET,
+        isActiveHost: isActiveRoomHost
+    });
 }
 
 // HTTP Server for Healthchecks & Open Rooms Listing
@@ -551,6 +580,193 @@ const server = http.createServer(async (req, res) => {
             return;
         }
         if (serveAvatar(req, res, reqUrl.pathname)) return;
+        const normalizedPath = reqUrl.pathname.startsWith('/party-ws/')
+            ? reqUrl.pathname.slice('/party-ws'.length)
+            : reqUrl.pathname;
+
+        // ----- Optionales Konto- & Session-System (/party-ws/auth/*) -----
+        if (req.method === 'GET' && normalizedPath === '/auth/me') {
+            const user = authStore.getUserFromRequest(req);
+            sendJson(res, 200, {
+                user: authStore.toPublicUser(user),
+                hasAdmin: authStore.hasAnyAdmin()
+            });
+            return;
+        }
+        if (req.method === 'POST' && normalizedPath === '/auth/register') {
+            const body = await readJsonBody(req, 128 * 1024);
+            const result = authStore.register({
+                username: body.username,
+                password: body.password,
+                displayName: body.displayName,
+                avatar: body.avatar,
+                color: body.color,
+                ip: getClientIp(req)
+            });
+            if (!result.ok) {
+                sendJson(res, result.status, { error: result.error });
+                return;
+            }
+            sendJson(res, result.status, { user: result.user }, {
+                headers: { 'Set-Cookie': buildSessionCookie(result.token, { secure: isHttpsRequest(req) }) }
+            });
+            return;
+        }
+        if (req.method === 'POST' && normalizedPath === '/auth/login') {
+            const body = await readJsonBody(req);
+            const result = authStore.login({
+                username: body.username,
+                password: body.password,
+                ip: getClientIp(req)
+            });
+            if (!result.ok) {
+                sendJson(res, result.status, { error: result.error });
+                return;
+            }
+            sendJson(res, result.status, { user: result.user }, {
+                headers: { 'Set-Cookie': buildSessionCookie(result.token, { secure: isHttpsRequest(req) }) }
+            });
+            return;
+        }
+        if (req.method === 'POST' && normalizedPath === '/auth/logout') {
+            authStore.logout(req);
+            sendJson(res, 200, { ok: true }, {
+                headers: { 'Set-Cookie': buildClearSessionCookie({ secure: isHttpsRequest(req) }) }
+            });
+            return;
+        }
+        if (req.method === 'POST' && normalizedPath === '/auth/profile') {
+            const user = authStore.getUserFromRequest(req);
+            const body = await readJsonBody(req, 128 * 1024);
+            const result = authStore.updateProfile(user, {
+                displayName: body.displayName,
+                avatar: body.avatar,
+                color: body.color
+            });
+            if (!result.ok) {
+                sendJson(res, result.status, { error: result.error });
+                return;
+            }
+            sendJson(res, 200, { user: result.user });
+            return;
+        }
+        if (req.method === 'POST' && normalizedPath === '/auth/reset-password') {
+            const body = await readJsonBody(req);
+            const result = authStore.resetPasswordWithCode({
+                username: body.username,
+                resetCode: body.resetCode,
+                newPassword: body.newPassword,
+                ip: getClientIp(req)
+            });
+            if (!result.ok) {
+                sendJson(res, result.status, { error: result.error });
+                return;
+            }
+            sendJson(res, 200, { user: result.user }, {
+                headers: { 'Set-Cookie': buildSessionCookie(result.token, { secure: isHttpsRequest(req) }) }
+            });
+            return;
+        }
+
+        // ----- Admin-Panel API (/party-ws/admin/*, streng nur role === 'admin') -----
+        if (normalizedPath.startsWith('/admin/')) {
+            const adminUser = authStore.getUserFromRequest(req);
+            if (!adminUser || adminUser.role !== 'admin') {
+                sendJson(res, 403, { error: 'Admin-Rechte erforderlich.' });
+                return;
+            }
+            if (req.method === 'GET' && normalizedPath === '/admin/overview') {
+                const mem = process.memoryUsage();
+                const sysTotalMb = Math.round(os.totalmem() / (1024 * 1024));
+                const sysFreeMb = Math.round(os.freemem() / (1024 * 1024));
+                const counts = authStore.getCounts();
+                let connectedPlayers = 0;
+                let activeGames = 0;
+                const roomList = [];
+                for (const [code, room] of rooms.entries()) {
+                    const pCount = room.players.size;
+                    connectedPlayers += pCount;
+                    if (room.activeGame) activeGames += 1;
+                    const host = room.players.get(room.hostId);
+                    roomList.push({
+                        code,
+                        hostName: host ? host.name : '—',
+                        playerCount: pCount,
+                        activeGame: room.activeGame ? room.activeGame.gameId : null,
+                        votingActive: Boolean(room.votingActive)
+                    });
+                }
+                sendJson(res, 200, {
+                    system: {
+                        uptimeSec: Math.round(process.uptime()),
+                        nodeVersion: process.version,
+                        platform: `${os.platform()} ${os.arch()}`,
+                        hostname: os.hostname(),
+                        cpuCount: os.cpus().length,
+                        loadAvg: os.loadavg().map(v => Number(v.toFixed(2))),
+                        memory: {
+                            rssMb: Math.round(mem.rss / (1024 * 1024)),
+                            heapUsedMb: Math.round(mem.heapUsed / (1024 * 1024)),
+                            heapTotalMb: Math.round(mem.heapTotal / (1024 * 1024)),
+                            sysTotalMb,
+                            sysUsedMb: Math.max(0, sysTotalMb - sysFreeMb),
+                            sysFreeMb
+                        }
+                    },
+                    counts: {
+                        users: counts.users,
+                        admins: counts.admins,
+                        activeRooms: rooms.size,
+                        connectedPlayers,
+                        activeGames,
+                        wsClients: wss.clients.size
+                    },
+                    rooms: roomList,
+                    users: authStore.listUsersForAdmin()
+                });
+                return;
+            }
+            if (req.method === 'POST' && normalizedPath === '/admin/users/role') {
+                const body = await readJsonBody(req);
+                const result = authStore.setUserRole(adminUser, body.userId, body.role);
+                if (!result.ok) {
+                    sendJson(res, result.status, { error: result.error });
+                    return;
+                }
+                sendJson(res, 200, { user: result.user });
+                return;
+            }
+            if (req.method === 'POST' && normalizedPath === '/admin/users/reset-code') {
+                const body = await readJsonBody(req);
+                const result = authStore.createPasswordResetCode(body.userId);
+                if (!result.ok) {
+                    sendJson(res, result.status, { error: result.error });
+                    return;
+                }
+                sendJson(res, 200, result);
+                return;
+            }
+            if (req.method === 'POST' && normalizedPath === '/admin/rooms/close') {
+                const body = await readJsonBody(req);
+                const code = String(body.code || '').trim().toUpperCase();
+                const room = rooms.get(code);
+                if (!room) {
+                    sendJson(res, 404, { error: 'Raum nicht gefunden.' });
+                    return;
+                }
+                room.broadcast({ type: 'ROOM_EXPIRED', message: 'Dieser Raum wurde von einem Admin geschlossen.' });
+                for (const ws of room.clients.keys()) {
+                    try { ws.close(1000, 'Admin closed room'); } catch {}
+                }
+                if (room.expiryTimer) clearTimeout(room.expiryTimer);
+                rooms.delete(code);
+                sendJson(res, 200, { ok: true, code });
+                return;
+            }
+            sendJson(res, 404, { error: 'Unbekannter Admin-Endpunkt.' });
+            return;
+        }
+
         if (reqUrl.pathname === '/update/status' || reqUrl.pathname === '/party-ws/update/status') {
             const channelId = reqUrl.searchParams.get('channel') || '';
             const force = reqUrl.searchParams.get('force') === '1';
@@ -560,13 +776,7 @@ const server = http.createServer(async (req, res) => {
         }
         if (req.method === 'POST' && (reqUrl.pathname === '/update/channel' || reqUrl.pathname === '/party-ws/update/channel')) {
             const body = await readJsonBody(req);
-            const auth = verifyUpdateAuth({
-                bearer: extractBearerToken(req),
-                bodyTicket: body.ticket,
-                bodyAdminToken: body.adminToken,
-                ticketSecret: TICKET_SECRET,
-                isActiveHost: isActiveRoomHost
-            });
+            const auth = authorizeUpdate(req, body, 'Nur angemeldete Admins dürfen den Update-Kanal ändern.');
             if (!auth.ok) {
                 sendJson(res, 403, { error: auth.error });
                 return;
@@ -582,13 +792,7 @@ const server = http.createServer(async (req, res) => {
         }
         if (req.method === 'POST' && (reqUrl.pathname === '/update/apply' || reqUrl.pathname === '/party-ws/update/apply')) {
             const body = await readJsonBody(req);
-            const auth = verifyUpdateAuth({
-                bearer: extractBearerToken(req),
-                bodyTicket: body.ticket,
-                bodyAdminToken: body.adminToken,
-                ticketSecret: TICKET_SECRET,
-                isActiveHost: isActiveRoomHost
-            });
+            const auth = authorizeUpdate(req, body, 'Nur angemeldete Admins dürfen Updates auslösen.');
             if (!auth.ok) {
                 sendJson(res, 403, { error: auth.error });
                 return;

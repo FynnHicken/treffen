@@ -14,6 +14,14 @@ services:
     environment:
       # Signiert Spiel-Tickets (Host-Nachweis). start.sh legt den Wert in .env an.
       - TREFFEN_TICKET_SECRET=${TREFFEN_TICKET_SECRET:-}
+      # Optional: kommagetrennte Usernamen, die automatisch Admin-Rechte bekommen
+      - TREFFEN_ADMIN_USERS=${TREFFEN_ADMIN_USERS:-}
+      - TREFFEN_DATA_DIR=/app/data
+      # Eigene Proxys vor dem Server (1 = Hub-Nginx; mit Caddy 2, siehe docker-compose.caddy.yml)
+      - TREFFEN_PROXY_HOPS=${TREFFEN_PROXY_HOPS:-1}
+    volumes:
+      # Optionale Accounts, Avatare & Sessions – überstehen Neustart und Update
+      - ./data/party-server:/app/data
     ports:
       - "3001:3001"
     networks:
@@ -148,7 +156,7 @@ services:
       - party-net
 
   # =========================================================================
-  # Gemeinsamer Spieleserver (Mensch, Schach, Mau-Mau, Skribbol – 1 Container, 1 Port)
+  # Gemeinsamer Spieleserver (Mensch, Schach, Mau-Mau, Monopoly am Tisch, Aale und Rolltreppen, Skribbol – 1 Container, 1 Port)
   # =========================================================================
   games-server:
     build:
@@ -179,6 +187,42 @@ services:
       - "8099:8099"
     networks:
       - party-net
+
+  # =========================================================================
+  # CS2-Inventar (Kisten öffnen, Skins, Loadouts – React Router + PostgreSQL)
+  # =========================================================================
+  cs2-db:
+    image: postgres:15-bookworm
+    container_name: cs2-db
+    restart: unless-stopped
+    environment:
+      # Nur im internen Netz erreichbar, kein Port nach außen
+      - POSTGRES_USER=cs2
+      - POSTGRES_PASSWORD=cs2
+      - POSTGRES_DB=cs2
+    volumes:
+      - cs2-db:/var/lib/postgresql/data
+    networks:
+      - party-net
+
+  cs2:
+    build:
+      context: ./games/cs2
+      dockerfile: Dockerfile
+    container_name: cs2
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgres://cs2:cs2@cs2-db:5432/cs2
+      - TREFFEN_TICKET_SECRET=${TREFFEN_TICKET_SECRET:-}
+      - TREFFEN_PARTY_SERVER_URL=http://party-server:3001
+    depends_on:
+      - cs2-db
+      - party-server
+    networks:
+      - party-net
+
+volumes:
+  cs2-db:
 networks:
   party-net:
     driver: bridge

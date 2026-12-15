@@ -12,3 +12,7 @@ games/monopoly/images
 games/mensch/static
 games/mensch/data
 games/mensch/tests/ui/shots
+games/cs2/node_modules
+games/cs2/build
+games/cs2/.react-router
+games/cs2/app/generated

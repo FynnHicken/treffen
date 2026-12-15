@@ -1,0 +1,351 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Ian Lucas. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+@import "tailwindcss";
+
+@theme {
+  --font-display: "stratum-2-web", "Exo 2", sans-serif;
+  --font-sans: "Noto Sans", sans-serif;
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Cascadia Code, Consolas,
+    Liberation Mono, Courier New, monospace;
+
+  --text-sm: 0.9rem;
+  --text-base: 1.1rem;
+  --text-xl: 1.35rem;
+  --text-2xl: 1.663rem;
+  --text-3xl: 2.053rem;
+  --text-4xl: 2.541rem;
+  --text-5xl: 3.152rem;
+
+  --animate-overlay-open: overlay-open 467ms ease-out both;
+  --animate-overlay-close: overlay-close 517ms ease-in both;
+  /* Leave duration matches UNLOCK_FEED_LINE_FADE_OUT_MS. */
+  --animate-unlock-feed-line-enter: unlock-feed-line-enter 200ms ease-out both;
+  --animate-unlock-feed-line-leave: unlock-feed-line-leave 500ms ease-in both;
+  --animate-loadout-drag-start: loadout-drag-start 150ms ease-out both;
+  --animate-loadout-drop: loadout-drop 200ms ease-out;
+  --animate-modal-button-slide-in: modal-button-slide-in 250ms ease-in-out;
+  --animate-community-row-in: community-row-in 350ms ease-out both;
+
+  --color-ct: rgb(150 200 250);
+  --color-t: #eabe54;
+}
+
+/*
+  The default border color has changed to `currentColor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentColor);
+  }
+}
+
+:root {
+  color-scheme: dark;
+}
+
+.scrollbar-transparent {
+  scrollbar-color: rgb(255 255 255 / 0.3) transparent;
+  scrollbar-width: thin;
+}
+
+.scrollbar-transparent::-webkit-scrollbar {
+  width: 0.5rem;
+}
+
+.scrollbar-transparent::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-transparent::-webkit-scrollbar-button {
+  -webkit-appearance: none;
+  display: none;
+  height: 0;
+  width: 0;
+}
+
+.scrollbar-transparent::-webkit-scrollbar-button:vertical:start:decrement,
+.scrollbar-transparent::-webkit-scrollbar-button:vertical:end:increment {
+  height: 0;
+  width: 0;
+}
+
+.scrollbar-transparent::-webkit-scrollbar-thumb {
+  background-color: rgb(255 255 255 / 0.3);
+  border-radius: 0.125rem;
+}
+
+.scrollbar-transparent::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(255 255 255 / 0.5);
+}
+
+@keyframes fill-spinner {
+  0% {
+    transform: scaleX(-1) rotate(45deg);
+    clip-path: polygon(50% 50%, 0 0, 0 0, 0 0, 0 0, 0 0);
+  }
+  11.1% {
+    transform: scaleX(-1) rotate(45deg);
+    clip-path: polygon(50% 50%, 0 0, 100% 0, 100% 0, 100% 0, 100% 0);
+  }
+  22.2% {
+    transform: scaleX(-1) rotate(45deg);
+    clip-path: polygon(50% 50%, 0 0, 100% 0, 100% 100%, 100% 100%, 100% 100%);
+  }
+  33.3% {
+    transform: scaleX(-1) rotate(45deg);
+    clip-path: polygon(50% 50%, 0 0, 100% 0, 100% 100%, 0 100%, 0 100%);
+  }
+  44.4% {
+    transform: scaleX(-1) rotate(45deg);
+    clip-path: polygon(50% 50%, 0 0, 100% 0, 100% 100%, 0 100%, 0 0);
+  }
+  55.4999% {
+    transform: scaleX(-1) rotate(45deg);
+    clip-path: polygon(50% 50%, 0 0, 100% 0, 100% 100%, 0 100%, 0 0);
+  }
+  55.5% {
+    clip-path: polygon(50% 50%, 0 0, 100% 0, 100% 100%, 0 100%, 0 0);
+    transform: scaleX(1) rotate(45deg);
+  }
+  66.6% {
+    clip-path: polygon(50% 50%, 0 0, 100% 0, 100% 100%, 0 100%, 0 100%);
+    transform: scaleX(1) rotate(45deg);
+  }
+  77.7% {
+    clip-path: polygon(50% 50%, 0 0, 100% 0, 100% 100%, 100% 100%, 100% 100%);
+    transform: scaleX(1) rotate(45deg);
+  }
+  88.8% {
+    clip-path: polygon(50% 50%, 0 0, 100% 0, 100% 0, 100% 0, 100% 0);
+    transform: scaleX(1) rotate(45deg);
+  }
+  100% {
+    clip-path: polygon(50% 50%, 0 0, 0 0, 0 0, 0 0, 0 0);
+    transform: scaleX(1) rotate(45deg);
+  }
+}
+
+@keyframes scrape-pop {
+  0% {
+    filter: brightness(1);
+    transform: scale(1);
+  }
+  40% {
+    filter: brightness(2.4);
+    transform: scale(1.15);
+  }
+  100% {
+    filter: brightness(1);
+    transform: scale(1);
+  }
+}
+
+@property --marquee-opacity {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+/*
+  Slides a line that overflows its `@container`, then fades it out and back to
+  the start. `Marquee` sets the duration and the timing of each phase.
+*/
+@utility marquee {
+  animation:
+    marquee-slide infinite,
+    marquee-fade infinite;
+  /* Starts past the fade in, which only belongs to later loops. */
+  animation-delay: -200ms;
+  /*
+    The first layer keeps a line that fits fully visible, and collapses once
+    the line overflows, leaving only the fading layer.
+  */
+  mask-image:
+    linear-gradient(#000, #000),
+    linear-gradient(
+      rgb(0 0 0 / var(--marquee-opacity)),
+      rgb(0 0 0 / var(--marquee-opacity))
+    );
+  mask-repeat: no-repeat;
+  mask-size:
+    max(0px, (100cqw - 100% + 1px) * 9999) 100%,
+    100% 100%;
+}
+
+@keyframes marquee-slide {
+  to {
+    transform: translateX(min(0px, calc(100cqw - 100%)));
+  }
+}
+
+@keyframes marquee-fade {
+  from {
+    --marquee-opacity: 0;
+  }
+  to {
+    --marquee-opacity: 1;
+  }
+}
+
+/*
+  Hides an element behind a gradient three times its width, so moving the mask
+  to `mask-left` fades it in from left to right, and back to `mask-right` fades
+  it out the same way.
+*/
+@utility mask-reveal {
+  mask-image: linear-gradient(to right, #000 33.333%, transparent 66.667%);
+  mask-position: right;
+  mask-size: 300% 100%;
+  transition: mask-position 200ms ease-out;
+}
+
+@keyframes overlay-open {
+  0% {
+    opacity: 0;
+    transform: scale(1.5);
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+  }
+  17.86% {
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+  }
+}
+
+@keyframes overlay-close {
+  0%,
+  12.9% {
+    opacity: 1;
+    transform: scale(1);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    background-color: rgb(0 0 0 / 0.5);
+  }
+  45.16% {
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+    background-color: rgb(0 0 0 / 0.5);
+  }
+}
+
+/* Growing the row pushes older lines up while the line slides in from below. */
+@keyframes unlock-feed-line-enter {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+
+@keyframes unlock-feed-line-leave {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes loadout-drag-start {
+  from {
+    scale: 0.7;
+  }
+}
+
+@keyframes loadout-drop {
+  from {
+    filter: brightness(5);
+    scale: 1.2;
+  }
+}
+
+@keyframes modal-button-slide-in {
+  from {
+    opacity: 0;
+    translate: -30px 0;
+  }
+}
+
+@keyframes community-row-in {
+  from {
+    opacity: 0;
+    translate: -24px 0;
+  }
+}
+
+@property --modal-button-hover {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/*
+  Panorama's `.PopupButton` hover. Interpolating its gradient background into
+  the solid hover color leaves a hard-edged band on the left that grows to a
+  quarter of the width and shrinks back. Panorama blends in linear light, so
+  its `white/5` is fitted to these alphas over a dark backdrop, with the rest
+  of the button held back so the band stands out like in game.
+*/
+@utility modal-button-hover {
+  --modal-button-hover-edge: calc(
+    var(--modal-button-hover) * (1 - var(--modal-button-hover)) * 100%
+  );
+  background-image: linear-gradient(
+    to right,
+    rgb(
+        255 255 255 /
+          calc(0.2 * var(--modal-button-hover) * var(--modal-button-hover))
+      )
+      var(--modal-button-hover-edge),
+    rgb(
+        255 255 255 /
+          calc(
+            0.2 * var(--modal-button-hover) * var(--modal-button-hover) *
+              var(--modal-button-hover) * var(--modal-button-hover)
+          )
+      )
+      var(--modal-button-hover-edge)
+  );
+  transition: --modal-button-hover 100ms ease-in-out;
+
+  &:enabled:hover {
+    --modal-button-hover: 1;
+    transition-duration: 200ms;
+  }
+}
+
+.text-outline-1 {
+  text-shadow:
+    #000 1px 0px 0px,
+    #000 0.540302px 0.841471px 0px,
+    #000 -0.416147px 0.909297px 0px,
+    #000 -0.989992px 0.14112px 0px,
+    #000 -0.653644px -0.756802px 0px,
+    #000 0.283662px -0.958924px 0px,
+    #000 0.96017px -0.279415px 0px;
+}

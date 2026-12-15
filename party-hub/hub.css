@@ -385,38 +385,61 @@ button { font-family: inherit; }
     .tile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
-    .hub-header { padding: 14px 16px 0; gap: 10px; }
-    .hub-logo { font-size: 22px; }
-    .online-pill { font-size: 11px; padding: 5px 9px; letter-spacing: 1px; }
+    body { overflow-x: clip; }
+    .hub-header {
+        padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 4px;
+        gap: 8px;
+    }
+    .hub-logo { font-size: 20px; letter-spacing: 2px; }
+    .online-pill { font-size: 11px; padding: 5px 8px; letter-spacing: 1px; gap: 6px; }
     .hub-header .user-info { display: none; }
-    .hub-header .user-badge { padding: 4px; }
-    .icon-square { width: 46px; height: 46px; }
-    .hub-main { padding: 12px 16px 24px; gap: 12px; }
+    .hub-header .user-badge { padding: 3px; }
+    .hub-header .avatar-small { width: 34px; height: 34px; }
+    .icon-square { width: 40px; height: 40px; }
+    .hub-main { padding: 10px 14px calc(24px + env(safe-area-inset-bottom, 0px)); gap: 10px; }
     .tile-grid { gap: 10px; grid-auto-rows: auto; }
     .tile { border-radius: 16px; padding: 12px; }
-    .tile-hero { grid-row: auto; min-height: 340px; }
-    .stage-body { left: 16px; right: 16px; bottom: 16px; gap: 10px; }
-    .stage-badge { left: 14px; top: 14px; font-size: 12px; }
-    .stage-title { font-size: 28px; line-height: 1.05; }
+    .tile-hero { grid-row: auto; min-height: 270px; }
+    .stage-body { left: 14px; right: 14px; bottom: 14px; gap: 8px; }
+    .stage-badge { left: 12px; top: 12px; font-size: 11px; padding: 5px 10px; }
+    .stage-title { font-size: 26px; line-height: 1.05; }
     .stage-desc { display: none; }
-    .chip { font-size: 12px; padding: 5px 8px; }
-    .stage-actions .btn-neon, .stage-actions .btn-outline.magenta { flex: 1 1 100%; font-size: 18px; }
-    .tile--invite { padding: 12px; gap: 10px; }
-    .invite-code { font-size: 23px; letter-spacing: 2px; }
+    .chip { font-size: 12px; padding: 4px 8px; }
+    .stage-actions .btn-neon, .stage-actions .btn-outline.magenta { flex: 1 1 100%; min-height: 48px; font-size: 17px; }
+    .tile--players { padding: 10px 14px; gap: 6px; }
+    .tile--players .tile-head { min-height: 24px; }
+    .party-roster { padding: 4px 2px 2px; gap: 12px; }
+    .party-member { width: 68px; }
+    .party-avatar-box { width: 52px; height: 52px; border-radius: 14px; }
+    .tile--invite { padding: 12px; gap: 8px; }
+    .invite-code { font-size: 20px; letter-spacing: 1.5px; }
+    .invite-actions { flex-wrap: nowrap; gap: 6px; width: 100%; }
+    .invite-actions .btn-outline.small { padding: 0 9px; font-size: 12px; min-height: 34px; white-space: nowrap; }
     .invite-qr { display: none; }
-    .invite-qr-btn { display: inline-flex; }
+    .invite-qr-btn { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .slots { grid-template-columns: 1fr; max-height: 132px; }
-    .tile--today, .tile--vote { padding: 12px 14px; }
-    .tile-head { flex-wrap: wrap; }
+    .tile--today, .tile--vote { padding: 12px; }
+    .tile-head { flex-wrap: wrap; min-height: 28px; }
     .today-list { grid-template-columns: 1fr; }
     .today-item { padding: 6px; }
     .today-thumb { width: 40px; height: 40px; }
     .vote-row { grid-template-columns: minmax(0, 112px) minmax(0, 1fr) 20px; gap: 8px; font-size: 13px; }
     .tile--game, .tile--random { min-height: 150px; }
     .game-info .fit { position: absolute; left: 8px; top: 8px; box-shadow: 0 2px 8px rgba(8, 10, 22, 0.6); background: rgba(8, 10, 22, 0.85); }
+    .game-legacy-tag { top: auto; bottom: 8px; left: 8px; }
     .game-btn { border-radius: 16px; }
     .game-info { padding: 8px 10px 10px; }
     .game-title { font-size: 14px; }
+}
+
+@media (display-mode: standalone) {
+    .hub-header {
+        padding-top: calc(10px + env(safe-area-inset-top, 0px));
+    }
+    .game-hud {
+        padding-top: env(safe-area-inset-top, 0px);
+        height: calc(48px + env(safe-area-inset-top, 0px));
+    }
 }
 
 /* Hinweis-Toast im Kachel-Stil */

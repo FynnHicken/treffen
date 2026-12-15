@@ -45,6 +45,11 @@ Vorbild: Commit `e9c89e4` (Mau-Mau). `games/<spiel>/Dockerfile`, Dienst in `dock
 Titelbild `party-hub/assets/cover_<spiel>.jpg` (aus dem echten Tisch: `games/maumau/tests/ui/make_cover.py`),
 `KNOWN_GAME_IDS` in `party-server/server.js`, `start.sh`, Test `party-hub/tests/<spiel>_via_hub.py` + CI-Schritt.
 
+## Monopoly am Spieltisch (neu, Prototyp, nicht im Hub)
+`games/monopoly2/` – eigenständig neu, vom bisherigen Monopoly kommen nur Bilder/Modelle (`/material`, nur gelesen).
+`server/rules.py` (Spielablauf im Dateikopf), `layout.py` (Plätze am Tisch), `board.py` (Felder, Mieten); Client `src/board.ts`
+(Brett, Handelsmatte), `src/pieces.ts`. Stand und Fahrplan: `games/monopoly2/README.md`. Port 8099.
+
 ## Monopoly 3D
 - **Server** `games/monopoly/server/`: `main.py` (API, WebSocket, Raum-Lock, Bot-Treiber, Timer), `game_state.py` (Spiellogik,
   `CARD_TEXTS_DE`), `bot_ai.py`, `auth.py` (Ticket-Prüfung, Vorbild), `persistence.py`.
@@ -57,11 +62,13 @@ Titelbild `party-hub/assets/cover_<spiel>.jpg` (aus dem echten Tisch: `games/mau
 skribbl `games/skribbl/` (Go; Ticket/Avatar `internal/game/hubticket.go`) · UNO `games/uno/` (Node/TS) · Codenames
 `games/codenames/` (Flask) · Guess The Price `games/guess-the-price/apps/{client,server}` (Ticket
 `apps/server/src/domain/hub/hub-ticket.ts`, Produktfotos + Lizenzen `apps/client/public/products/QUELLEN.md`).
+CS2-Inventar `games/cs2/` (React Router, PostgreSQL; was angepasst ist: Kopf der `README.md`).
 Lokal kaum Tests – abgesichert durch die Browser-Tests über den Hub in der CI.
 
 ## Infrastruktur & Deployment
 - **Compose** `docker-compose.yml` (+ `docker-compose.caddy.yml` für HTTPS), `./start.sh` (erzeugt `TREFFEN_TICKET_SECRET` in `.env`), `./stop.sh`.
 - **Fly.io** `Dockerfile.fly`, `fly_entrypoint.sh`, `fly_nginx.conf`, `fly.toml`; Deploy per Workflow `.github/workflows/deploy-fly.yml` (Fynn).
+- **GHCR** `.github/workflows/publish-ghcr.yml` baut `Dockerfile.fly` bei jedem Push auf `main` → `ghcr.io/noblebrains/treffen:latest` (+ `:sha-…`).
 - **Unraid** `scripts/unraid-update.sh`. Mac mini: `AGY_INSTRUCTIONS.md`.
 - **CI** `.github/workflows/tests.yml`: Jobs `monopoly`, `hub`, `tabletop` (inkl. Browser), `build` (Images, `nginx -t`, alle Spiele über den Hub).
   `review-gate.yml`: PR braucht Label `review-ok`.

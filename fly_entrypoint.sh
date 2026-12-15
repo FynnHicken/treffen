@@ -20,6 +20,12 @@ if [ -f /app/skribbl/scribblers ]; then
     cd /app/skribbl && PORT=8081 ROOT_PATH=/skribbl ./scribblers &
 fi
 
+# 3b. Skribbol, eigene Draw-Engine (Python on port 8097)
+if [ -f /app/skribbol/server/main.py ]; then
+    echo "Starting skribbol..."
+    cd /app/skribbol && python3 -m uvicorn server.main:app --host 0.0.0.0 --port 8097 &
+fi
+
 # 3. UNO (Node.js on port 8085)
 if [ -f /app/uno/build/build.js ]; then
     echo "Starting uno..."
@@ -54,6 +60,24 @@ fi
 if [ -f /app/meme/server/main.py ]; then
     echo "Starting guess-the-meme..."
     cd /app/meme && PORT=8099 HOST=0.0.0.0 python3 server/main.py &
+fi
+
+# 4f. Monopoly am Tisch (Python on port 8094)
+if [ -f /app/monopoly2/games/monopoly2/server/main.py ]; then
+    echo "Starting monopoly2..."
+    cd /app/monopoly2 && PORT=8094 HOST=0.0.0.0 MONOPOLY_ASSETS=/app/monopoly/static/assets python3 games/monopoly2/server/main.py &
+fi
+
+# 4h. Aale und Rolltreppen (Python on port 8093)
+if [ -f /app/aale/games/aale/server/main.py ]; then
+    echo "Starting aale..."
+    cd /app/aale && PORT=8093 HOST=0.0.0.0 python3 games/aale/server/main.py &
+fi
+
+# 4g. CS2-Inventar (Node 24 on port 3010 + PostgreSQL)
+if [ -f /app/cs2/allinone.sh ]; then
+    echo "Starting cs2..."
+    sh /app/cs2/allinone.sh &
 fi
 
 # 5. Codenames (Python on port 5000)

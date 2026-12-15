@@ -49,6 +49,18 @@ Standard-Anzeige (Engine 2.3) – alles optional; der Tisch zeigt es selbst, das
 Platzhalter in Texten: {who} = wer am Zug ist, {p2} = Mitglied an Platz 2 (Avatar + Name bzw. „Du“), {s2} = Name des
 Platzes 2 („Weiß“, aus Variant.seat_names). Texte werden escaped, nur die Platzhalter werden zu HTML.
 
+Anfassen statt Knöpfe (Engine 2.8) – ebenfalls alles optional, je Platz in der Ansicht:
+  "moves": [{"piece", "to", "select"?: True, "walk"?: True}]   select: Antippen hebt die Karte zum Lesen hoch, erst der
+      Tipp auf ein Ziel legt sie ab; walk: beim Antippen läuft die Figur den `path` des Servers Feld für Feld
+  "taps":  [{"field": "shake", "type": "shake", …}]   Feld antippen → diese Aktion (kommt als ACT in `apply`)
+  "can_pass": True                  Becher antippen oder zum Nächsten ziehen → Aktion {"type": "pass"}
+  "anytime": True                   `moves` gelten auch, wenn der Platz nicht in `to_move` steht (Eingreifen ohne Hinweis)
+  "money", "pays"                   Geldscheine, siehe tabletop_server/money.py
+Felder mit "share": True tragen mehrere Figuren nebeneinander ("angle" dreht sie), "r": Fangradius eines Ziels.
+layout.board["inspect"] = True: offene Karten lassen sich antippen und groß ansehen.
+Würfeln: Der Becher ist frei, wenn die Ansicht "phase": "roll" und "rolls_left" > 0 enthält.
+`bot_pause(room, seat, action)` → Sekunden, die der Computer vor dieser Aktion zusätzlich wartet.
+
 Meldung an alle (Ereignis, das die Regeln zurückgeben): {"type": "NOTE", "text": "💥 {p2} wurde rausgeworfen!",
 "you": {"2": "💥 Du wurdest rausgeworfen!"}} – erscheint kurz als Hinweis; "you" ist der Text für den genannten Platz.
 

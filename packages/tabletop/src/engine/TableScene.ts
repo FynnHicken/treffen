@@ -115,6 +115,19 @@ export class TableScene {
         c.addEventListener('change', () => this.invalidate());
         r.domElement.addEventListener('dblclick', () => this.resetView());
 
+        // Verhindert iOS-Lupe, Textauswahl und Kontextmenü beim Gedrückthalten (z. B. Würfelbecher)
+        const canvasStyle = r.domElement.style as CSSStyleDeclaration & {
+            webkitUserSelect?: string;
+            webkitTouchCallout?: string;
+        };
+        canvasStyle.touchAction = 'none';
+        canvasStyle.userSelect = 'none';
+        canvasStyle.webkitUserSelect = 'none';
+        canvasStyle.webkitTouchCallout = 'none';
+        r.domElement.addEventListener('contextmenu', e => e.preventDefault());
+        r.domElement.addEventListener('selectstart', e => e.preventDefault());
+        r.domElement.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+
         this.resizeObserver = new ResizeObserver(() => this.resize());
         this.resizeObserver.observe(this.container);
         this.resize();

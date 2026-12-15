@@ -1,0 +1,346 @@
+//---------------------------------------------------------------------------------------------
+//  Copyright (c) Ian Lucas. All rights reserved.
+//  Licensed under the MIT License. See License.txt in the project root for license information.
+//--------------------------------------------------------------------------------------------*/
+
+generator client {
+  provider        = "prisma-client"
+  previewFeatures = ["fullTextSearchPostgres"]
+  output          = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum CS2ItemExterior {
+  FN
+  MW
+  FT
+  WW
+  BS
+}
+
+model User {
+  activeLoadout         UserLoadout?             @relation("ActiveLoadout", fields: [activeLoadoutId], references: [id], onDelete: SetNull)
+  activeLoadoutId       String?                  @unique
+  apiResponseCaches     UserApiResponseCache[]
+  authTokens            ApiAuthToken[]
+  avatar                String
+  createdAt             DateTime                 @default(now())
+  groups                UserGroup[]
+  id                    String                   @id
+  inventoryItems        UserInventoryItem[]
+  inventoryProjection   UserInventoryProjection?
+  inventoryRecoveries   UserInventoryRecovery[]
+  lastSeenAt            DateTime                 @default(now())
+  loadouts              UserLoadout[]            @relation("UserLoadouts")
+  name                  String
+  rawInventory          String?
+  overrides             UserRule[]
+  preferences           UserPreference?
+  syncedAt              DateTime                 @default(now())
+  unboxingLeagueEntries UnboxingLeagueEntry[]
+  unlocks               UserUnlock[]
+  updatedAt             DateTime                 @updatedAt
+
+  @@index([syncedAt])
+}
+
+model EconomyItem {
+  altName       String?
+  base          Boolean
+  baseItemId    Int?
+  category      String?
+  collectionKey String?
+  def           Int?
+  free          Boolean
+  id            Int            @id
+  modelKey      String?
+  name          String
+  rarityColor   String?
+  removed       Boolean        @default(false)
+  type          String
+  prices        EconomyPrice[]
+}
+
+model EconomyPrice {
+  approximate    Boolean          @default(false)
+  economyItem    EconomyItem      @relation(fields: [economyItemId], references: [id], onDelete: Restrict)
+  economyItemId  Int
+  exterior       CS2ItemExterior?
+  marketHashName String
+  price          Decimal          @db.Decimal(14, 6)
+  sourceDate     DateTime         @db.Date
+  statTrak       Boolean          @default(false)
+
+  @@id([sourceDate, economyItemId, marketHashName])
+  @@index([economyItemId, sourceDate])
+}
+
+model UserInventoryItem {
+  charges           Int?
+  containerUid      Int?
+  equipped          Boolean                     @default(false)
+  equippedCT        Boolean                     @default(false)
+  equippedT         Boolean                     @default(false)
+  highlight         Int?
+  id                String                      @id @default(uuid())
+  inventoryKey      String
+  itemId            Int
+  itemUpdatedAt     DateTime?
+  keychains         UserInventoryItemKeychain[]
+  nameTag           String?
+  patches           UserInventoryItemPatch[]
+  seed              Int?
+  sourceContainerId Int?
+  souvenir          Boolean                     @default(false)
+  statTrak          Int?
+  stickers          UserInventoryItemSticker[]
+  uid               Int
+  user              User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            String
+  wear              Float?
+
+  @@unique([userId, inventoryKey])
+  @@index([itemId])
+}
+
+model UserInventoryItemSticker {
+  id                  String            @id @default(uuid())
+  itemId              Int
+  rotation            Float?
+  schema              Int?
+  slot                Int
+  userInventoryItem   UserInventoryItem @relation(fields: [userInventoryItemId], references: [id], onDelete: Cascade)
+  userInventoryItemId String
+  wear                Float?
+  x                   Float?
+  y                   Float?
+
+  @@unique([userInventoryItemId, slot])
+  @@index([itemId])
+}
+
+model UserInventoryItemPatch {
+  id                  String            @id @default(uuid())
+  itemId              Int
+  slot                Int
+  userInventoryItem   UserInventoryItem @relation(fields: [userInventoryItemId], references: [id], onDelete: Cascade)
+  userInventoryItemId String
+
+  @@unique([userInventoryItemId, slot])
+  @@index([itemId])
+}
+
+model UserInventoryItemKeychain {
+  highlight           Int?
+  id                  String            @id @default(uuid())
+  itemId              Int
+  seed                Int?
+  slot                Int
+  userInventoryItem   UserInventoryItem @relation(fields: [userInventoryItemId], references: [id], onDelete: Cascade)
+  userInventoryItemId String
+  x                   Float?
+  y                   Float?
+  z                   Float?
+
+  @@unique([userInventoryItemId, slot])
+  @@index([itemId])
+}
+
+model UserInventoryProjection {
+  /// Copy of User.syncedAt for the last failed projection attempt. Cleared on
+  /// success, unlike projectedUserSyncedAt, which is never cleared: after a
+  /// failure both may be set, holding different watermarks.
+  failedUserSyncedAt    DateTime?
+  projectedAt           DateTime?
+  projectedUserSyncedAt DateTime?
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId                String    @id
+}
+
+model EconomyProjectionState {
+  cs2LibVersion            String?
+  economyProjectionVersion Int      @default(1)
+  id                       Int      @id @default(1)
+  updatedAt                DateTime @updatedAt
+}
+
+model UserInventoryProjectionState {
+  backfillCompletedAt DateTime?
+  backfillCursor      String?
+  id                  Int       @id @default(1)
+  /// The live projection covers users whose User.syncedAt is at or after this,
+  /// and only moves it past users projected, or marked failed, at that syncedAt.
+  liveCursor          DateTime?
+  updatedAt           DateTime  @updatedAt
+}
+
+model UserLoadout {
+  activeFor User?    @relation("ActiveLoadout")
+  createdAt DateTime @default(now())
+  data      String
+  id        String   @id
+  name      String
+  updatedAt DateTime @updatedAt
+  user      User     @relation("UserLoadouts", fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+
+  @@index([userId])
+}
+
+model UserInventoryRecovery {
+  changes      String?
+  createdAt    DateTime @default(now())
+  id           String   @id @default(uuid())
+  rawInventory String
+  reason       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String
+
+  @@index([userId])
+}
+
+model UserApiResponseCache {
+  args         String?
+  body         String
+  url          String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String
+  /// Copy of User.syncedAt at write time, used as the cache-validity
+  /// watermark: a response is reused only while the user has not re-synced.
+  userSyncedAt DateTime
+
+  @@id([url, userId])
+}
+
+model UserPreference {
+  background            String?
+  hideFilters           String?
+  hideFreeItems         String?
+  hideNewItemLabel      String?
+  hideUnlockFeed        String?
+  itemLanguage          String?
+  language              String?
+  prefer2dStickerEditor String?
+  statsForNerds         String?
+  user                  User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId                String  @id
+}
+
+model ApiCredential {
+  apiKey     String         @id
+  authTokens ApiAuthToken[]
+  comment    String?
+  createdAt  DateTime       @default(now())
+  scope      String?
+  updatedAt  DateTime       @updatedAt
+}
+
+model ApiAuthToken {
+  createdAt        DateTime      @default(now())
+  credential       ApiCredential @relation(fields: [credentialApiKey], references: [apiKey], onDelete: Cascade)
+  credentialApiKey String
+  token            String        @id @default(uuid())
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId           String
+}
+
+model Rule {
+  groupOverrides GroupRule[]
+  name           String      @id @unique
+  type           String      @default("string")
+  userOverrides  UserRule[]
+  value          String
+}
+
+model UserRule {
+  name   String
+  rule   Rule   @relation(fields: [name], references: [name], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  value  String
+
+  @@id([name, userId])
+}
+
+model Group {
+  id        String      @id
+  overrides GroupRule[]
+  priority  Int         @default(0)
+  users     UserGroup[]
+}
+
+model UserGroup {
+  group   Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId  String
+
+  @@id([groupId, userId])
+}
+
+model GroupRule {
+  group   Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId String
+  name    String
+  rule    Rule   @relation(fields: [name], references: [name], onDelete: Cascade)
+  value   String
+
+  @@id([groupId, name])
+}
+
+model RateLimitBucket {
+  key       String   @id
+  tokens    Float
+  updatedAt DateTime
+}
+
+model UserUnlock {
+  containerId Int
+  counted     Boolean
+  createdAt   DateTime @default(now())
+  id          String   @id @default(uuid())
+  itemId      Int
+  keyId       Int?
+  payout      Decimal  @db.Decimal(18, 2)
+  price       Decimal  @db.Decimal(18, 2)
+  rarity      String
+  seed        Int?
+  souvenir    Boolean  @default(false)
+  statTrak    Boolean
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  wear        Float?
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+model UnboxingLeagueRanking {
+  entries             UnboxingLeagueEntry[]
+  generatedAt         DateTime
+  previousGeneratedAt DateTime?
+  rankedCount         Int
+  weekStart           DateTime              @id
+}
+
+model UnboxingLeagueEntry {
+  bestItemId   Int
+  bestPayout   Decimal               @db.Decimal(18, 2)
+  bestSouvenir Boolean               @default(false)
+  bestStatTrak Boolean
+  bestWear     Float?
+  previousRank Int?
+  profit       Decimal               @db.Decimal(18, 2)
+  rank         Int
+  ranking      UnboxingLeagueRanking @relation(fields: [weekStart], references: [weekStart], onDelete: Cascade)
+  user         User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String
+  weekStart    DateTime
+
+  @@id([weekStart, userId])
+  @@index([weekStart, rank])
+}

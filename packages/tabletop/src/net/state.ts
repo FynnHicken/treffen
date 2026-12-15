@@ -27,7 +27,20 @@ export interface FieldSpec {
     /** Hand/Auslage: Blickrichtung in Grad (wie seat_angles) */
     angle?: number;
     hidden?: boolean;
+    /** mehrere Figuren stehen nebeneinander (Engine 2.8) */
+    share?: boolean;
+    /** Fangradius als Ziel beim Ziehen/Antippen (Standard: aus dem Feldabstand) */
+    r?: number;
+    /** Geld als kleiner Haufen statt mit festen Plätzen je Wert */
+    fan?: boolean;
 }
+
+/** Erlaubter Zug; select: Antippen hebt erst hoch (Karte lesen), walk: Figur läuft den Weg des Servers (Engine 2.8) */
+export interface Move { piece: string; to: string; select?: boolean; walk?: boolean }
+/** Wohin gerade Scheine dürfen (Engine 2.8, tabletop_server/money.py) */
+export interface Pay { from: string; to: string; exact?: number; tap?: boolean }
+/** Feld antippen → Aktion (Engine 2.8) */
+export interface Tap { field: string; type: string; [key: string]: unknown }
 
 export interface PieceSpec {
     kind: string;
@@ -95,7 +108,15 @@ export interface PlayState {
     /** Plätze, die gerade handeln dürfen (Engine 2.1; Tandem-Schach: zwei gleichzeitig) */
     to_move?: number[];
     /** erlaubte Züge des Spielers am Zug (nur in phase 'move') */
-    moves?: { piece: string; to: string }[];
+    moves?: Move[];
+    /** `moves` gelten auch, wenn ich nicht in to_move stehe (Engine 2.8) */
+    anytime?: boolean;
+    /** Becher darf weitergegeben werden → Aktion „pass“ */
+    can_pass?: boolean;
+    taps?: Tap[];
+    /** Geldscheine je Feld: {"cash-0": {"500": 2}} */
+    money?: Record<string, Record<string, number>>;
+    pays?: Pay[];
     /** Standard-Anzeige (Engine 2.3, siehe tabletop_server/rules.py): Statuszeile, Warnungen, Punkte, Markierungen */
     say?: { me?: string; all?: string };
     alerts?: Record<string, string>;
@@ -178,6 +199,7 @@ export type TableEvent =
     | { type: 'GAME_UPDATED'; status: TableState['status']; play: PlayState | null }
     | { type: 'DICE_ROLLED'; by: string; values: number[]; throw: ThrowSpec }
     | { type: 'SETTINGS_UPDATED'; settings: Record<string, SettingValue> }
+    | { type: 'MONEY_MOVED'; from: string; to: string; amount: number; notes: Record<string, number> }
     | { type: 'NOTE'; text: string; you?: Record<string, string> }
     | {
         type: 'BOARD_CHANGED'; variant: string; game: GameInfo; layout: Layout; pieces: Record<string, PieceState>;

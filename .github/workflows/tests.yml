@@ -67,6 +67,8 @@ jobs:
             games/schach/client/package-lock.json
             games/dame/client/package-lock.json
             games/maumau/client/package-lock.json
+            games/monopoly2/client/package-lock.json
+            games/aale/client/package-lock.json
       - run: pip install -r packages/tabletop-server/requirements.txt
       - name: Server-Tests (Sitzplätze, Host, Präsenz, Reconnect)
         working-directory: /tmp
@@ -106,6 +108,18 @@ jobs:
       - name: Mau-Mau-Regeln (Karten, Geheimhaltung, Knöpfe)
         working-directory: /tmp
         run: python -I "$GITHUB_WORKSPACE/games/maumau/tests/test_rules.py"
+      - name: Monopoly-am-Spieltisch-Regeln (Geldscheine, Miete auf Verlangen, Handel)
+        working-directory: /tmp
+        run: python -I "$GITHUB_WORKSPACE/games/monopoly2/tests/test_rules.py"
+      - name: Aale-und-Rolltreppen-Regeln (Rolltreppen, Aale, genau 100, Hausregeln)
+        working-directory: /tmp
+        run: python -I "$GITHUB_WORKSPACE/games/aale/tests/test_rules.py"
+      - name: Aale-und-Rolltreppen-Client (TypeScript-Prüfung + Vite-Build)
+        working-directory: games/aale/client
+        run: npm ci && npm run build
+      - name: Monopoly-am-Spieltisch-Client (TypeScript-Prüfung + Vite-Build)
+        working-directory: games/monopoly2/client
+        run: npm ci && npm run build
       - name: Mensch-3D-Client (TypeScript-Prüfung + Vite-Build)
         working-directory: games/mensch/client
         run: npm ci && npm run build
@@ -218,6 +232,24 @@ jobs:
           TREFFEN_TICKET_SECRET=ci-test-secret docker compose -f docker-compose.yml up -d --force-recreate skribbl
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8000/skribbl/ >/dev/null && break; sleep 1; done
           docker run --rm --network=host -v "$PWD/party-hub/tests":/t:ro -v /tmp/shots:/shots treffen-ui-test python -u /t/skribbl_via_hub.py http://127.0.0.1:8000 /shots
+      - name: Skribbol über den Hub (Host per Ticket, Gast am Handy, Strich kommt an)
+        run: |
+          TREFFEN_TICKET_SECRET=ci-test-secret docker compose -f docker-compose.yml up -d --force-recreate games-server
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/skribbol/api/health >/dev/null && break; sleep 1; done
+          docker run --rm --network=host -v "$PWD/party-hub/tests":/t:ro -v /tmp/shots:/shots treffen-ui-test python -u /t/skribbol_via_hub.py http://127.0.0.1:8000 /shots
+      - name: Monopoly am Tisch über den Hub (Host per Ticket, Bilder, Geldscheine, Würfeln)
+        run: |
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/monopoly2/api/health >/dev/null && break; sleep 1; done
+          docker run --rm --network=host -v "$PWD/party-hub/tests":/t:ro -v /tmp/shots:/shots treffen-ui-test python -u /t/monopoly2_via_hub.py http://127.0.0.1:8000 /shots
+      - name: Aale und Rolltreppen über den Hub (Host per Ticket, Titelbild, Würfeln)
+        run: |
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/aale/api/health >/dev/null && break; sleep 1; done
+          docker run --rm --network=host -v "$PWD/party-hub/tests":/t:ro -v /tmp/shots:/shots treffen-ui-test python -u /t/aale_via_hub.py http://127.0.0.1:8000 /shots
+      - name: CS2-Inventar über den Hub (Name und Avatar aus dem Hub, Kiste öffnen, Inventar bleibt)
+        run: |
+          TREFFEN_TICKET_SECRET=ci-test-secret docker compose -f docker-compose.yml up -d --force-recreate cs2-db cs2
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8000/cs2/healthz >/dev/null && break; sleep 1; done
+          docker run --rm --network=host -v "$PWD/party-hub/tests":/t:ro -v /tmp/shots:/shots treffen-ui-test python -u /t/cs2_via_hub.py http://127.0.0.1:8000 /shots
       - name: Screenshots hochladen
         if: always()
         uses: actions/upload-artifact@v5

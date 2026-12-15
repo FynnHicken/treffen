@@ -3,7 +3,7 @@
  * Hält den Zustand aktuell (SNAPSHOT + nummerierte EVENTs, bei Lücke → SYNC) und verteilt Präsenz.
  */
 import { GameSocket, loadIdentity, type Identity } from '@treffen/boardgame-kit';
-import { applyEvent, type Member, type TableEvent, type TableState } from './state';
+import { applyEvent, type Member, type Move, type TableEvent, type TableState } from './state';
 import { ENGINE_VERSION } from '../version';
 
 export interface PresenceData {
@@ -128,8 +128,13 @@ export class TableClient {
     legalTargets(piece: string): string[] | null {
         const s = this.state;
         if (!s?.status || (s.status === 'playing' && s.play?.free)) return null;     // freies Spiel: jedes Feld
-        if (!this.myTurn) return [];               // erlaubte Züge liefern die Regeln (in jeder Phase, Engine 2.4)
+        if (!this.myTurn && !s.play?.anytime) return [];               // erlaubte Züge liefern die Regeln (in jeder Phase, Engine 2.4)
         return (s.play?.moves ?? []).filter(m => m.piece === piece).map(m => m.to);
+    }
+
+    /** Zug mit dieser Figur (für `select`/`walk`, Engine 2.8) */
+    moveOf(piece: string, to?: string): Move | undefined {
+        return (this.state?.play?.moves ?? []).find(m => m.piece === piece && (to === undefined || m.to === to));
     }
 
     /** Reaktion am eigenen Platz (Engine 2.7): 👍 👏 😂 … – flüchtig, für alle sichtbar */

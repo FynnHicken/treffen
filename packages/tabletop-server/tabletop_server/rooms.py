@@ -951,6 +951,11 @@ class Room:
             return None
         return self.rules.bot_action(self, seat)
 
+    def bot_pause(self, seat: int, action: Optional[dict]) -> float:
+        """Zusätzliche Bedenkzeit des Computers in Sekunden (Regeln: bot_pause) – tut derweil jemand etwas, plant er neu."""
+        hook = getattr(self.rules, "bot_pause", None)
+        return float(hook(self, seat, action) or 0) if hook and self.status == "playing" and action else 0.0
+
     def bot_apply(self, seat: int, action: Optional[dict], power: float = 0.6) -> List[dict]:
         """Aktion des Computers (oder Vertretung eines Abwesenden) ausführen."""
         if not self.rules or self.status != "playing" or not action:
