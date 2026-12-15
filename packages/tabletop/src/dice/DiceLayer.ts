@@ -12,7 +12,7 @@ import type { TableScene } from '../engine/TableScene';
 import type { TableClient } from '../net/TableClient';
 import type { TableState } from '../net/state';
 import { seededRandom } from '../engine/materials';
-import { knock, vibrate } from '../audio/sfx';
+import { diceHit, diceRattle, knock, vibrate, type DiceSurface } from '../audio/sfx';
 import { createDie, normalForValue, topValue } from './dieMesh';
 import { createCup } from './cup';
 
@@ -28,7 +28,7 @@ export interface DiceLayerOptions {
 }
 
 interface Frame { p: Float32Array; q: Float32Array; }       // je Würfel 3 bzw. 4 Werte
-interface Impact { frame: number; speed: number; }
+interface Impact { frame: number; speed: number; surface: DiceSurface; }
 interface Recording { frames: Frame[]; impacts: Impact[]; corrections: THREE.Quaternion[]; values: number[]; }
 
 const STEP = 1 / 240;
@@ -250,10 +250,12 @@ export class DiceLayer {
 
         const ground = new CANNON.Body({ mass: 0, material: tableMat, shape: new CANNON.Plane() });
         ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+        (ground as any).surface = 'table';
         world.addBody(ground);
         const half = this.table.tableSize / 2 - 0.12;
-        const wall = (x: number, z: number, w: number, d: number, h: number) => {
+        const wall = (x: number, z: number, w: number, d: number, h: number, surface: DiceSurface = 'rim') => {
             const b = new CANNON.Body({ mass: 0, material: tableMat, shape: new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)) });
+            (b as any).surface = surface;
             b.position.set(x, h / 2, z);
             world.addBody(b);
         };
@@ -267,9 +269,10 @@ export class DiceLayer {
             if (o.r) {
                 const b = new CANNON.Body({ mass: 0, material: tableMat, shape: new CANNON.Cylinder(o.r, o.r, h, 32) });
                 b.position.set(o.x, h / 2, o.z);
+                (b as any).surface = 'board';
                 world.addBody(b);
             } else {
-                wall(o.x, o.z, o.w, o.d, h);
+                wall(o.x, o.z, o.w, o.d, h, 'board');
             }
         }
 
@@ -294,7 +297,7 @@ export class DiceLayer {
             b.angularVelocity.set((rnd() - 0.5) * 30, (rnd() - 0.5) * 30, (rnd() - 0.5) * 30);
             b.addEventListener('collide', (e: any) => {
                 const s = Math.abs(e.contact?.getImpactVelocityAlongNormal?.() ?? 0);
-                if (s > 1.2) impacts.push({ frame: -1, speed: s });
+                if (s > 1.2) impacts.push({ frame: -1, speed: s, surface: (e.body?.surface as DiceSurface) ?? 'die' });
             });
             world.addBody(b);
             return b;
@@ -332,7 +335,7 @@ export class DiceLayer {
         for (const im of impacts) {
             const prev = thinned[thinned.length - 1];
             if (!prev || im.frame - prev.frame >= 5) thinned.push(im);
-            else prev.speed = Math.max(prev.speed, im.speed);
+            else if (im.speed > prev.speed) { prev.speed = im.speed; prev.surface = im.surface; }
         }
         return { frames, impacts: thinned, corrections, values };
     }
@@ -451,7 +454,7 @@ export class DiceLayer {
         this.holding.power = Math.min(1, before + amount);
         // Rasseln im Becher, nicht zu oft
         if (Math.floor(before * 25) !== Math.floor(this.holding.power * 25)) {
-            knock(0.18 + this.holding.power * 0.2, 2.4 + Math.random() * 0.6);
+            diceRattle(0.3 + this.holding.power * 0.35);
             vibrate(5);
         }
         this.animate();
@@ -495,7 +498,7 @@ export class DiceLayer {
                 });
                 if (g.t >= 1) {
                     this.dice.forEach(d => { d.visible = false; d.scale.setScalar(1); });
-                    knock(0.22, 2.7);
+                    diceRattle(0.45);
                     this.inCup = g.seat;
                     this.gather = null;
                 }
@@ -508,7 +511,7 @@ export class DiceLayer {
                 const i = Math.floor(f);
                 while (this.nextImpact < rec.impacts.length && rec.impacts[this.nextImpact].frame <= i) {
                     const im = rec.impacts[this.nextImpact++];
-                    knock(Math.min(0.75, 0.12 + im.speed / 12), 2.1 + Math.random() * 0.4);
+                    diceHit(Math.min(1, 0.15 + im.speed / 9), im.surface);
                 }
                 if (i >= rec.frames.length - 1) {
                     this.applyFrame(rec.frames.length - 1, 0);
@@ -569,7 +572,7 @@ export class DiceLayer {
                     autoShake = true;
                     if (now - this.lastRattle > 85 + Math.random() * 60) {
                         this.lastRattle = now;
-                        knock(0.2 + Math.random() * 0.12, 2.4 + Math.random() * 0.6);
+                        diceRattle(0.35 + Math.random() * 0.2);
                     }
                 } else { this.queued = null; this.startPlayback(q.values, q.thr); }
                 busy = true;

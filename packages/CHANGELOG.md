@@ -25,6 +25,22 @@ Engine – es gibt keine „alten Stände“ einzelner Spiele, solange die CI gr
 
 ---
 
+## 2.9.0 – 2026-12-15
+
+Würfelklang: nicht mehr ein metallischer Klick, sondern je Wurf neu zusammengesetzt.
+
+- **Unterlage hörbar:** Jeder Aufprall weiß, worauf der Würfel trifft – Brett (Karton, dumpfes „Pock“), Tischplatte
+  (Holz, „Tock“), Tischkante, anderer Würfel (helles Klacken) oder Becherwand (Rasseln). Die Physik merkt sich das
+  beim Wurf, das Abspielen ist bei allen gleich.
+- **Zufall:** Tonhöhe, Härte (Ecke oder Fläche), Abklingen und Stereo-Lage schwanken bei jedem Aufprall; manchmal kippt
+  der Würfel mit einem zweiten kurzen Tick nach. Becher-Rasseln = ein bis drei unregelmäßige Klacker.
+- **Klangsets:** `kunststoff` (neuer Standard), `holz`, `stein`, `metall` (der bisherige, helle Klang).
+  Spiel wählt die Vorgabe mit `startTable({ diceSound: 'holz' })`, eigene Sets mit `registerDiceSound(id, {...})`.
+- **🔊-Knopf oben:** Jeder Spieler wechselt reihum Kunststoff → Holz → Stein → Metall → Ton aus, mit Kostprobe.
+  Die Wahl wird im Browser gemerkt und geht vor der Vorgabe des Spiels.
+- Neu exportiert: `diceHit`, `diceRattle`, `diceSounds`, `getDiceSound`, `setDiceSound`, `registerDiceSound`, `isMuted`.
+- Bestehende Spiele laufen unverändert (nur der Klang ist anders).
+
 ## 2.8.0 – 2026-12-03
 
 Anfassen statt Knöpfe – Geldscheine, Antippen, Karten lesen, Becher weitergeben. Erstes Spiel damit: `games/monopoly2` (Prototyp).

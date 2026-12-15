@@ -18,7 +18,10 @@ export { SettingsPanel } from './ui/SettingsPanel';
 export { PieceLayer } from './objects/PieceLayer';
 export type { PieceLayerOptions } from './objects/PieceLayer';
 export { createPawn, pawnGeometry, lacqueredWood } from './objects/pawn';
-export { knock, lift, vibrate, setMuted, unlockAudioOnGesture } from './audio/sfx';
+export { knock, lift, vibrate, setMuted, isMuted, unlockAudioOnGesture } from './audio/sfx';
+// Engine 2.9: Würfelklänge je Material und Unterlage, zufällig variiert
+export { diceHit, diceRattle, diceSounds, getDiceSound, setDiceSound, registerDiceSound } from './audio/sfx';
+export type { DiceSound, DiceSurface } from './audio/sfx';
 export { DiceLayer } from './dice/DiceLayer';
 export type { DiceLayerOptions, Obstacle } from './dice/DiceLayer';
 export { createDie, topValue } from './dice/dieMesh';

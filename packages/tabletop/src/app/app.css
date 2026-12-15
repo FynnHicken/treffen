@@ -64,6 +64,7 @@ input, textarea, select {
     backdrop-filter: blur(6px);
 }
 .hud-room strong { letter-spacing: 0.08em; }
+.hud-sound { font-size: 13px; padding: 8px 12px; white-space: nowrap; }
 .hud-dot { width: 9px; height: 9px; border-radius: 50%; background: #d9534f; transition: background 0.3s; }
 .hud-dot.ok { background: #5cb85c; }
 .hud-copy { opacity: 0.7; }
