@@ -237,7 +237,9 @@ export function setupHud(client: TableClient, texts: HudTexts,
             alerted = alert;
         }
         if (ev.type === 'GAME_UPDATED' && ev.status === 'finished' && s.status !== 'finished') {
-            win();
+            // Fanfare nur für Gewinner und Zuschauer – nicht für alle, die gerade verloren haben
+            const winners = ev.play?.result?.winners;
+            if (seat == null || !Array.isArray(winners) || winners.includes(seat)) win();
         }
     });
     client.onError(err => {

@@ -25,6 +25,14 @@ Engine – es gibt keine „alten Stände“ einzelner Spiele, solange die CI gr
 
 ---
 
+## 2.8.2 – 2026-12-19
+
+- **Fix:** Freies Spiel auf Feldern mit `share` (Leiterspiel, Monopoly am Tisch): Figuren werden dazugestellt statt
+  geschlagen. Vorher ging der Zug auf ein besetztes Feld gar nicht (oder schlug die andere Figur zurück).
+- **Fix:** Freies Spiel, Schlagen: das Start-/Heimfeld der geschlagenen Figur zählt nicht mehr als besetzt, nur weil
+  die ziehende Figur dort noch stand; ein Startplatz mit `share` nimmt immer auf.
+- **Fix:** Sieger-Fanfare nur für Gewinner und Zuschauer, nicht mehr auch für alle, die verloren haben.
+
 ## 2.8.1 – 2026-12-19
 
 - **Fix:** Folgt einem Zug sofort ein zweiter Zug derselben Figur (Rolltreppe/Aal, Leiter, Sprungfeld), hängt die

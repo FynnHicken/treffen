@@ -671,7 +671,8 @@ class Room:
         if f is None or (field_id == p["field"] and not f.get("zone")):
             return self.release(member_id, piece_id)
         occupied_by = [oid for oid, o in self.pieces.items() if oid != piece_id and o["field"] == field_id]
-        if not f.get("zone") and occupied_by:
+        # Felder mit `share` (mehrere Figuren nebeneinander, z. B. Leiterspiel, Monopoly) → einfach dazustellen
+        if not f.get("zone") and occupied_by and not f.get("share"):
             other_id = occupied_by[0]
             my_seat = piece_specs.get(piece_id, {}).get("seat")
             other_seat = piece_specs.get(other_id, {}).get("seat")
@@ -679,9 +680,9 @@ class Room:
             if my_seat is not None and other_seat is not None and my_seat == other_seat:
                 return self.release(member_id, piece_id)
             # Gegner-Figur im freien Spiel schlagen → zurück auf deren Start-/Heimfeld
-            occupied_fields = {o["field"] for oid, o in self.pieces.items() if oid != other_id}
+            occupied_fields = {o["field"] for oid, o in self.pieces.items() if oid not in (other_id, piece_id)}
             start_f = piece_specs.get(other_id, {}).get("field")
-            home_field = start_f if (start_f and start_f not in occupied_fields) else None
+            home_field = start_f if (start_f and (start_f not in occupied_fields or fields.get(start_f, {}).get("share"))) else None
             if not home_field and other_seat is not None:
                 home_field = next(
                     (fid for fid, fs in fields.items()
