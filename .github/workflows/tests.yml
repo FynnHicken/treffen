@@ -51,10 +51,26 @@ jobs:
             STOCKFISH_PATH=/tmp/stockfish/stockfish SCHACH_REQUIRE_STOCKFISH=1 python -I /w/games/schach/tests/test_rules.py'
 
   browser:
-    name: Tisch-Spiele im Browser
+    name: Im Browser – ${{ matrix.spiel }} (${{ matrix.test }})
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # tempo: Geschwindigkeit der Computergegner
+        include:
+          - { spiel: mensch, test: tisch_smoke, tempo: 1, server: server/main.py }
+          - { spiel: mensch, test: boards_smoke, tempo: 1, server: server/main.py }
+          - { spiel: schach, test: schach_smoke, tempo: 1, server: server/main.py }
+          - { spiel: schach, test: variants_smoke, tempo: 1, server: server/main.py }
+          - { spiel: dame, test: dame_smoke, tempo: 5, server: server/main.py }
+          - { spiel: maumau, test: maumau_smoke, tempo: 5, server: server/main.py }
+          - { spiel: monopoly2, test: monopoly_smoke, tempo: 1, server: tests/ui/fixed_server.py }
+          - { spiel: aale, test: aale_smoke, tempo: 5, server: server/main.py }
+    env:
+      SPIEL: ${{ matrix.spiel }}
+      TEST: ${{ matrix.test }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -63,45 +79,34 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - name: Vorbereiten (Server-Pakete, Clients, Stockfish, Browser)
+      - name: Vorbereiten (Server-Pakete, Client, Browser)
         run: |
           pip install -q -r packages/tabletop-server/requirements.txt
-          for g in mensch schach dame maumau monopoly2 aale; do (cd games/$g/client && npm ci --silent --no-audit --no-fund && npm run build --silent); done
-          python games/schach/tools/fetch_stockfish.py /tmp/stockfish
+          (cd "games/$SPIEL/client" && npm ci --silent --no-audit --no-fund && npm run build --silent)
           docker build -q -t treffen-ui-test -f games/monopoly/tests/ui/Containerfile games/monopoly/tests/ui
-      - name: Alle Spiele spielen (Desktop + Handy)
+      - name: Stockfish
+        if: matrix.spiel == 'schach'
+        run: python games/schach/tools/fetch_stockfish.py /tmp/stockfish
+      - name: Spielen (Desktop + Handy)
         env:
+          PORT: "8201"
           TABLETOP_DB: ""
+          TABLETOP_BOT_SPEED: ${{ matrix.tempo }}
+          MONO_DICE: 1,2,1,2,2,3
           STOCKFISH_PATH: /tmp/stockfish/stockfish
+          SERVER: ${{ matrix.server }}
         run: |
-          mkdir -p /tmp/shots /tmp/logs; fehler=0
-          # Spiel  Port  Computer-Tempo  Server  Tests
-          while read -r g port speed server tests; do
-            (cd /tmp && PORT=$port TABLETOP_BOT_SPEED=$speed MONO_DICE=1,2,1,2,2,3 python -u "$GITHUB_WORKSPACE/games/$g/$server" > /tmp/logs/$g.log 2>&1 &)
-            for i in $(seq 1 30); do curl -sf http://127.0.0.1:$port/api/health >/dev/null && break; sleep 1; done
-            for t in $tests; do
-              echo "::group::$g $t"
-              docker run --rm --network=host -v "$PWD/games/$g":/work:ro -v /tmp/shots:/shots -w /work treffen-ui-test \
-                python -u tests/ui/$t.py http://127.0.0.1:$port /shots </dev/null || { echo "::error::$g $t"; fehler=1; }
-              echo "::endgroup::"
-            done
-          done <<'LISTE'
-          mensch    8201 1 server/main.py           tisch_smoke boards_smoke
-          schach    8202 1 server/main.py           schach_smoke variants_smoke
-          dame      8203 5 server/main.py           dame_smoke
-          maumau    8204 5 server/main.py           maumau_smoke
-          monopoly2 8205 1 tests/ui/fixed_server.py monopoly_smoke
-          aale      8206 5 server/main.py           aale_smoke
-          LISTE
-          exit $fehler
-      - name: Screenshots und Logs hochladen
+          mkdir -p /tmp/aus
+          (cd /tmp && python -u "$GITHUB_WORKSPACE/games/$SPIEL/$SERVER" > /tmp/aus/server.log 2>&1 &)
+          for i in $(seq 1 30); do curl -sf "http://127.0.0.1:$PORT/api/health" >/dev/null && break; sleep 1; done
+          docker run --rm --network=host -v "$PWD/games/$SPIEL":/work:ro -v /tmp/aus:/shots -w /work treffen-ui-test \
+            python -u "tests/ui/$TEST.py" "http://127.0.0.1:$PORT" /shots
+      - name: Screenshots und Log hochladen
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: tisch-spiele
-          path: |
-            /tmp/shots
-            /tmp/logs
+          name: browser-${{ matrix.spiel }}-${{ matrix.test }}
+          path: /tmp/aus
           if-no-files-found: ignore
 
   hub:
