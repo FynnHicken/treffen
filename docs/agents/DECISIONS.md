@@ -21,3 +21,4 @@ dagegen zu arbeiten. Kleinkram gehört in den PR. Entscheidungen von Luk/Fynn ä
 - **2026-12-21** Luk: GitHub-Issues sind auch die allgemeine To-do-Liste, sortiert über Labels (`ARBEITSWEISE.md`). — *Warum:* alles an einem Ort.
 - **2026-12-21** Luk: Tische sind rechteckig wie zu Hause, jeder sitzt an einer Tischseite, nie an einer Ecke; mehrere an einer Seite sind möglich. — *Warum:* möglichst alle Brettspiele sollen auf die Engine passen.
 - **2026-12-21** Luk: Desktop geht vor, das Handy ist erstmal nebensächlich und darf eine eigene Ansicht haben. — *Warum:* dem Handy muss nicht dasselbe gezeigt werden (#18).
+- **2026-12-21** Luk: Die Seite soll möglichst gut skalieren; ein gemeinsamer Spieleserver für alle eigenen Spiele, auch im Komplett-Image, bei Bedarf mehrere Prozesse (`GAMES_WORKERS`), jeder Raum fest in einem. — *Warum:* neue Spiele und mehr Partys ohne Umbau; Räume liegen im Arbeitsspeicher, deshalb nie zufällig verteilen.

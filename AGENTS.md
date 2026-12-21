@@ -45,7 +45,7 @@ Zeilen): gezielt suchen (`grep -n`), Einstiegspunkte stehen in der Karte.
 | skribbl (Legacy), UNO, Codenames | `games/{skribbl,uno,codenames}/` | Go / Node / Flask | 8080 / 8085 / 5000 | `/skribbl/` … |
 | Guess The Price | `games/guess-the-price/` | React + Express/Prisma | 8088 / 3005 | `/price-guess/` |
 | Monopoly 3D | `games/monopoly/` | FastAPI + Three.js | 8090 | `/monopoly/` |
-| Gemeinsamer Spieleserver | `games-server/` + `games/{mensch,schach,maumau,monopoly2,aale,skribbol}/` | FastAPI (Spieltisch + Skribbol) | 8095 | `/mensch/`, `/schach/`, `/maumau/`, `/monopoly2/`, `/aale/`, `/skribbol/` |
+| Gemeinsamer Spieleserver | `games-server/` + alle `games/*/` mit `game.json` | FastAPI (Spieltisch + Skribbol) | ab 8095 (`GAMES_WORKERS`) | `/<spiel>/`, `/api/games` |
 | CS2-Inventar (fremder Code) | `games/cs2/` | React Router + PostgreSQL | 3010 (nur intern) | `/cs2/` |
 | Dame (Vorlage, nicht im Hub) | `games/dame/` | Spieltisch-Engine | 8097 (einzeln) | – |
 

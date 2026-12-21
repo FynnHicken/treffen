@@ -13,7 +13,7 @@ Funktions-/Variablennamen – mit `grep -n` finden statt Dateien ganz zu lesen.
   Raum-Einstellung = Eintrag hier + Label im Client), Spiel-IDs in `party-server/games.js` (fest + `/api/games`), Avatare `/party-ws/avatar/<RAUM>/<ID>.svg|json`,
   `wss.on('connection')`. Updater `party-server/updater.js` (Fynns Bereich: Kanäle `stable` = FynnHicken/main,
   `upstream` = dieses Repo).
-- **Nginx** `party-hub/nginx.conf` + gemeinsame Routen `party-hub/nginx-locations.conf` (Fly: `fly_nginx.conf`).
+- **Nginx** `party-hub/nginx.conf` + gemeinsame Routen `party-hub/nginx-locations.conf` – auch fürs Komplett-Image (dort setzt `Dockerfile.fly` 127.0.0.1 statt der Dienstnamen ein). Alles ohne eigene Regel geht an den Spieleserver (`@spiele`), der Prozess hängt vom Raumcode ab (`16-treffen-workers.sh`).
 - **Tests** `party-server/test/server.test.mjs`, Browser `party-hub/tests/browser_smoke.py`, `<spiel>_via_hub.py`.
 
 ## Spieltisch-Engine (`packages/tabletop*`)
@@ -43,9 +43,8 @@ Vorlage `games/dame/` kopieren (kein eigener Client-Code nötig), Details `KONZE
 `games/<spiel>/game.json` (Titel, Icon, Text, Spielerzahl, Dauer, `order`, Cover; Felder und Prüfung in
 `games-server/catalog.py`) – damit kennen Spieleserver, Hub (Kachel, Abstimmung, Spielautomat, Spiel-URL) und Party-Server
 das Spiel. Titelbild `party-hub/assets/cover_<spiel>.jpg` (aus dem echten Tisch: `games/maumau/tests/ui/make_cover.py`).
-Noch von Hand, bis #6 fertig ist: Pfad in der Regex in `party-hub/nginx-locations.conf`, Zeilen in
-`games-server/Dockerfile`, im Komplett-Image `Dockerfile.fly` + `fly_entrypoint.sh` + `fly_nginx.conf`.
-Test `party-hub/tests/<spiel>_via_hub.py` + CI-Schritt. `games-server/tests/test_catalog.py` prüft Liste und Laden.
+Mehr ist nicht nötig: Build (`games-server/build-games.sh`), nginx und Komplett-Image nehmen jeden Ordner mit `game.json`.
+Test `party-hub/tests/<spiel>_via_hub.py` (der große CI-Lauf nimmt ihn von selbst). `games-server/tests/test_catalog.py` prüft Liste und Laden.
 
 ## Aale und Rolltreppen (Leiterspiel am Spieltisch, im Hub)
 `games/aale/` – `server/layout.py` (10×10-Brett, Lage der Rolltreppen und Aale), `server/rules.py`, Client `src/board.ts` (gemaltes Brett).
@@ -73,7 +72,7 @@ Lokal kaum Tests – abgesichert durch die Browser-Tests über den Hub im große
 
 ## Infrastruktur & Deployment
 - **Compose** `docker-compose.yml` (+ `docker-compose.caddy.yml` für HTTPS), `./start.sh` (erzeugt `TREFFEN_TICKET_SECRET` in `.env`), `./stop.sh`.
-- **Fly.io** `Dockerfile.fly`, `fly_entrypoint.sh`, `fly_nginx.conf`, `fly.toml`; Deploy per Workflow `.github/workflows/deploy-fly.yml` (Fynn).
+- **Fly.io** `Dockerfile.fly`, `fly_entrypoint.sh`, `fly_nginx_extra.conf`, `fly.toml`; Deploy per Workflow `.github/workflows/deploy-fly.yml` (Fynn).
 - **GHCR** `.github/workflows/publish-ghcr.yml` baut `Dockerfile.fly` bei jedem Push auf `main` → `ghcr.io/noblebrains/treffen:latest` (+ `:sha-…`).
 - **Unraid** `scripts/unraid-update.sh`. Mac mini: `AGY_INSTRUCTIONS.md`.
 - **CI** `.github/workflows/tests.yml`: bei Push/PR nur `schnell` (= `scripts/check.sh`); von Hand gestartet alles: `monopoly`, `hub`, `tabletop` (Browser), `build` (Images, Spiele über den Hub). An/aus und warum: Issue mit Label `ci-status`.
