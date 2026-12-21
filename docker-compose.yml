@@ -14,6 +14,7 @@ services:
     environment:
       # Signiert Spiel-Tickets (Host-Nachweis). start.sh legt den Wert in .env an.
       - TREFFEN_TICKET_SECRET=${TREFFEN_TICKET_SECRET:-}
+      - TREFFEN_MAX_ROOMS=${TREFFEN_MAX_ROOMS:-500}
       # Optional: kommagetrennte Usernamen, die automatisch Admin-Rechte bekommen
       - TREFFEN_ADMIN_USERS=${TREFFEN_ADMIN_USERS:-}
       - TREFFEN_DATA_DIR=/app/data

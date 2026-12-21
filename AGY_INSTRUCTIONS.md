@@ -22,6 +22,18 @@ PartyHub ist eine integrierte Spieleabend-Plattform, die mehrere Open-Source Mul
 | **games-server** | Python / FastAPI / Three.js | `8095` | Gemeinsamer Server für alle eigenen Spiele mit `game.json` (Mensch, Schach, Mau-Mau, …) |
 | *(caddy)* | Caddy 2 | `80`, `443` | *Optional:* SSL Reverse-Proxy für No-IP Domain |
 
+
+### Viele Partys gleichzeitig (Skalierung)
+
+| Variable | Standard | Wofür |
+| :--- | :--- | :--- |
+| `GAMES_WORKERS` | `1` | Prozesse des gemeinsamen Spieleservers (1–8). Jeder Raum gehört fest zu einem Prozess. Im Compose-Stack gilt der Wert aus `.env` für `partyhub` und `games-server`; beide müssen gleich sein. |
+| `TREFFEN_MAX_ROOMS` | `500` | Höchstzahl gleichzeitig offener Räume im Hub (`party-server`). |
+
+Gemessen auf einem schnellen Desktop-Kern, alle bewegen ständig die Maus: 96 Tische mit 384 Leuten brauchen rund 37 %
+eines Kerns, 384 Tische mit 1536 Leuten auf 4 Prozessen je rund 45–52 %. Mit Zügen und Computergegnern ist es mehr.
+Erhöhen lohnt sich, wenn ein Prozess dauerhaft über etwa 60 % liegt; mehr Prozesse als Kerne bringen nichts.
+
 ---
 
 ## 2. Voraussetzungen auf macOS (Mac mini M4)
