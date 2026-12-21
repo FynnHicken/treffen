@@ -17,7 +17,8 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, RedirectResponse
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("TREFFEN_DATA_DIR", str(ROOT / "data")))
@@ -102,12 +103,14 @@ async def lifespan(_app: FastAPI):
         yield
 
 
-app = FastAPI(title="Treffen Games Server", version="1.1.1", lifespan=lifespan)
+app = FastAPI(title="Treffen Games Server", version="1.2.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 for game in catalog.discover(ROOT / "games"):
     slug = game["folder"]
     try:
         sub_app = _load_tabletop_app(slug) if game["server"] == "tabletop" else _load_package_app(slug)
+        # Vor dem Mount: /aale → /aale/. Relativ, weil der Server hinter nginx Host und Port nicht kennt.
+        app.add_api_route(f"/{slug}", lambda target=game["path"]: RedirectResponse(target), include_in_schema=False)
         app.mount(f"/{slug}", sub_app)
         mounted_apps.append(sub_app)
         mounted_games.append(game)
@@ -129,6 +132,14 @@ def health():
 def list_games():
     """Spieleliste für Hub und Party-Server (nur Spiele, die wirklich geladen sind)."""
     return {"games": [catalog.public(g) for g in mounted_games]}
+
+
+@app.exception_handler(404)
+async def not_found(request: Request, _exc):
+    """nginx schickt alles hierher, was es selbst nicht kennt. Wer sich im Browser vertippt, landet in der Lobby."""
+    if request.method == "GET" and request.url.path != "/" and "text/html" in request.headers.get("accept", ""):
+        return RedirectResponse("/")
+    return JSONResponse({"error": "Nicht gefunden"}, status_code=404)
 
 
 if __name__ == "__main__":

@@ -117,8 +117,8 @@ try:
             # Alle Spiele laufen in einem Prozess: jedes muss seine eigenen Module (layout.py, rules.py …) haben
             ok(got == g["id"], f"{g['path']}api/health antwortet als {got!r} ({code})")
         code, body = get(base + g["path"])
-        # Gebaute Clients (static/) gibt es nur nach dem Build; ohne liefert der Server 404, das ist hier egal
-        ok(code in (200, 404), f"{g['path']} ist eingebunden ({code})")
+        # Gebaute Clients (static/) gibt es nur nach dem Build; ohne sie meldet das Spiel selbst 503 „Client nicht gebaut“
+        ok(code in (200, 503), f"{g['path']} ist eingebunden ({code})")
 finally:
     proc.terminate()
     out = proc.communicate(timeout=10)[0]

@@ -12,19 +12,12 @@ export TREFFEN_TICKET_SECRET
 
 # 1. Party Server (Node.js WebSocket on port 3001)
 echo "Starting party-server..."
-# Spieleliste liefert nginx (siehe unten) als feste Datei; der Party-Server versucht es, bis nginx läuft.
-cd /app/party-server && PORT=3001 GAMES_CATALOG_URL=http://127.0.0.1:8080/api/games node server.js &
+cd /app/party-server && PORT=3001 GAMES_CATALOG_URL=http://127.0.0.1:8095/api/games node server.js &
 
 # 2. Skribbl (Go on port 8081)
 if [ -f /app/skribbl/scribblers ]; then
     echo "Starting skribbl..."
     cd /app/skribbl && PORT=8081 ROOT_PATH=/skribbl ./scribblers &
-fi
-
-# 3b. Skribbol, eigene Draw-Engine (Python on port 8097)
-if [ -f /app/skribbol/server/main.py ]; then
-    echo "Starting skribbol..."
-    cd /app/skribbol && python3 -m uvicorn server.main:app --host 0.0.0.0 --port 8097 &
 fi
 
 # 3. UNO (Node.js on port 8085)
@@ -39,35 +32,11 @@ if [ -f /app/monopoly/server/main.py ]; then
     cd /app/monopoly && PORT=8090 HOST=0.0.0.0 python3 server/main.py &
 fi
 
-# 4b. Mensch ärgere dich nicht (Python on port 8095)
-if [ -f /app/mensch/games/mensch/server/main.py ]; then
-    echo "Starting mensch..."
-    cd /app/mensch && PORT=8095 HOST=0.0.0.0 python3 games/mensch/server/main.py &
-fi
-
-# 4c. Schach (Python on port 8096)
-if [ -f /app/schach/games/schach/server/main.py ]; then
-    echo "Starting schach..."
-    cd /app/schach && PORT=8096 HOST=0.0.0.0 python3 games/schach/server/main.py &
-fi
-
-# 4d. Mau-Mau (Python on port 8098)
-if [ -f /app/maumau/games/maumau/server/main.py ]; then
-    echo "Starting maumau..."
-    cd /app/maumau && PORT=8098 HOST=0.0.0.0 python3 games/maumau/server/main.py &
-fi
-
-# 4f. Monopoly am Tisch (Python on port 8094)
-if [ -f /app/monopoly2/games/monopoly2/server/main.py ]; then
-    echo "Starting monopoly2..."
-    cd /app/monopoly2 && PORT=8094 HOST=0.0.0.0 MONOPOLY_ASSETS=/app/monopoly/static/assets python3 games/monopoly2/server/main.py &
-fi
-
-# 4h. Aale und Rolltreppen (Python on port 8093)
-if [ -f /app/aale/games/aale/server/main.py ]; then
-    echo "Starting aale..."
-    cd /app/aale && PORT=8093 HOST=0.0.0.0 python3 games/aale/server/main.py &
-fi
+# 4b. Gemeinsamer Spieleserver (ab Port 8095, GAMES_WORKERS Prozesse). Spielstände liegen im Datenordner des
+# Party-Servers: wer den als Volume einbindet, behält laufende Partien auch bei einem Update.
+echo "Starting games-server..."
+cd /app && PORT=8095 HOST=127.0.0.1 TREFFEN_DATA_DIR=/app/party-server/data/games MONOPOLY_ASSETS=/app/monopoly/static/assets \
+    python3 games-server/start.py &
 
 # 4g. CS2-Inventar (Node 24 on port 3010 + PostgreSQL)
 if [ -f /app/cs2/allinone.sh ]; then
@@ -89,4 +58,6 @@ fi
 
 # 7. Start Nginx in foreground on port 8080 (Fly.io target)
 echo "Starting nginx reverse proxy on port 8080..."
+sh /app/nginx/15-treffen-resolver.sh
+sh /app/nginx/16-treffen-workers.sh
 exec nginx -g "daemon off;"
