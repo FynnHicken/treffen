@@ -10,6 +10,7 @@ und kann bei Bedarf jederzeit auch wieder einzeln gestartet oder skaliert werden
 from __future__ import annotations
 
 import importlib
+from contextlib import AsyncExitStack, asynccontextmanager
 import importlib.util
 import os
 import sys
@@ -84,14 +85,31 @@ def _load_package_app(slug: str) -> FastAPI:
     return mod.app
 
 
-app = FastAPI(title="Treffen Games Server", version="1.1.0")
 mounted_games: List[Dict[str, Any]] = []
+mounted_apps: List[FastAPI] = []
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Startet und stoppt die eingebundenen Spiele mit.
+
+    Starlette führt Start/Stopp (on_event, lifespan) eingebundener Apps nicht selbst aus. Ohne das liefen im
+    gemeinsamen Server weder Speichern noch Aufräumen noch die Schachuhr der Spiele.
+    """
+    async with AsyncExitStack() as stack:
+        for sub_app in mounted_apps:
+            await stack.enter_async_context(sub_app.router.lifespan_context(sub_app))
+        yield
+
+
+app = FastAPI(title="Treffen Games Server", version="1.1.1", lifespan=lifespan)
 
 for game in catalog.discover(ROOT / "games"):
     slug = game["folder"]
     try:
         sub_app = _load_tabletop_app(slug) if game["server"] == "tabletop" else _load_package_app(slug)
         app.mount(f"/{slug}", sub_app)
+        mounted_apps.append(sub_app)
         mounted_games.append(game)
         print(f"[games-server] Mounted /{slug}/ ({game['server']})", flush=True)
     except Exception as exc:

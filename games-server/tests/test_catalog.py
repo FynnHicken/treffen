@@ -123,6 +123,10 @@ finally:
     proc.terminate()
     out = proc.communicate(timeout=10)[0]
 ok("WARN" not in out, "keine Ladewarnung im Server-Log")
+# Start der Spiele läuft mit (Speichern, Aufräumen, Schachuhr): jedes Tisch-Spiel öffnet beim Start seine SQLite-Datei
+tabletop = [g for g in games if g["server"] == "tabletop"]
+started = out.count("[Persistenz] Spielstände in")
+ok(started == len(tabletop), f"Start der eingebundenen Spiele läuft mit ({started} von {len(tabletop)} öffnen ihre Spielstände)")
 if fails:
     print(out[-3000:])
 
