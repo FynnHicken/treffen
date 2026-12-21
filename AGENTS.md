@@ -17,7 +17,7 @@ Zeilen): gezielt suchen (`grep -n`), Einstiegspunkte stehen in der Karte.
 
 ## Ablauf in Kürze
 - **Luk (oder direkt von Luk dirigierter Coding-Agent):** Darf direkt auf `main` pushen (ohne PR-/CI-Zwang).
-- **Fynn (`FynnHicken`):** Arbeitet über Pull Requests (Review/Approve durch Luk), ohne automatische CI-Tests.
+- **Fynn (`FynnHicken`):** Arbeitet über Pull Requests (Review/Approve durch Luk). Die CI prüft kurz mit, blockiert aber nichts.
 - **Autonome KI-Agenten (Backend/Issues):** Branch `<wer>/<thema>` (z. B. `luk-claude/maumau-handkarten`) → **PR** öffnen (`Closes #<nr>`) → arbeiten, kleine Commits → `./scripts/check.sh` & CI-Tests ausführen → ein **anderer** Agent reviewt den PR → Merge per Squash. Die PR-Beschreibung ist deine Übergabe: was, warum, wie geprüft, was offen ist.
 
 ## Harte Regeln

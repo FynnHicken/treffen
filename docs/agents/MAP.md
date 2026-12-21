@@ -67,15 +67,15 @@ skribbl `games/skribbl/` (Go; Ticket/Avatar `internal/game/hubticket.go`) · UNO
 `games/codenames/` (Flask) · Guess The Price `games/guess-the-price/apps/{client,server}` (Ticket
 `apps/server/src/domain/hub/hub-ticket.ts`, Produktfotos + Lizenzen `apps/client/public/products/QUELLEN.md`).
 CS2-Inventar `games/cs2/` (React Router, PostgreSQL; was angepasst ist: Kopf der `README.md`).
-Lokal kaum Tests – abgesichert durch die Browser-Tests über den Hub in der CI.
+Lokal kaum Tests – abgesichert durch die Browser-Tests über den Hub im großen CI-Lauf (von Hand starten).
 
 ## Infrastruktur & Deployment
 - **Compose** `docker-compose.yml` (+ `docker-compose.caddy.yml` für HTTPS), `./start.sh` (erzeugt `TREFFEN_TICKET_SECRET` in `.env`), `./stop.sh`.
 - **Fly.io** `Dockerfile.fly`, `fly_entrypoint.sh`, `fly_nginx.conf`, `fly.toml`; Deploy per Workflow `.github/workflows/deploy-fly.yml` (Fynn).
 - **GHCR** `.github/workflows/publish-ghcr.yml` baut `Dockerfile.fly` bei jedem Push auf `main` → `ghcr.io/noblebrains/treffen:latest` (+ `:sha-…`).
 - **Unraid** `scripts/unraid-update.sh`. Mac mini: `AGY_INSTRUCTIONS.md`.
-- **CI** `.github/workflows/tests.yml`: Jobs `monopoly`, `hub`, `tabletop` (inkl. Browser), `build` (Images, `nginx -t`, alle Spiele über den Hub).
-  `review-gate.yml`: PR braucht Label `review-ok`.
+- **CI** `.github/workflows/tests.yml`: bei Push/PR nur `schnell` (= `scripts/check.sh`); von Hand gestartet alles: `monopoly`, `hub`, `tabletop` (Browser), `build` (Images, Spiele über den Hub). An/aus und warum: Issue mit Label `ci-status`.
+  `review-gate.yml` (PR braucht Label `review-ok`) ist zurzeit abgeschaltet.
 
 ## Testen & lokal starten
 - `./scripts/check.sh` (`--list`, `--all`): passende schnelle Prüfungen, Python/Node im Container.

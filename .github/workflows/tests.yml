@@ -1,4 +1,7 @@
-# Läuft bei jedem Push und Pull Request. Rot = bitte nicht deployen, erst reparieren.
+# Bei jedem Push und Pull Request: nur „Schnell“ (scripts/check.sh, passend zu den geänderten Dateien, wenige Minuten).
+# Alles inkl. Browser-Tests und Images (20–30 Minuten): von Hand starten – GitHub → Actions → Tests → „Run workflow“,
+# oder `gh workflow run tests.yml`. Sinnvoll vor einem Spieleabend oder nach großen Umbauten.
+# Warum an/aus: Issue mit Label `ci-status`. Rot = bitte nicht deployen, erst reparieren.
 name: Tests
 
 on:
@@ -11,9 +14,30 @@ concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
+  schnell:
+    name: Schnell (passend zur Änderung)
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: scripts/check.sh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CONFORMANCE_GAMES: "3"
+        run: |
+          git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null || BASE_SHA=HEAD~1
+          ./scripts/check.sh --no-fetch --base "$BASE_SHA"
+
   monopoly:
     name: Monopoly (Regeln, Auth, Bots, Einstellungen)
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -23,6 +47,7 @@ jobs:
 
   hub:
     name: Hub (Sync-Server, JS-Syntax)
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -49,6 +74,7 @@ jobs:
 
   tabletop:
     name: Spieltisch (Server, Client, Browser)
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -179,6 +205,7 @@ jobs:
 
   build:
     name: Docker-Images & Nginx-Konfiguration
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
