@@ -141,7 +141,8 @@ Typen, Figuren (Modell, Farben), Würfel-Anzahl, Sitzplätze. Der Tisch baut dar
 | **E2.5 Freies Spiel** ✅ | Hausregel „Freies Spiel (ohne Regeln)“ für jedes Spiel – alle dürfen alles bewegen, würfeln, Karten umdrehen, mischen (§12.9) |
 | **E2.6 Am Tisch** ✅ | Schachuhr als Gegenstand am Brett (Hausregel „Bedenkzeit“), Zug zurücknehmen mit Zustimmung (§12.10) |
 | **E2.7 Tischgespräch** ✅ | Reaktionen (Emojis steigen über dem Platz auf), Verlauf der letzten Züge und Hinweise |
-| E2.9 Material | Zähler/Marker/Geld (Chips stapeln, übergeben), Plättchen mit Drehung |
+| **E2.9 Spielezimmer** ✅ | Raum mit Kamin, Regalen, Fenster, Stühlen um den Tisch, PC-Kamera flacher. Danach geplant: gemeinsame Handy-Ansicht (Handkarten-Leiste, Kamera-Knöpfe), dann Tischgröße/-form je Spiel und Variante |
+| E2.10 Material | Zähler/Marker/Geld (Chips stapeln, übergeben), Plättchen mit Drehung |
 | E2.8 Ein Server für alle | Alle Tisch-Spiele in einem Container, `game.json` je Spiel, Hub liest die Spieleliste vom Server (§12.5) |
 | später | Eingreifen außerhalb des eigenen Zugs, Spiel im Stil von Munchkin mit eigenen Karten, Monopoly v2 |
 

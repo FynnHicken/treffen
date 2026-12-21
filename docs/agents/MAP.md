@@ -23,9 +23,9 @@ Funktions-/Variablennamen – mit `grep -n` finden statt Dateien ganz zu lesen.
 - **Client** `packages/tabletop/src/`: `app/startTable.ts` (ganze Oberfläche in einem Aufruf), `app/hud.ts` (Statuszeile,
   Siegerehrung aus Regel-Daten), `app/talk.ts` (Reaktionen, Verlauf), `engine/TableScene.ts`, `boards/generic.ts`,
   `objects/` (`PieceLayer` Figuren/Karten/Stapel, `cards.ts`, `pieces.ts`, `MarkLayer`, `ClockLayer`), `dice/`, `net/TableClient.ts`
-  + `net/state.ts` (Protokoll), `ui/` (Platzschilder, Einstellungen, Avatare).
+  + `net/state.ts` (Protokoll), `room/` (Spielezimmer: `room.ts` Wände/Möbel, `bake.ts` eingerechnetes Licht, `textures.ts`, `furniture.ts` Stühle/Tischbeine), `ui/` (Platzschilder, Einstellungen, Avatare).
 - **Konzept** `docs/tabletop/KONZEPT.md`: §12.2 Regel-API, §12.3 „am Tisch statt Dialoge“, §12.5 neues Spiel, §12.7 Varianten,
-  §12.8 Karten, §12.9 freies Spiel, §12.10 Uhr/Rücknahme, Fahrplan (E2.8 ein Server für alle, E2.9 Material).
+  §12.8 Karten, §12.9 freies Spiel, §12.10 Uhr/Rücknahme, Fahrplan (E2.8 ein Server für alle, E2.10 Material).
 - **Version** `src/version.ts` = `tabletop_server/version.py` = `packages/CHANGELOG.md`.
 - **Tests** `packages/tabletop-server/tests/test_{tabletop_ws,variants,free,table,conformance}.py`.
 

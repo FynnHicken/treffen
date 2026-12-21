@@ -25,6 +25,20 @@ Engine – es gibt keine „alten Stände“ einzelner Spiele, solange die CI gr
 
 ---
 
+## 2.9.0 – 2026-12-21
+
+Spielezimmer – der Tisch steht nicht mehr im Dunkeln. Gilt für alle Spiele ohne Änderung, abschaltbar mit
+`startTable({ room: false })` oder `?raum=0` in der Adresse.
+
+- **Zimmer** (`src/room/`): Kamin, Bücher- und Spieleregale, Fenster, Sofa, Tür, Teppich – alles per Code gebaut, keine
+  fremden Assets. Das Licht wird beim Aufbau einmal in die Eckpunkte gerechnet (`bake.ts`): keine zusätzlichen Lichtquellen,
+  rund ein Dutzend Zeichenaufrufe, weiter Render-on-Demand. Am Handy halb so große Texturen.
+- **Möbel** (`furniture.ts`): Tischbeine, ein Stuhl je Platz (folgt der Spielvariante). Stühle, die den Blick auf die
+  Platte verdecken würden, blenden sich aus; der eigene ist von der eigenen Seite nie zu sehen.
+- Tisch, Figuren und Becher spiegeln das Zimmer statt eines neutralen Studios.
+- **Kamera**: am PC 53° statt 46° geneigt (Handy unverändert); Herauszoomen endet vor den Wänden.
+- Behoben: Platzsets lagen bei schrägen Plätzen (6/8 Spieler, Tandem) spiegelverkehrt zum Namen.
+
 ## 2.8.0 – 2026-12-03
 
 Anfassen statt Knöpfe – Geldscheine, Antippen, Karten lesen, Becher weitergeben. Erstes Spiel damit: `games/monopoly2` (Prototyp).

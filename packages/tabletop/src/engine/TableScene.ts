@@ -9,6 +9,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { feltTexture, woodTextures } from './materials';
+import { createRoom, type Room } from '../room/room';
+import { Chairs, createTableFrame } from '../room/furniture';
+import { grainTexture } from '../room/textures';
 
 export interface TableSceneOptions {
     container: HTMLElement;
@@ -20,6 +23,8 @@ export interface TableSceneOptions {
     tableSize?: number;
     /** Radius des Spielbereichs, der immer ins Bild passen soll (Brett + etwas Rand) */
     focusRadius?: number;
+    /** Spielezimmer um den Tisch (Standard); false = nur der Tisch im Dunkeln (Engine 2.9) */
+    room?: boolean;
 }
 
 /** Wird jedes Frame aufgerufen; `true` zurückgeben, solange noch animiert wird. */
@@ -50,6 +55,9 @@ export class TableScene {
     private placemats: THREE.Mesh[] = [];
     private raycaster = new THREE.Raycaster();
     private resizeObserver: ResizeObserver;
+    private room: Room | null = null;
+    private chairs: Chairs | null = null;
+    private fit = 0;
     /** Zähler für Tests/Performance-Messung */
     framesRendered = 0;
 
@@ -67,7 +75,7 @@ export class TableScene {
         r.toneMapping = THREE.ACESFilmicToneMapping;
         r.toneMappingExposure = 1.05;
         r.shadowMap.enabled = true;
-        r.shadowMap.type = THREE.PCFSoftShadowMap;
+        r.shadowMap.type = THREE.PCFShadowMap;
         r.domElement.style.touchAction = 'none';
         this.container.appendChild(r.domElement);
 
@@ -83,7 +91,7 @@ export class TableScene {
         scene.environmentIntensity = 0.22;
         pmrem.dispose();
 
-        scene.add(new THREE.HemisphereLight(0xffe2c0, 0x2a1a10, 0.6));
+        scene.add(new THREE.HemisphereLight(0xffe2c0, opts.room === false ? 0x2a1a10 : 0x5a4636, opts.room === false ? 0.6 : 0.95));
 
         // Mittig, damit jeder Platz gleich viel Licht/Glanz bekommt
         const lamp = new THREE.SpotLight(0xffd6a0, 700, 40, Math.PI / 3.0, 0.7, 2);
@@ -95,15 +103,16 @@ export class TableScene {
         lamp.shadow.normalBias = 0.02;
         lamp.shadow.radius = 5;
         lamp.shadow.camera.near = 4;
-        lamp.shadow.camera.far = 20;
+        lamp.shadow.camera.far = 30;             // bis zu den Stühlen
         scene.add(lamp, lamp.target);
 
         // ---------- Tisch ----------
         this.tableTop = this.buildTable();
         this.buildPlacemats();
+        if (opts.room !== false) this.buildRoom(mobile);
 
         // ---------- Kamera ----------
-        this.camera = new THREE.PerspectiveCamera(40, 1, 1, 100)   // near = 1: genug Tiefengenauigkeit für flach aufliegende Flächen (kein Flimmern);
+        this.camera = new THREE.PerspectiveCamera(40, 1, 1, 170)   // near = 1: genug Tiefengenauigkeit für flach aufliegende Flächen (kein Flimmern);
         const c = this.controls = new OrbitControls(this.camera, r.domElement);
         c.enableDamping = true;
         c.dampingFactor = 0.09;
@@ -157,6 +166,7 @@ export class TableScene {
         // Höchstens 0,25 s pro Bild: kein Springen, aber auf langsamen Geräten auch kein Zeitlupen-Effekt
         const dt = Math.min(0.25, (now - this.lastTime) / 1000);
         this.lastTime = now;
+        this.limitCamera();
         let busy = this.controls.update();          // true, solange Dämpfung nachläuft
         for (const a of [...this.animators]) {
             if (a(dt)) busy = true; else this.animators.delete(a);
@@ -164,6 +174,7 @@ export class TableScene {
         if (busy) this.needsRender = true;
         if (this.needsRender) {
             this.needsRender = false;
+            this.chairs?.update(this.camera.position, this.ownSeat);
             this.renderer.render(this.scene, this.camera);
             this.labels.render(this.scene, this.camera);
             this.framesRendered++;
@@ -184,10 +195,19 @@ export class TableScene {
         // Hochkant weiteres Sichtfeld, sonst müsste die Kamera sehr weit weg (Brett wirkt winzig)
         this.camera.fov = this.camera.aspect < 0.8 ? 58 : 40;
         this.camera.updateProjectionMatrix();
-        const fit = this.fitDistance();
+        const fit = this.fit = this.fitDistance();
         this.controls.minDistance = fit * 0.45;
         this.controls.maxDistance = fit * 1.6;
         this.invalidate();
+    }
+
+    /** Nicht durch die Wände zoomen: größter Abstand in der aktuellen Blickrichtung */
+    private limitCamera(): void {
+        if (!this.room) return;
+        const t = this.controls.target, d = this.camera.position.clone().sub(t);
+        const len = d.length() || 1;
+        const reach = (v: number, at: number, lim: number) => Math.abs(v) < 1e-4 ? Infinity : (lim - Math.sign(v) * at) / Math.abs(v / len);
+        this.controls.maxDistance = Math.min(this.fit * 1.6, reach(d.x, t.x, this.room.limitX), reach(d.z, t.z, this.room.limitZ));
     }
 
     /** Abstand, bei dem der Spielbereich (focusRadius) sicher ins Bild passt – auch hochkant am Handy. */
@@ -228,6 +248,7 @@ export class TableScene {
         }
         this.placemats = [];
         this.buildPlacemats();
+        this.placeChairs();
         if (this.ownSeat >= seats) this.ownSeat = 0;
         for (const fn of this.seatListeners) fn();
         this.resetView(true);
@@ -267,7 +288,9 @@ export class TableScene {
         const dir = this.seatDirection(this.ownSeat);
         const dist = this.fitDistance();
         // Hochkant (Handy) steiler von oben, damit das quadratische Brett die Breite gut nutzt
-        const polar = THREE.MathUtils.degToRad(this.camera.aspect < 0.8 ? 24 : 46);
+        // Am PC mit Zimmer etwas flacher, damit man auch den Raum sieht
+        const small = this.camera.aspect < 0.8 || this.container.clientHeight < 520;
+        const polar = THREE.MathUtils.degToRad(this.camera.aspect < 0.8 ? 24 : this.room && !small ? 53 : 46);
         const target = new THREE.Vector3(0, 0, 0);
         const pos = dir.clone().multiplyScalar(Math.sin(polar) * dist).setY(Math.cos(polar) * dist);
         if (!animate) {
@@ -383,16 +406,27 @@ export class TableScene {
         top.position.y = 0.001;
         this.scene.add(top);
 
-        // Boden (dunkles Holz/Teppich), nur am Rand sichtbar
-        const floor = new THREE.Mesh(
-            new THREE.CircleGeometry(40, 48),
-            new THREE.MeshStandardMaterial({ color: 0x2a1c13, roughness: 0.95 })
-        );
-        floor.rotation.x = -Math.PI / 2;
-        floor.position.y = -7.5;
-        floor.receiveShadow = true;
-        this.scene.add(floor);
         return top;
+    }
+
+    private buildRoom(mobile: boolean): void {
+        this.room = createRoom({ tableSize: this.tableSize, mobile, anisotropy: this.renderer.capabilities.getMaxAnisotropy() });
+        const grain = grainTexture(0.5);
+        const wood = new THREE.MeshStandardMaterial({ color: '#a27350', map: grain, roughness: 0.6 });
+        this.chairs = new Chairs(grain, this.tableSize);
+        this.placeChairs();
+        // Tisch, Figuren und Becher spiegeln das Zimmer statt eines neutralen Studios (einmal beim Aufbau gerendert)
+        const pmrem = new THREE.PMREMGenerator(this.renderer), around = new THREE.Scene();
+        around.add(this.room.group);
+        this.scene.environment?.dispose();
+        this.scene.environment = pmrem.fromScene(around, 0.02, 0.5, 170, { position: new THREE.Vector3(0, 1, 0) }).texture;
+        this.scene.environmentIntensity = 0.95;
+        pmrem.dispose();
+        this.scene.add(this.room.group, createTableFrame(this.tableSize, -0.68, wood), this.chairs.group);
+    }
+
+    private placeChairs(): void {
+        this.chairs?.set(Array.from({ length: this.seats }, (_, s) => this.seatAngle(s)));
     }
 
     private buildPlacemats(): void {
@@ -404,7 +438,7 @@ export class TableScene {
             mesh.rotation.x = -Math.PI / 2;
             const p = this.seatPosition(s, 0.85);
             mesh.position.set(p.x, 0.004, p.z);
-            mesh.rotation.z = this.seatAngle(s);
+            mesh.rotation.z = -this.seatAngle(s);
             mesh.receiveShadow = true;
             this.placemats.push(mesh);
             this.scene.add(mesh);
@@ -414,6 +448,8 @@ export class TableScene {
     dispose(): void {
         this.resizeObserver.disconnect();
         this.controls.dispose();
+        this.room?.dispose();
+        this.chairs?.dispose();
         this.renderer.dispose();
         this.renderer.domElement.remove();
         this.labels.domElement.remove();
