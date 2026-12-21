@@ -25,6 +25,20 @@ Engine – es gibt keine „alten Stände“ einzelner Spiele, solange die CI gr
 
 ---
 
+## 2.10.0 – 2026-12-21
+
+Rechteckige Tische – alle sitzen gerade an einer Tischseite, niemand mehr an einer Ecke.
+
+- **Neu:** `tabletop_server.seating`: Tischform und Sitzordnung. `GameDef`/`Variant` nehmen `table=(Breite, Tiefe)` und
+  `sides=(vorn, links, hinten, rechts)`, z. B. `sides=(2, 0, 2, 0)` für zwei Teams. Braucht das Layout die Plätze selbst
+  (Handkarten, Ablagen), einmal `seating(…)` anlegen, `seating.at(platz, abstand_zur_kante)` benutzen und als `seating=` übergeben.
+- **Standard:** bis 5 Spieler 17–18 × 14, zu sechst 3 gegen 3, zu acht 3-1-3-1 an einem breiteren Tisch.
+  `seat_angles` gilt weiter, jeder rückt an die nächste Tischseite.
+- **Protokoll:** `game.table` und `game.spots` im Zustand.
+- **Client:** Tisch, Beine, Stühle, Tischschatten, Würfelgrenzen und Kamera richten sich nach dem Server. Wer außen sitzt, schaut
+  trotzdem gerade über den Tisch. `TableScene.setTable()` ersetzt `setSeats()`, `tableW`/`tableD` ersetzen `tableSize`;
+  die Option `startTable({tableSize})` entfällt (jetzt `table=` am Server).
+
 ## 2.9.1 – 2026-12-21
 
 - **Fix:** Folgt einem Zug sofort ein zweiter Zug derselben Figur (Rolltreppe/Aal, Leiter, Sprungfeld), hängt die

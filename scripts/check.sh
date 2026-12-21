@@ -46,7 +46,7 @@ add() { STEPS+=("$1|$2|$3"); }
 ENGINE_TOUCHED=0
 has '^packages/(tabletop|tabletop-server)/' && ENGINE_TOUCHED=1
 if (( ENGINE_TOUCHED == 1 )); then
-  for t in test_tabletop_ws test_variants test_free test_table; do add "engine:$t" py "packages/tabletop-server/tests/$t.py"; done
+  for t in test_tabletop_ws test_seating test_variants test_free test_table; do add "engine:$t" py "packages/tabletop-server/tests/$t.py"; done
 fi
 CONF=0
 for g in $(ls -d games/*/server/main.py 2>/dev/null | cut -d/ -f2); do
@@ -64,7 +64,11 @@ has '^(games/monopoly/client/|packages/boardgame-kit/)' && add "monopoly:client-
 has '^party-server/' && add "hub:party-server" node "party-server:npm ci --silent --no-audit --no-fund && npm test --silent"
 has '^party-hub/.*\.js$' && add "hub:js-syntax" node ".:for f in party-hub/*.js; do node --check \"\$f\" || exit 1; done"
 if has '^(docker-compose[^/]*\.yml|party-hub/.*\.conf|Dockerfile|games/[^/]+/Dockerfile|fly_|Caddyfile)'; then
-  add "infra:compose-config" sh "\"$ENGINE\" compose -f docker-compose.yml config -q >/dev/null && \"$ENGINE\" compose -f docker-compose.yml -f docker-compose.caddy.yml config -q >/dev/null"
+if [[ -n "$ENGINE" ]] && ! "$ENGINE" compose version >/dev/null 2>&1; then
+    add "infra:compose-config" ci "hier ist kein compose installiert – prüft die CI bei jedem Push"
+  else
+    add "infra:compose-config" sh "\"$ENGINE\" compose -f docker-compose.yml config -q >/dev/null && \"$ENGINE\" compose -f docker-compose.yml -f docker-compose.caddy.yml config -q >/dev/null"
+  fi
 fi
 has '\.sh$' && add "infra:shell-syntax" sh 'for f in $(git ls-files "*.sh"); do bash -n "$f" || exit 1; done'
 for g in uno codenames skribbl guess-the-price; do

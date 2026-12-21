@@ -63,8 +63,6 @@ export interface TableAppOptions {
     /** Figuren-Oberfläche, wenn das Brett sie nicht meldet */
     surfaceY?: number;
     liftHeight?: number;
-    /** Kantenlänge der Tischplatte (Standard 14) – mehr Platz vor den Spielern für Karten und Geld (Engine 2.8) */
-    tableSize?: number;
     /** Spielezimmer um den Tisch (Standard an); false = nur der Tisch (Engine 2.9) */
     room?: boolean;
     /** Bild eines Geldscheins (Standard: schlicht gezeichnet) */
@@ -195,7 +193,7 @@ export async function startTable(o: TableAppOptions): Promise<TableApp> {
     });
 
     const table = new TableScene({
-        container: document.getElementById('table')!, seats: 2, tableSize: o.tableSize,
+        container: document.getElementById('table')!,
         room: o.room ?? params.get('raum') !== '0',      // ?raum=0: ohne Zimmer (Fehlersuche, sehr alte Geräte)
     });
     const name = await askName(params, `${o.id}_name`);

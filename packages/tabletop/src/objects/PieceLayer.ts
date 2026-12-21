@@ -443,9 +443,7 @@ export class PieceLayer {
         if (this.dragDist >= 8) v.base = { ...v.base, pitch: 0, scale: 1 };
         const p = this.table.pickPlane(ev.clientX, ev.clientY, this.surfaceY);
         if (!p) return;
-        const lim = this.table.tableSize / 2 - 0.4;
-        p.x = THREE.MathUtils.clamp(p.x, -lim, lim);
-        p.z = THREE.MathUtils.clamp(p.z, -lim, lim);
+        this.table.clampToTable(p, 0.4);
         v.goal.set(p.x, this.surfaceY + this.lift, p.z);
         this.updateSnap(v, p);
         this.client.sendPresence({ x: p.x, z: p.z, down: true, hold: v.id });

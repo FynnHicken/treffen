@@ -141,8 +141,9 @@ Typen, Figuren (Modell, Farben), Würfel-Anzahl, Sitzplätze. Der Tisch baut dar
 | **E2.5 Freies Spiel** ✅ | Hausregel „Freies Spiel (ohne Regeln)“ für jedes Spiel – alle dürfen alles bewegen, würfeln, Karten umdrehen, mischen (§12.9) |
 | **E2.6 Am Tisch** ✅ | Schachuhr als Gegenstand am Brett (Hausregel „Bedenkzeit“), Zug zurücknehmen mit Zustimmung (§12.10) |
 | **E2.7 Tischgespräch** ✅ | Reaktionen (Emojis steigen über dem Platz auf), Verlauf der letzten Züge und Hinweise |
-| **E2.9 Spielezimmer** ✅ | Raum mit Kamin, Regalen, Fenster, Stühlen um den Tisch, PC-Kamera flacher. Danach geplant: gemeinsame Handy-Ansicht (Handkarten-Leiste, Kamera-Knöpfe), dann Tischgröße/-form je Spiel und Variante |
-| E2.10 Material | Zähler/Marker/Geld (Chips stapeln, übergeben), Plättchen mit Drehung |
+| **E2.9 Spielezimmer** ✅ | Raum mit Kamin, Regalen, Fenster, Stühlen um den Tisch, PC-Kamera flacher. Später: gemeinsame Handy-Ansicht (Handkarten-Leiste, Kamera-Knöpfe, #18) |
+| **E2.10 Tischformen** ✅ | Rechteckige Tische, Sitzordnung an den Seiten (`seating.py`): Maße und Plätze je Spiel und Variante vom Server |
+| E2.11 Material | Zähler/Marker/Geld (Chips stapeln, übergeben), Plättchen mit Drehung |
 | E2.8 Ein Server für alle | Alle Tisch-Spiele in einem Container, `game.json` je Spiel, Hub liest die Spieleliste vom Server (§12.5) |
 | später | Eingreifen außerhalb des eigenen Zugs, Spiel im Stil von Munchkin mit eigenen Karten, Monopoly v2 |
 
@@ -298,7 +299,8 @@ GAME = GameDef("mensch", "Mensch ärgere dich nicht", version="1.1.0", auto_vari
 - Der Host wählt in den Hausregeln (Schlüssel `variant`). Mit `auto_variant` gibt es „automatisch“: Will jemand in die
   volle Lobby, wechselt der Tisch auf das nächstgrößere Brett und gibt ihm den Platz – keine Frage an irgendwen.
 - Ein Wechsel geht nur in der Lobby und kommt als ein Ereignis `BOARD_CHANGED`. Plätze rücken der Reihe nach zusammen.
-- `seat_angles` legt fest, wo die Plätze am Tisch liegen (Partner nebeneinander); ohne Angabe gleichmäßig.
+- `seat_angles` legt fest, wo die Plätze am Tisch liegen (Partner nebeneinander), jeder rückt an die nächste Tischseite. Ohne Angabe verteilt
+  `seating.py` alle auf die Seiten; `table=(Breite, Tiefe)` und `sides=(vorn, links, hinten, rechts)` ändern das (Engine 2.10).
 - Regeln greifen auf `room.layout`, `room.seats`, `room.seat_colors` zu (nicht `room.game_def.…`).
 - Client: Platzsets/Namensschilder folgen von selbst; das Spiel baut sein Brett neu, wenn sich `state.layout` ändert
   (Beispiel `games/mensch/client/src/main.ts`), und gibt dem Würfel ggf. neue Hindernisse (`dice.setObstacles`).
@@ -317,7 +319,8 @@ Vorlage: `games/maumau/`. Bausteine in `tabletop_server/cards.py` (Doku im Kopf 
 
 ```python
 fields = {"deck": zone(-0.55, 0, "stack"), "pile": zone(0.55, 0, "stack", up=True)}
-fields |= {f"hand-{s}": zone(*seat_point(s, n, 4.55), "hand", owner=s, angle=s * 360 / n) for s in range(n)}
+sitz = seating(n)      # auch als Variant(…, seating=sitz) übergeben
+fields |= {f"hand-{s}": zone(*sitz.at(s, 2.45), "hand", owner=s, angle=sitz.angle(s)) for s in range(n)}
 LAYOUT = layout(fields, card_pieces(32, "deck"), shape="round", size=3.4, surface="felt") | {"cards": french_deck(32)}
 # Regeln: deal_new(room, "deck", list(CARDS)); room.move_piece(top(room, "deck"), f"hand-{s}"); shuffle(room, "deck")
 ```

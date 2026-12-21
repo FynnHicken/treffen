@@ -37,11 +37,11 @@ def build_layout() -> dict:
         fields[f"f{n}"] = f
     x1, z1 = square_xz(1)
     # Startplatz (Strand) links neben Feld 1, außerhalb des Rasters
-    fields["start"] = {"x": round(x1 - SPACING * 1.2, 4), "z": z1, "kind": "start", "share": True, "r": 0.6}
+    fields["start"] = {"x": round(x1 - SPACING * 1.35, 4), "z": z1, "kind": "start", "share": True, "r": 0.6}
     # Schachtel in der Tischecke: Figuren ohne Spieler (wie bei Monopoly am Tisch)
-    fields["box"] = {"x": -6.2, "z": -5.6, "kind": "box", "share": True, "r": 0.9, "hidden": True}
+    fields["box"] = {"x": -9.0, "z": -0.6, "kind": "box", "share": True, "r": 0.9, "hidden": True}
     pieces = {f"p{s}": {"kind": "pawn", "seat": s, "color": c, "field": "start"} for s, c in enumerate(COLORS)}
-    return layout(fields, pieces, palette=PALETTE, spacing=SPACING, cells="square", margin=0.2,
+    return layout(fields, pieces, palette=PALETTE, spacing=SPACING, cells="square", margin=0.4,
                   dice={"count": 1, "sides": 6}, kind="aale",
                   escalators=[[a, b] for a, b in ESCALATORS.items()], eels=[[a, b] for a, b in EELS.items()])
 

@@ -93,7 +93,6 @@ export class SeatLabels {
     private place(): void {
         const portrait = this.table.isPortrait;
         const own = this.table.seatDirection(this.table.ownSeatIndex);
-        const half = this.table.tableSize / 2;
         this.plates.forEach((pl, s) => {
             const dir = this.table.seatDirection(s);
             const a = this.table.seatAngle(s);
@@ -108,7 +107,10 @@ export class SeatLabels {
             (pl.chips.element as HTMLElement).classList.toggle('col', column);
             if (column) {
                 // Hochkant: Knöpfe untereinander am Rand neben dem Brett
-                c = dir.clone().multiplyScalar(half - 1.75);
+                // (am breiten Tisch nicht weiter außen als das Bild)
+                c = this.table.seatPosition(s, 1.75);
+                const out = c.dot(dir), max = 5.25;
+                if (out > max) c.addScaledVector(dir, max - out);
             } else if (pl.botChip) {
                 // „✕“ ans Ende der Gravur, damit der Name lesbar bleibt
                 const along = new THREE.Vector3(1, 0, 0).applyQuaternion(pl.group.quaternion);
@@ -124,7 +126,7 @@ export class SeatLabels {
     private render(state: TableState): void {
         this.lastState = state;
         // Plätze der aktuellen Spielvariante (wechselt nur in der Lobby; baut bei Änderung die Schilder neu)
-        this.table.setSeats(state.game.seats, state.game.seat_angles ?? null);
+        this.table.setTable(state.game.table, state.game.spots);
         const me = this.client.me;
         const seatBefore = this.table.ownSeatIndex;
         this.table.setOwnSeat(me?.seat ?? null);

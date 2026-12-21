@@ -33,21 +33,27 @@ export interface PartOptions {
     glow?: boolean;
 }
 
-interface Buffers { pos: number[]; uv: number[]; col: number[]; idx: number[] }
+interface Buffers { pos: number[]; uv: number[]; col: number[]; idx: number[]; shade: number[] }
 
 const FACES: [string, number, number, number][] = [   // Name, Achse der Normalen, u-Achse, v-Achse
     ['x', 0, 2, 1], ['y', 1, 0, 2], ['z', 2, 0, 1],
 ];
 
+/** Größer wird kein Tisch (halbe Kantenlänge) – nur so weit wird der Tischschatten vorbereitet */
+const TABLE_MAX = 16;
+
 export class Baker {
     private parts = new Map<string, Buffers>();
     private frame = new THREE.Matrix4();
     private lights: BakedLight[] = [];
-    private lamp = { y: 11.5, cos: Math.cos(Math.PI / 3), power: 0, half: 7, color: new THREE.Color() };
+    private lamp = { y: 11.5, cos: Math.cos(Math.PI / 3), power: 0, color: new THREE.Color() };
     private p = new THREE.Vector3();
     private n = new THREE.Vector3();
     private l = new THREE.Vector3();
     private c = new THREE.Color();
+    /** Lampenlicht am zuletzt gerechneten Punkt; under: wo der Strahl zur Lampe die Tischebene trifft */
+    private lit = new THREE.Color();
+    private under: [number, number] | null = null;
 
     /** @param rnd Zufall mit Startwert, damit der Raum bei allen gleich aussieht */
     constructor(private rnd: () => number, private sky: THREE.Color, private ground: THREE.Color) {}
@@ -56,9 +62,9 @@ export class Baker {
         this.lights.push({ pos: new THREE.Vector3(x, y, z), color: new THREE.Color(color), power, reach });
     }
 
-    /** Lampe über dem Tisch; die Tischplatte (halbe Kantenlänge) wirft ihren Schatten in den Raum. */
-    setLamp(y: number, color: number, power: number, half: number): void {
-        this.lamp = { ...this.lamp, y, power, half, color: new THREE.Color(color) };
+    /** Lampe über dem Tisch; die Tischplatte wirft ihren Schatten in den Raum (Maße später über den TableShadow). */
+    setLamp(y: number, color: number, power: number): void {
+        this.lamp = { ...this.lamp, y, power, color: new THREE.Color(color) };
     }
 
     /** Bezugssystem für die folgenden Teile (z. B. eine Wand) */
@@ -79,20 +85,18 @@ export class Baker {
         const l = this.l.set(-p.x, a.y - p.y, -p.z);
         const d = l.length();
         l.divideScalar(d);
-        let f = a.power * Math.max(0, n.dot(l) * 0.85 + 0.15) * THREE.MathUtils.smoothstep(l.y, a.cos - 0.12, a.cos + 0.3) / (1 + d * d / 900);
-        if (p.y < 0) {
-            // Strahl zur Lampe geht durch die Tischplatte? (weicher Rand, wächst mit dem Abstand)
-            const k = a.y / (a.y - p.y);
-            const edge = Math.max(Math.abs(p.x * k), Math.abs(p.z * k)) - a.half;
-            f *= THREE.MathUtils.smoothstep(edge, -0.9, 0.9);
-        }
-        out.r += a.color.r * f; out.g += a.color.g * f; out.b += a.color.b * f;
+        const f = a.power * Math.max(0, n.dot(l) * 0.85 + 0.15) * THREE.MathUtils.smoothstep(l.y, a.cos - 0.12, a.cos + 0.3) / (1 + d * d / 900);
+        this.lit.copy(a.color).multiplyScalar(f);
+        // Geht der Strahl zur Lampe vielleicht durch die Tischplatte? Das rechnet erst TableShadow (Tischgröße wechselt je Spiel)
+        const k = a.y / (a.y - p.y);
+        this.under = p.y < 0 && f > 0 && Math.max(Math.abs(p.x * k), Math.abs(p.z * k)) < TABLE_MAX ? [Math.abs(p.x * k), Math.abs(p.z * k)] : null;
+        if (!this.under) out.add(this.lit);
         return out;
     }
 
     private buffers(mat: string): Buffers {
         let b = this.parts.get(mat);
-        if (!b) this.parts.set(mat, b = { pos: [], uv: [], col: [], idx: [] });
+        if (!b) this.parts.set(mat, b = { pos: [], uv: [], col: [], idx: [], shade: [] });
         return b;
     }
 
@@ -104,6 +108,7 @@ export class Baker {
         else {
             const c = this.shade(p, n, this.c);
             b.col.push(c.r * color.r * ao, c.g * color.g * ao, c.b * color.b * ao);
+            if (this.under) b.shade.push(b.col.length - 3, ...this.under, this.lit.r * color.r * ao, this.lit.g * color.g * ao, this.lit.b * color.b * ao);
         }
     }
 
@@ -171,7 +176,8 @@ export class Baker {
     }
 
     /** Fertige Netze bauen; `materials` liefert zu jedem benutzten Namen das Material. */
-    finish(materials: (name: string) => THREE.Material): THREE.Group {
+    finish(materials: (name: string) => THREE.Material): { group: THREE.Group; shadow: TableShadow } {
+        const shadow = new TableShadow();
         const group = new THREE.Group();
         for (const [name, b] of this.parts) {
             const g = new THREE.BufferGeometry();
@@ -183,8 +189,30 @@ export class Baker {
             mesh.name = `raum-${name}`;
             mesh.matrixAutoUpdate = false;
             group.add(mesh);
+            shadow.add(g.attributes.color as THREE.BufferAttribute, b.shade);
         }
         this.parts.clear();
-        return group;
+        return { group, shadow };
+    }
+}
+
+/** Schatten der Tischplatte im eingerechneten Licht – lässt sich für eine andere Tischgröße schnell neu rechnen. */
+export class TableShadow {
+    private list: { col: THREE.BufferAttribute; base: Float32Array; pts: number[] }[] = [];
+
+    add(col: THREE.BufferAttribute, pts: number[]): void {
+        if (pts.length) this.list.push({ col, base: Float32Array.from(col.array), pts });
+    }
+
+    /** halbe Breite und Tiefe der Platte */
+    set(halfW: number, halfD: number): void {
+        for (const { col, base, pts } of this.list) {
+            const out = col.array as Float32Array;
+            for (let i = 0; i < pts.length; i += 6) {
+                const at = pts[i], light = THREE.MathUtils.smoothstep(Math.max(pts[i + 1] - halfW, pts[i + 2] - halfD), -0.9, 0.9);
+                for (let c = 0; c < 3; c++) out[at + c] = base[at + c] + pts[i + 3 + c] * light;
+            }
+            col.needsUpdate = true;
+        }
     }
 }

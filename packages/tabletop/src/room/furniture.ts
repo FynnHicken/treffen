@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FLOOR_Y } from './room';
+import type { SeatSpot } from '../net/state';
 
 const place = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0) => {
     if (rx) g.rotateX(rx);
@@ -10,17 +11,17 @@ const place = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0)
     return out.index ? out.toNonIndexed() : out;
 };
 
-/** Beine und Zarge unter der Platte (Kantenlänge `size`, Unterkante der Platte bei `y`) */
-export function createTableFrame(size: number, y: number, material: THREE.Material): THREE.Mesh {
-    const inset = size / 2 - 1.5, apron = 1.7, legH = y - FLOOR_Y, parts: THREE.BufferGeometry[] = [];
+/** Beine und Zarge unter der Platte (Breite `w`, Tiefe `d`, Unterkante der Platte bei `y`) */
+export function createTableFrame(w: number, d: number, y: number, material: THREE.Material): THREE.Mesh {
+    const ix = w / 2 - 1.5, iz = d / 2 - 1.5, apron = 1.7, legH = y - FLOOR_Y, parts: THREE.BufferGeometry[] = [];
     for (const sx of [-1, 1]) {
-        parts.push(place(new THREE.BoxGeometry(inset * 2, apron, 0.4), 0, y - apron / 2, sx * inset));
-        parts.push(place(new THREE.BoxGeometry(0.4, apron, inset * 2), sx * inset, y - apron / 2, 0));
+        parts.push(place(new THREE.BoxGeometry(ix * 2, apron, 0.4), 0, y - apron / 2, sx * iz));
+        parts.push(place(new THREE.BoxGeometry(0.4, apron, iz * 2), sx * ix, y - apron / 2, 0));
         for (const sz of [-1, 1]) {
-            parts.push(place(new RoundedBoxGeometry(1.35, 3, 1.35, 2, 0.12), sx * inset, y - 1.5, sz * inset));
+            parts.push(place(new RoundedBoxGeometry(1.35, 3, 1.35, 2, 0.12), sx * ix, y - 1.5, sz * iz));
             const leg = new THREE.LatheGeometry([[0.4, 0], [0.5, 0.4], [0.42, 0.8], [0.62, legH * 0.55], [0.5, legH * 0.68], [0.72, legH * 0.74], [0.55, legH * 0.78], [0.6, legH - 2.9]]
                 .map(p => new THREE.Vector2(p[0], p[1])), 20);
-            parts.push(place(leg, sx * inset, FLOOR_Y, sz * inset));
+            parts.push(place(leg, sx * ix, FLOOR_Y, sz * iz));
         }
     }
     const mesh = new THREE.Mesh(mergeGeometries(parts)!, material);
@@ -69,23 +70,19 @@ export class Chairs {
     readonly group = new THREE.Group();
     private list: Chair[] = [];
 
-    constructor(private grain: THREE.Texture, private tableSize: number) {
+    constructor(private grain: THREE.Texture) {
         this.group.name = 'stuehle';
     }
 
-    /** Neu stellen: Winkel der Plätze (Bogenmaß, 0 = unten/+z, wie TableScene.seatAngle) */
-    set(angles: number[]): void {
+    /** Neu stellen: gerade vor jeden Platz an die Tischkante */
+    set(spots: SeatSpot[]): void {
         this.clear();
-        const w = angles.length > 4 ? 5.2 : angles.length > 2 && angles.some(a => Math.abs(Math.sin(2 * a)) > 0.1) ? 5.2 : 6.6;
-        const geo = chairGeometry(w), half = this.tableSize / 2;
-        for (const a of angles) {
-            const dir = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
-            // Gerade an die nächste Tischkante stellen; nur an den Ecken schräg
-            const quarter = Math.round(a / (Math.PI / 2)) * (Math.PI / 2), corner = Math.abs(a - quarter) > THREE.MathUtils.degToRad(40);
-            const face = corner ? a : quarter;
+        const shared = new Set(spots.map(s => s.angle)).size < spots.length;       // Nachbarn an einer Seite: schmalere Stühle
+        const geo = chairGeometry(shared ? 5.2 : 6.6);
+        for (const s of spots) {
+            const face = THREE.MathUtils.degToRad(s.angle);
             const out = new THREE.Vector3(-Math.sin(face), 0, Math.cos(face));
-            const edge = corner ? half * 1.33 : half;
-            const pos = corner ? out.clone().multiplyScalar(edge + 1) : dir.clone().multiplyScalar((half + 1) / Math.max(1e-3, dir.dot(out)));
+            const at = new THREE.Vector3(s.x, 0, s.z), edge = at.dot(out), pos = at.clone().add(out);
             const chair = new THREE.Group();
             const mat = (color: string, roughness: number, map: THREE.Texture | null) =>
                 new THREE.MeshStandardMaterial({ color, roughness, map, metalness: 0 });
@@ -104,7 +101,8 @@ export class Chairs {
 
     /** Vor jedem Bild: Stühle, die von hier aus die Platte verdecken würden, werden durchsichtig. */
     update(camera: THREE.Vector3, own: number): void {
-        for (const [seat, c] of this.list.entries()) {
+        const mine = this.list[own]?.out;
+        for (const c of this.list) {
             // Wo trifft der Blick über die Lehne die Tischebene? Innerhalb der Kante = verdeckt etwas
             const behind = camera.dot(c.out) - c.tip.dot(c.out);
             let o = 1;
@@ -113,8 +111,8 @@ export class Chairs {
                 const hit = drop > 0.1 ? c.tip.dot(c.out) - behind * c.tip.y / drop : -Infinity;
                 o = THREE.MathUtils.smoothstep(hit, c.edge - 0.2, c.edge + 1);
             }
-            // Auf dem eigenen Stuhl sitzt man: von dieser Seite aus nie zu sehen
-            if (seat === own) o *= 1 - THREE.MathUtils.smoothstep(camera.dot(c.out) / camera.length(), 0.1, 0.3);
+            // Auf dem eigenen Stuhl sitzt man: von dieser Seite aus nie zu sehen (die der Nachbarn daneben auch nicht)
+            if (mine && c.out.dot(mine) > 0.9) o *= 1 - THREE.MathUtils.smoothstep(camera.dot(c.out) / camera.length(), 0.1, 0.3);
             if (Math.abs(o - c.opacity) < 0.005) continue;
             c.opacity = o;
             c.group.visible = o > 0.01;

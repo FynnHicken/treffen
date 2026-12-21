@@ -33,16 +33,18 @@ export interface Room {
     update(): void;
     /** Ist das Feuer bzw. die Uhr im Bild? (nur dann lohnt sich Neuzeichnen) */
     sees(what: 'fire' | 'clock', camera: THREE.Camera): boolean;
+    /** Maße der Tischplatte (Breite, Tiefe): ihr Schatten auf Teppich und Möbeln */
+    setTable(w: number, d: number): void;
     dispose(): void;
 }
 
-export function createRoom(o: { tableSize: number; mobile: boolean; anisotropy: number }): Room {
+export function createRoom(o: { mobile: boolean; anisotropy: number }): Room {
     const rnd = seededRandom(2024);
-    const W = Math.max(38, o.tableSize / 2 + 29), D = Math.max(35, o.tableSize / 2 + 26);
+    const W = 38, D = 35;
     const b = new Baker(rnd, new THREE.Color(0.19, 0.17, 0.15), new THREE.Color(0.11, 0.095, 0.08));
 
     // ---------- Licht ----------
-    b.setLamp(11.5, 0xffe2c4, 1.0, o.tableSize / 2);
+    b.setLamp(11.5, 0xffe2c4, 1.0);
     b.addLight(0, FLOOR_Y + 5, -D + 5.5, 0xffa766, 1.7, 10);          // Kaminfeuer
     b.addLight(-W + 9, FLOOR_Y + 30, D - 9, 0xffcf9c, 1.2, 15);      // Stehlampe am Sofa
     b.addLight(W - 6, FLOOR_Y + 24, -17, 0xffcf9c, 1.0, 11);          // Lampe auf der Anrichte
@@ -78,7 +80,7 @@ export function createRoom(o: { tableSize: number; mobile: boolean; anisotropy: 
         stein: () => brickTexture(s), schein: () => glowTexture(),
     };
     const time = { value: 0 };
-    const group = b.finish(name => name === 'fenster' ? windowMaterial()
+    const { group, shadow } = b.finish(name => name === 'fenster' ? windowMaterial()
         : name === 'feuer' ? fireMaterial(tex(fireTexture()), time)
         : name === 'feuerschein' ? flickerMaterial(tex(glowTexture()), time) : new THREE.MeshBasicMaterial({
         map: maps[name] ? tex(maps[name]()) : null, vertexColors: true,
@@ -97,6 +99,7 @@ export function createRoom(o: { tableSize: number; mobile: boolean; anisotropy: 
             frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
             return frustum.intersectsSphere(what === 'fire' ? fire : dial);
         },
+        setTable: (w, d) => shadow.set(w / 2, d / 2),
         group, limitX: W - CAMERA_MARGIN, limitZ: D - CAMERA_MARGIN,
         dispose() {
             clock.dispose();

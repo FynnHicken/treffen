@@ -25,13 +25,13 @@ Funktions-/Variablennamen – mit `grep -n` finden statt Dateien ganz zu lesen.
   `objects/` (`PieceLayer` Figuren/Karten/Stapel, `cards.ts`, `pieces.ts`, `MarkLayer`, `ClockLayer`), `dice/`, `net/TableClient.ts`
   + `net/state.ts` (Protokoll), `room/` (Spielezimmer: `room.ts` Wände/Möbel, `bake.ts` eingerechnetes Licht, `textures.ts`, `alive.ts` Feuer/Uhr/Fenster, `furniture.ts` Stühle/Tischbeine), `ui/` (Platzschilder, Einstellungen, Avatare).
 - **Konzept** `docs/tabletop/KONZEPT.md`: §12.2 Regel-API, §12.3 „am Tisch statt Dialoge“, §12.5 neues Spiel, §12.7 Varianten,
-  §12.8 Karten, §12.9 freies Spiel, §12.10 Uhr/Rücknahme, Fahrplan (E2.8 ein Server für alle, E2.10 Material).
+  §12.8 Karten, §12.9 freies Spiel, §12.10 Uhr/Rücknahme, Fahrplan (E2.8 ein Server für alle, E2.11 Material).
 - **Version** `src/version.ts` = `tabletop_server/version.py` = `packages/CHANGELOG.md`.
 - **Tests** `packages/tabletop-server/tests/test_{tabletop_ws,variants,free,table,conformance}.py`.
 
 ## Neues Tisch-Spiel (Rezept)
 Vorlage `games/dame/` kopieren (kein eigener Client-Code nötig), Details `KONZEPT.md` §12.5:
-1. `server/layout.py` – Felder/Figuren über `tabletop_server.boards` (Karten: `cards`).
+1. `server/layout.py` – Felder/Figuren über `tabletop_server.boards` (Karten: `cards`; Tischform und Plätze: `seating`).
 2. `server/rules.py` – `GameRules`; Anzeige nur über Daten (`say`, `alerts`, `scores`, `marks`, `result`).
 3. `server/main.py` – `GameDef(…, seat_names, lobby, version)`; Port = nächster freier aus `AGENTS.md`.
 4. `client/` aus der Vorlage, `src/main.ts` = `startTable({ id, title })`, Port in `vite.config.ts`.

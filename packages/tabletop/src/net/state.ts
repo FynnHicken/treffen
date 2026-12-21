@@ -141,6 +141,9 @@ export interface Mark {
     kind: 'last' | 'alert' | 'hint' | string;
 }
 
+export interface TableSize { w: number; d: number }
+export interface SeatSpot { x: number; z: number; angle: number }
+
 /** Spiel + aktuelle Variante (Engine 2.1: Plätze, Farben und Lage gehören zur Variante) */
 export interface GameInfo {
     id: string;
@@ -149,6 +152,10 @@ export interface GameInfo {
     seat_colors: string[];
     /** Lage der Plätze in Grad (0 = unten, im Uhrzeigersinn); null = gleichmäßig */
     seat_angles?: number[] | null;
+    /** Tischplatte: Breite, Tiefe (Engine 2.10) */
+    table: TableSize;
+    /** je Platz: Punkt an der Tischkante und Blickrichtung in Grad (0 = vorn, 90 = links, 180, 270) */
+    spots: SeatSpot[];
     /** Namen der Plätze („Weiß“, „Rot“) – Engine 2.3 */
     seat_names?: string[] | null;
     /** so viele müssen sitzen, damit es losgeht */

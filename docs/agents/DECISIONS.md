@@ -19,3 +19,5 @@ dagegen zu arbeiten. Kleinkram gehört in den PR. Entscheidungen von Luk/Fynn ä
 - **2026-12-21** Luk: „Aale und Rolltreppen“ (Fynns PR #17) kommt in den Hub (`/aale/`). — *Warum:* fertig gebaut und geprüft.
 - **2026-12-21** Luk: CI prüft bei Push/PR nur kurz (`scripts/check.sh`), Browser-Tests und Images nur von Hand; an/aus wird im Issue `ci-status` begründet. — *Warum:* der volle Lauf dauerte 20–30 Minuten, das Projekt ist dafür noch nicht ernst genug.
 - **2026-12-21** Luk: GitHub-Issues sind auch die allgemeine To-do-Liste, sortiert über Labels (`ARBEITSWEISE.md`). — *Warum:* alles an einem Ort.
+- **2026-12-21** Luk: Tische sind rechteckig wie zu Hause, jeder sitzt an einer Tischseite, nie an einer Ecke; mehrere an einer Seite sind möglich. — *Warum:* möglichst alle Brettspiele sollen auf die Engine passen.
+- **2026-12-21** Luk: Desktop geht vor, das Handy ist erstmal nebensächlich und darf eine eigene Ansicht haben. — *Warum:* dem Handy muss nicht dasselbe gezeigt werden (#18).
