@@ -70,10 +70,13 @@ async def main():
     await b.ws.close(); await asyncio.sleep(4.5)   # Gnadenfrist im Test: 3 s
     ben=next(p for p in a.st["players"] if p["id"]=="ben")
     ok(ben["away"], "Ben nach Gnadenfrist als abwesend markiert")
-    t_end=time.time()+25; ben_turns_before=0
+    # Bis Ben zweimal dran war, höchstens 60 s (feste 25 s waren je nach Würfelglück zu knapp)
+    t_end=time.time()+60
     anna_task=asyncio.create_task(play_human(a,t_end))
-    await asyncio.sleep(25); anna_task.cancel()
-    ben_rolls=sum(1 for m in a.msgs if m["type"]=="DICE_ROLLED" and (m.get("result") or {}).get("player",{}).get("id")=="ben")
+    def count_ben(): return sum(1 for m in a.msgs if m["type"]=="DICE_ROLLED" and (m.get("result") or {}).get("player",{}).get("id")=="ben")
+    while count_ben()<2 and time.time()<t_end: await asyncio.sleep(0.25)
+    anna_task.cancel()
+    ben_rolls=count_ben()
     ok(ben_rolls>=2, f"Computer hat für Ben {ben_rolls}x gewürfelt – Spiel hängt nicht")
     b2=await C("AWAY","ben").open(); await b2.send(action="JOIN",name="Ben",token="hat",color="#3498db"); await asyncio.sleep(1)
     ben=next(p for p in b2.st["players"] if p["id"]=="ben")
