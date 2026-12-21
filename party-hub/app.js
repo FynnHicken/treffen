@@ -44,11 +44,6 @@ function saveGlobalProfile(profile) {
     }
 }
 
-function getStorageKeyPlayers(code = ROOM_CODE) { return `partyhub_roster_${code}`; }
-function getStorageKeyUser(code = ROOM_CODE) { return `partyhub_user_${code}`; }
-function getStorageKeyJoined(code = ROOM_CODE) { return `partyhub_joined_${code}`; }
-function getStorageKeyVotes(code = ROOM_CODE) { return `partyhub_votes_${code}`; }
-
 const STORAGE_KEY_PLAYERS = `partyhub_roster_${ROOM_CODE}`;
 const STORAGE_KEY_USER = `partyhub_user_${ROOM_CODE}`;
 const STORAGE_KEY_JOINED = `partyhub_joined_${ROOM_CODE}`;
@@ -130,6 +125,18 @@ function updateConnectionStatus(connected) {
 
 // Spielernamen, Avatare, Farben und Raumcodes kommen von anderen Clients –
 // vor jeder Ausgabe per innerHTML escapen.
+/** QR-Code als Bildadresse, im Browser erzeugt (vendor/qrcode.js): geht ohne Internet, und kein Dritter sieht den Raumcode. */
+const _qrCache = new Map();
+function qrDataUrl(text) {
+    if (!_qrCache.has(text)) {
+        const qr = qrcode(0, "M");
+        qr.addData(text);
+        qr.make();
+        _qrCache.set(text, qr.createDataURL(6, 0));
+    }
+    return _qrCache.get(text);
+}
+
 function escapeHtml(value) {
     return String(value ?? "")
         .replace(/&/g, "&amp;")
@@ -548,16 +555,6 @@ window.quickJoinOpenRoom = function(code) {
     }
 };
 
-window.handleQuickViewCatalog = function() {
-    if (ROOM_CODE) {
-        hideWelcomeOverlay();
-        const grid = document.getElementById("gamesGrid");
-        if (grid) grid.scrollIntoView({ behavior: "smooth" });
-        return;
-    }
-    handleWelcomeCreateParty();
-};
-
 window.switchToWelcomeChoiceMode = function() {
     showWelcomeOverlay({ mode: "choice" });
 };
@@ -696,15 +693,6 @@ window.handleWelcomeDirectJoin = function() {
     showToast(`Willkommen bei Treffen, ${newUser.name}! 🎉`);
 };
 
-// Aliases for compatibility
-function showJoinModal() {
-    showWelcomeOverlay({ mode: ROOM_CODE ? "direct" : "choice" });
-}
-
-window.handleJoinSubmit = function(e) {
-    handleWelcomeDirectJoin();
-};
-
 // ==========================================================================
 // Multi-Tab Presence & Session Management
 // ==========================================================================
@@ -733,7 +721,7 @@ function initUserSession() {
 
     const qrImg = document.getElementById("qrCodeImg");
     if (qrImg) {
-        qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(shareUrl)}`;
+        qrImg.src = qrDataUrl(shareUrl);
         qrImg.onload = () => {
             qrImg.style.display = "block";
             if (qrFallbackText) qrFallbackText.style.display = "none";
@@ -2588,11 +2576,6 @@ function handleServerSlotSpin(data) {
         showToast(`🎰 3/3 MATCH! JACKPOT: ${winningGame.title}!`);
     }, spinDurations[2] + 150);
 }
-
-// Fallback for legacy calls
-window.spinRoulette = function() {
-    window.openSlotMachineModal();
-};
 
 // ==========================================================================
 // Share & Code Modals

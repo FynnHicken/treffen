@@ -45,6 +45,8 @@ async def main():
         ok(await visible(host, "#hubSettingsBtn"), "Host sieht ⚙️ Raum-Einstellungen")
         ok(not await visible(guest, "#hubSettingsBtn"), "Gast sieht keine Raum-Einstellungen")
         ok(await host.locator('[data-tile="players"] .party-member').count() == 2, "Spieler-Kachel zeigt beide")
+        qr = host.locator(".invite-qr img")
+        ok((await qr.get_attribute("src")).startswith("data:image/") and await qr.evaluate("i => i.complete && i.naturalWidth > 20"), "QR-Code entsteht im Browser")
         ok(await host.locator('[data-tile^="game-"]').count() >= 6, "Spiele-Kacheln sind da")
         ok(await visible(host, "#stageStartBtn"), "Host sieht START auf der Bühne")
         ok(not await visible(guest, "#stageStartBtn"), "Gast sieht keinen START-Knopf")

@@ -80,9 +80,14 @@ function renderHostCrownSvg() {
     `;
 }
 
+function isAvatarFaceUrl(value) {
+    return typeof value === "string" && /^\/party-ws\/avatar\/[A-Za-z0-9_-]{1,32}\/[A-Za-z0-9_-]{1,64}\.face\?v=[A-Za-z0-9_-]{1,32}$/.test(value.trim());
+}
+
 function renderAvatarHtml(avatarValue, colorValue, extraClass = "", isHost = false) {
     const bodyColor = sanitizeAvatarColor(colorValue);
-    const faceHtml = isSafeAvatarDataUrl(avatarValue)
+    // Eigenes Gesicht: data:-Bild. Andere: Adresse vom Party-Server (publicAvatar in server.js)
+    const faceHtml = isSafeAvatarDataUrl(avatarValue) || isAvatarFaceUrl(avatarValue)
         ? `<img class="treffen-avatar-face" src="${avatarValue.trim()}" alt="" draggable="false" />`
         : renderDefaultFaceSvg();
     const crownHtml = isHost ? renderHostCrownSvg() : "";
