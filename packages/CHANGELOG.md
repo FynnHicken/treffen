@@ -36,6 +36,10 @@ Spielezimmer – der Tisch steht nicht mehr im Dunkeln. Gilt für alle Spiele oh
 - **Möbel** (`furniture.ts`): Tischbeine, ein Stuhl je Platz (folgt der Spielvariante). Stühle, die den Blick auf die
   Platte verdecken würden, blenden sich aus; der eigene ist von der eigenen Seite nie zu sehen.
 - Tisch, Figuren und Becher spiegeln das Zimmer statt eines neutralen Studios.
+- **Lebendig** (`alive.ts`): Das Kaminfeuer flackert, die Kaminuhr zeigt die Uhrzeit des Geräts, hinter dem Fenster liegt eine
+  Landschaft mit echter Tiefe (Sehstrahl bis zu mehreren Ebenen draußen). Im Leerlauf brennt das Feuer nur am PC mit
+  Grafikkarte weiter (~20 Bilder/s, nur solange es im Bild ist, ohne Schatten neu zu rechnen); am Handy, ohne GPU, bei zu
+  langsamen Geräten und bei „Bewegung reduzieren“ bewegt es sich nur, wenn ohnehin gezeichnet wird. Sonst weiter Render-on-Demand.
 - **Kamera**: am PC 53° statt 46° geneigt (Handy unverändert); Herauszoomen endet vor den Wänden.
 - Behoben: Platzsets lagen bei schrägen Plätzen (6/8 Spieler, Tandem) spiegelverkehrt zum Namen.
 

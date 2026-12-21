@@ -242,26 +242,6 @@ export function pictureTexture(scale: number): THREE.CanvasTexture {
     }, scale);
 }
 
-/** Blick aus dem Fenster: Abend, Hügel, ein Dorf mit Lichtern */
-export function windowTexture(scale: number): THREE.CanvasTexture {
-    const rnd = seededRandom(9);
-    return paint(512, 512, (c, w, h) => {
-        const g = c.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0, '#101d3c'); g.addColorStop(0.55, '#34486e'); g.addColorStop(0.75, '#8a6f80'); g.addColorStop(1, '#2a2a3a');
-        c.fillStyle = g; c.fillRect(0, 0, w, h);
-        for (let i = 0; i < 130; i++) { c.fillStyle = `rgba(255,250,230,${0.3 + rnd() * 0.7})`; const r = 0.6 + rnd() * 1.3; c.beginPath(); c.arc(rnd() * w, rnd() * h * 0.55, r, 0, 7); c.fill(); }
-        const m = c.createRadialGradient(370, 120, 14, 370, 120, 100);
-        m.addColorStop(0, 'rgba(255,248,220,.6)'); m.addColorStop(1, 'rgba(255,248,220,0)'); c.fillStyle = m; c.fillRect(0, 0, w, h);
-        c.fillStyle = '#fff6dc'; c.beginPath(); c.arc(370, 120, 21, 0, 7); c.fill();
-        for (const [y, a, col] of [[350, 34, '#2b3450'], [395, 26, '#1d2438'], [440, 18, '#131826']] as const) {
-            c.fillStyle = col; c.beginPath(); c.moveTo(0, h);
-            for (let x = 0; x <= w; x += 8) c.lineTo(x, y + Math.sin(x * 0.012 + y) * a + Math.sin(x * 0.031 + y) * a * 0.4);
-            c.lineTo(w, h); c.fill();
-        }
-        for (let i = 0; i < 26; i++) { c.fillStyle = rnd() < 0.8 ? '#ffc66a' : '#ffe9b0'; c.fillRect(60 + rnd() * 330, 408 + rnd() * 46, 4, 5); }
-    }, scale);
-}
-
 /** Naturstein/Klinker für den Kamin */
 export function brickTexture(scale: number): THREE.CanvasTexture {
     const rnd = seededRandom(61);

@@ -58,6 +58,12 @@ export class TableScene {
     private room: Room | null = null;
     private chairs: Chairs | null = null;
     private fit = 0;
+    /** Kaminfeuer im Leerlauf weiterbrennen lassen? Nur am PC mit Grafikkarte (Akku, langsame Geräte) */
+    private ambient = false;
+    private ambientAt = 0;
+    private ambientSlow = 0;
+    private ambientTimer = 0;
+    private clockTimer = 0;
     /** Zähler für Tests/Performance-Messung */
     framesRendered = 0;
 
@@ -174,15 +180,50 @@ export class TableScene {
             if (a(dt)) busy = true; else this.animators.delete(a);
         }
         if (busy) this.needsRender = true;
-        if (this.needsRender) {
+        const full = this.needsRender, flames = this.ambientAt > 0;
+        if (flames) this.checkAmbientSpeed(now);
+        if (full || flames) {
             this.needsRender = false;
+            this.room?.update();
+            // Nur das Feuer hat sich bewegt: Schatten und Beschriftung bleiben, wie sie sind
+            this.renderer.shadowMap.autoUpdate = full;
             this.chairs?.update(this.camera.position, this.ownSeat);
             this.renderer.render(this.scene, this.camera);
-            this.labels.render(this.scene, this.camera);
+            if (full) this.labels.render(this.scene, this.camera);
             this.framesRendered++;
         }
         if (busy) this.requestFrame();
-        else this.lastTime = performance.now();
+        else {
+            this.lastTime = performance.now();
+            this.scheduleFlames();
+        }
+    }
+
+    /** Im Leerlauf ~20 Bilder/s, solange das Feuer im Bild ist */
+    private scheduleFlames(): void {
+        if (!this.ambient || this.ambientTimer || !this.room?.sees('fire', this.camera)) return;
+        this.ambientTimer = window.setTimeout(() => {
+            this.ambientTimer = 0;
+            this.ambientAt = performance.now();
+            this.requestFrame();
+        }, 50);
+    }
+
+    /** Kommt das Gerät nicht hinterher, bleibt das Feuer im Leerlauf stehen (bewegt sich nur noch mit dem Tisch). */
+    private checkAmbientSpeed(now: number): void {
+        const late = now - this.ambientAt;
+        this.ambientAt = 0;
+        if (late > 1000) return;                    // Fenster war im Hintergrund
+        this.ambientSlow = late > 100 ? this.ambientSlow + 1 : 0;
+        if (this.ambientSlow >= 5) this.ambient = false;
+    }
+
+    /** Zur vollen Minute neu zeichnen, falls die Uhr im Bild ist */
+    private scheduleClock(): void {
+        this.clockTimer = window.setTimeout(() => {
+            if (this.room?.sees('clock', this.camera)) this.invalidate();
+            this.scheduleClock();
+        }, 60_050 - (Date.now() % 60_000));
     }
 
     // ---------- Größe & Kamera ----------
@@ -416,6 +457,10 @@ export class TableScene {
         const grain = grainTexture(0.5);
         const wood = new THREE.MeshStandardMaterial({ color: '#a27350', map: grain, roughness: 0.6 });
         this.chairs = new Chairs(grain, this.tableSize);
+        const gl = this.renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
+        const gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+        this.ambient = !mobile && !/swiftshader|llvmpipe|software|basic render/i.test(gpu) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        this.scheduleClock();
         this.placeChairs();
         // Tisch, Figuren und Becher spiegeln das Zimmer statt eines neutralen Studios (einmal beim Aufbau gerendert)
         const pmrem = new THREE.PMREMGenerator(this.renderer), around = new THREE.Scene();
@@ -448,6 +493,9 @@ export class TableScene {
 
     dispose(): void {
         this.resizeObserver.disconnect();
+        this.ambient = false;
+        clearTimeout(this.ambientTimer);
+        clearTimeout(this.clockTimer);
         this.controls.dispose();
         this.room?.dispose();
         this.chairs?.dispose();

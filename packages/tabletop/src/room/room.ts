@@ -7,16 +7,19 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { seededRandom } from '../engine/materials';
+import { ClockHands, fireMaterial, flickerMaterial, windowMaterial } from './alive';
 import { Baker, type UvRect } from './bake';
 import {
     BOXES, SPINES, brickTexture, fireTexture, floorTexture, gameBoxTexture, glowTexture, grainTexture, pictureTexture,
-    rugTexture, spineTexture, wallpaperTexture, windowTexture,
+    rugTexture, spineTexture, wallpaperTexture,
 } from './textures';
 
 export const FLOOR_Y = -14;
 const HEIGHT = 48;
 /** So weit bleibt die Kamera von den Wänden weg (Regale, Kaminsims) */
 const CAMERA_MARGIN = 7;
+/** Mitte des Zifferblatts über dem Boden bzw. vor der Kaminwand */
+const CLOCK_Y = 22.15, CLOCK_Z = 5.75;
 
 const WALNUT = '#80624a', DARK = '#57402f', OAK = '#a08263', PAPER = '#5d7265', BRASS = '#c9a765';
 const BOOKS = ['#7a4038', '#3a5166', '#45604f', '#8a6a45', '#5f465a', '#a88f62', '#4a4d5e', '#8a5a44', '#c4b697', '#566a5c', '#69404a', '#466670'];
@@ -26,6 +29,10 @@ export interface Room {
     /** halbe Innenmaße, in denen sich die Kamera bewegen darf */
     limitX: number;
     limitZ: number;
+    /** vor jedem Bild: Flammen weiterbewegen, Uhr stellen */
+    update(): void;
+    /** Ist das Feuer bzw. die Uhr im Bild? (nur dann lohnt sich Neuzeichnen) */
+    sees(what: 'fire' | 'clock', camera: THREE.Camera): boolean;
     dispose(): void;
 }
 
@@ -67,19 +74,33 @@ export function createRoom(o: { tableSize: number; mobile: boolean; anisotropy: 
     const tex = (t: THREE.Texture) => { t.anisotropy = Math.min(o.mobile ? 2 : 4, o.anisotropy); textures.push(t); return t; };
     const maps: Record<string, () => THREE.Texture> = {
         holz: () => grainTexture(s), boden: () => floorTexture(s), tapete: () => wallpaperTexture(s), teppich: () => rugTexture(s),
-        buecher: () => spineTexture(s), spiele: () => gameBoxTexture(s), bilder: () => pictureTexture(s), fenster: () => windowTexture(s),
-        stein: () => brickTexture(s), feuer: () => fireTexture(), schein: () => glowTexture(),
+        buecher: () => spineTexture(s), spiele: () => gameBoxTexture(s), bilder: () => pictureTexture(s),
+        stein: () => brickTexture(s), schein: () => glowTexture(),
     };
-    const group = b.finish(name => new THREE.MeshBasicMaterial({
+    const time = { value: 0 };
+    const group = b.finish(name => name === 'fenster' ? windowMaterial()
+        : name === 'feuer' ? fireMaterial(tex(fireTexture()), time)
+        : name === 'feuerschein' ? flickerMaterial(tex(glowTexture()), time) : new THREE.MeshBasicMaterial({
         map: maps[name] ? tex(maps[name]()) : null, vertexColors: true,
-        ...(name === 'feuer' || name === 'schein'
+        ...(name === 'schein'
             ? { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false } : {}),
     }));
     group.name = 'raum';
     group.renderOrder = 1;          // nach Tisch und Brett zeichnen: was sie verdecken, kostet dann nichts
+    const clock = new ClockHands(0, FLOOR_Y + CLOCK_Y, -D + CLOCK_Z);
+    group.add(clock.group);
+    const fire = new THREE.Sphere(new THREE.Vector3(0, FLOOR_Y + 5, -D + 3), 5), dial = new THREE.Sphere(clock.group.position.clone(), 1.4);
+    const frustum = new THREE.Frustum(), view = new THREE.Matrix4();
     return {
+        update() { time.value = (performance.now() / 1000) % 3600; clock.set(); },
+        sees(what, camera) {
+            frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+            return frustum.intersectsSphere(what === 'fire' ? fire : dial);
+        },
         group, limitX: W - CAMERA_MARGIN, limitZ: D - CAMERA_MARGIN,
         dispose() {
+            clock.dispose();
+            group.remove(clock.group);
             for (const m of group.children as THREE.Mesh[]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
             for (const t of textures) t.dispose();
         },
@@ -112,17 +133,18 @@ function panel(b: Baker, x: number, y: number, z: number, w: number, h: number, 
     b.box('holz', x, y, z + 0.02, w, h, 0.05, color, { faces: '+z', ao: (_x, yy) => 0.82 - 0.16 * yy });
     b.box('holz', x, y + h / 2, z + 0.12, w + t, t, 0.35, color, { ao: 0.8 });
     b.box('holz', x, y - h / 2, z + 0.12, w + t, t, 0.35, color, { ao: 1.25 });
-    for (const s of [-1, 1]) b.box('holz', x + s * w / 2, y, z + 0.12, t, h, 0.35, color, { ao: 1.05 });
+    for (const s of [-1, 1]) b.box('holz', x + s * w / 2, y, z + 0.12, t, h - t, 0.35, color, { ao: 1.05 });
 }
 
 // ---------- Regale ----------
-function shelf(b: Baker, x: number, w: number, h: number, rnd: () => number, games: number): void {
+function shelf(b: Baker, x: number, w: number, h: number, rnd: () => number, games: number, step = 0): void {
+    // step: Gesims eine Spur versetzt, damit es nicht deckungsgleich in das des Nachbarregals ragt
     const d = 4.6, t = 0.55, foot = 2, rows = Math.round((h - foot) / 6.4), rh = (h - foot - 1) / rows, z = d / 2 + 0.3;
-    b.box('holz', x, h / 2, 0.55, w, h, 0.1, DARK, { faces: '+z', ao: 0.45 });
+    b.box('holz', x, h / 2, 0.98, w - 0.1, h, 0.1, DARK, { faces: '+z', ao: 0.45 });
     for (const s of [-1, 1]) b.box('holz', x + s * (w / 2 - t / 2), h / 2, z, t, h, d, WALNUT);
-    b.box('holz', x, foot / 2, z + 0.05, w, foot, d, WALNUT);
-    b.box('holz', x, h, z + 0.25, w + 0.9, 0.8, d + 0.9, WALNUT);
-    b.box('holz', x, h - 0.75, z + 0.1, w + 0.4, 0.7, d + 0.3, DARK);
+    b.box('holz', x, foot / 2, z + 0.05, w - 0.12, foot, d, WALNUT);
+    b.box('holz', x, h - step, z + 0.25 - step, w + 0.9, 0.8, d + 0.9, WALNUT);
+    b.box('holz', x, h - 0.75 - step, z + 0.1 - step, w + 0.4, 0.7, d + 0.3, DARK);
     for (let r = 0; r < rows; r++) {
         const y = foot + r * rh;
         b.box('holz', x, y + t / 2, z, w - 2 * t, t, d - 0.15, WALNUT, { ao: (_x, _y, zz) => 0.6 + 0.8 * Math.max(0, zz) });
@@ -273,8 +295,8 @@ function fireplaceWall(b: Baker, half: number, depth: number, rnd: () => number)
     for (const s of [-1, 1]) b.box('stein', s * (ow + side) / 2, 9.5, cd / 2, side, 19, cd, '#cbb8a2', { seg: 1.8, tile: 1 / 9 });
     b.box('stein', 0, (19 + oh) / 2, cd / 2, ow, 19 - oh, cd, '#cbb8a2', { seg: 1.8, tile: 1 / 9 });
     b.box('stein', 0, 0.35, 5, cw + 3, 0.7, 7, '#a99c8c', { seg: 1.8, tile: 1 / 9 });
-    b.box('stein', 0, oh / 2, 0.3, ow, oh, 0.2, '#6d5145', { faces: '+z', seg: 1.5, tile: 1 / 9, ao: (_x, y) => 0.55 - y * 0.8 });
-    for (const s of [-1, 1]) b.box('stein', s * (ow / 2 + 0.05), oh / 2, cd / 2, 0.1, oh, cd, '#7d5c4c', { faces: s > 0 ? '-x' : '+x', seg: 1.5, tile: 1 / 9 });
+    b.box('stein', 0, oh / 2, 0.3, ow, oh, 1.6, '#6d5145', { faces: '+z', seg: 1.5, tile: 1 / 9, ao: (_x, y) => 0.55 - y * 0.8 });
+    for (const s of [-1, 1]) b.box('stein', s * (ow / 2 + 0.02), oh / 2, cd / 2 - 0.05, 0.16, oh, cd, '#7d5c4c', { faces: s > 0 ? '-x' : '+x', seg: 1.5, tile: 1 / 9 });
     // Sims und Abzug
     b.box('holz', 0, 19.6, cd / 2 + 0.6, cw + 3.5, 1.3, cd + 2.4, WALNUT, { seg: 3 });
     b.box('holz', 0, 18.6, cd / 2 + 0.4, cw + 1.6, 0.8, cd + 1.4, DARK, { seg: 3 });
@@ -287,14 +309,17 @@ function fireplaceWall(b: Baker, half: number, depth: number, rnd: () => number)
     for (const [x, z, w, h, p] of [[-0.6, 2, 8, 7.8, 1], [0.8, 2.7, 6.6, 6.4, 0.9], [0, 3.2, 7.4, 4.6, 0.7]]) {
         b.shape('feuer', new THREE.PlaneGeometry(w, h), x, 0.9 + h / 2, z, '#ffffff', { glow: true, ao: p * 1.5 });
     }
-    glow(b, 0, 4.5, cd + 0.4, 15, '#ff6a1c', 0.4);
+    b.shape('feuerschein', new THREE.PlaneGeometry(32, 32), 0, 4.5, cd + 0.4, '#ff6a1c', { glow: true, ao: 0.42 });
+    b.shape('feuerschein', new THREE.PlaneGeometry(34, 24), 0, 0.85, 8, '#ff7a2c', { glow: true, ao: 0.2, rot: [-Math.PI / 2, 0, 0] });
     // Auf dem Sims: Uhr, Kerzen, Vase
-    const m = 20.25, mz = cd / 2 + 1;
+    const m = 20.25, mz = cd + 0.4;
     b.box('holz', 0, m + 1.8, mz, 5, 3.6, 1.8, DARK);
     b.shape('farbe', new THREE.CylinderGeometry(1.35, 1.35, 0.2, 28), 0, m + 1.9, mz + 0.95, BRASS, { rot: [Math.PI / 2, 0, 0] });
     b.shape('farbe', new THREE.CircleGeometry(1.15, 28), 0, m + 1.9, mz + 1.07, '#f3e9cf');
-    b.box('farbe', 0.2, m + 2.25, mz + 1.1, 0.13, 0.85, 0.04, '#221811', { rot: [0, 0, -0.5] });
-    b.box('farbe', -0.32, m + 1.98, mz + 1.1, 0.13, 0.7, 0.04, '#221811', { rot: [0, 0, 1.3] });
+    for (let i = 0; i < 12; i++) {                               // Stundenstriche; die Zeiger sind beweglich (ClockHands)
+        const a = (i / 12) * Math.PI * 2, q = i % 3 === 0;
+        b.box('farbe', Math.sin(a) * 0.98, m + 1.9 + Math.cos(a) * 0.98, mz + 1.08, q ? 0.11 : 0.06, q ? 0.24 : 0.16, 0.04, '#221811', { rot: [0, 0, -a] });
+    }
     candle(b, -5.4, m, mz, 2.6); candle(b, -7, m, mz + 0.3, 1.7); candle(b, 5.6, m, mz, 2.1);
     vase(b, 8, m, mz, 1.1, '#4f7f86');
     b.setFrame(new THREE.Matrix4().makeTranslation(0, FLOOR_Y, cd - 0.6 - depth));
@@ -304,7 +329,7 @@ function fireplaceWall(b: Baker, half: number, depth: number, rnd: () => number)
     // Bücherwände links und rechts
     for (const s of [-1, 1]) {
         const w = (half - cw / 2 - 2.4) / 2, x0 = cw / 2 + 1.6;
-        for (let i = 0; i < 2; i++) shelf(b, s * (x0 + w * (i + 0.5)), w - 0.1, 41, rnd, i === 0 ? 0.15 : 0.45);
+        for (let i = 0; i < 2; i++) shelf(b, s * (x0 + w * (i + 0.5)), w - 0.1, 41, rnd, i === 0 ? 0.15 : 0.45, i * 0.08);
     }
 }
 
@@ -314,12 +339,12 @@ function windowWall(b: Baker, half: number, rnd: () => number): void {
     b.box('fenster', x, y, 0.35, w, h, 0.1, '#ffffff', { faces: '+z', rect: [0, 0, 1, 1], glow: true, ao: 0.62 });
     for (const s of [-1, 1]) {
         b.box('holz', x + s * (w / 2 + 0.5), y, 0.9, 1.3, h + 2.4, 1.4, '#c9b394', { seg: 4 });
-        b.box('holz', x, y + s * (h / 2 + 0.5), 0.9, w, 1.3, 1.4, '#c9b394', { seg: 4 });
+        b.box('holz', x, y + s * (h / 2 + 0.5), 0.9, w - 0.3, 1.3, 1.4, '#c9b394', { seg: 4 });
     }
     b.box('holz', x, y - h / 2 - 1.2, 1.5, w + 4, 0.6, 2.8, '#c9b394', { seg: 4 });
     b.box('holz', x, y, 0.7, 0.8, h, 0.7, '#c9b394', { seg: 4 });
     for (const s of [-0.25, 0.25]) b.box('holz', x + s * w, y, 0.6, 0.35, h, 0.4, '#c9b394', { seg: 4 });
-    for (const s of [-1 / 6, 1 / 6]) b.box('holz', x, y + s * h, 0.6, w, 0.35, 0.4, '#c9b394', { seg: 4 });
+    for (const s of [-1 / 6, 1 / 6]) b.box('holz', x, y + s * h, 0.6, w, 0.35, 0.34, '#c9b394', { seg: 4 });
     // Vorhänge mit Falten
     b.shape('farbe', new THREE.CylinderGeometry(0.28, 0.28, w + 13, 10), x, y + h / 2 + 2.8, 2, BRASS, { rot: [0, 0, Math.PI / 2] });
     for (const s of [-1, 1]) {
@@ -354,18 +379,18 @@ function windowWall(b: Baker, half: number, rnd: () => number): void {
 
 function doorWall(b: Baker, half: number, rnd: () => number): void {
     const w = 15, h = 38;
-    b.box('holz', 0, h / 2, 0.55, w, h, 0.7, OAK, { faces: '+z', seg: 3 });
+    b.box('holz', 0, h / 2, 0.7, w, h, 1, OAK, { faces: '+z', seg: 3 });
     for (const s of [-1, 1]) {
-        b.box('holz', s * (w / 2 + 0.8), h / 2 + 0.5, 0.8, 1.7, h + 1, 1.5, DARK, { seg: 4 });
-        panel(b, s * 3.5, 9, 0.9, 5, 12, OAK); panel(b, s * 3.5, 27, 0.9, 5, 17, OAK);
+        b.box('holz', s * (w / 2 + 0.8), h / 2 + 0.5, 0.9, 1.7, h + 1, 1.7, DARK, { seg: 4 });
+        panel(b, s * 3.5, 9, 1.2, 5, 12, OAK); panel(b, s * 3.5, 27, 1.2, 5, 17, OAK);
     }
-    b.box('holz', 0, h + 1.3, 0.95, w + 4.6, 2, 1.9, DARK, { seg: 4 });
-    b.shape('farbe', new THREE.SphereGeometry(0.55, 14, 10), 6.3, 17.6, 1.8, BRASS);
-    b.box('farbe', 6.3, 17.2, 0.98, 0.8, 2.8, 0.15, BRASS);
+    b.box('holz', 0, h + 1.3, 1.05, w + 4.6, 2, 2.1, DARK, { seg: 4 });
+    b.shape('farbe', new THREE.SphereGeometry(0.55, 14, 10), 6.3, 17.6, 2, BRASS);
+    b.box('farbe', 6.3, 17.2, 1.24, 0.8, 2.8, 0.15, BRASS);
     sconce(b, -10.8, 27, 0); sconce(b, 10.8, 27, 0);
     for (const s of [-1, 1]) {
         const x0 = 13.4, sw = (half - x0 - 0.8) / 2;
-        for (let i = 0; i < 2; i++) shelf(b, s * (x0 + sw * (i + 0.5)), sw - 0.1, 41, rnd, 0.7);
+        for (let i = 0; i < 2; i++) shelf(b, s * (x0 + sw * (i + 0.5)), sw - 0.1, 41, rnd, 0.7, i * 0.08);
     }
 }
 
