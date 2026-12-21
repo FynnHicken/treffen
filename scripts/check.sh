@@ -110,7 +110,9 @@ run_step() {   # name art argument → Log, Ergebnis und Dauer in $LOGS
   case "$2" in
     py)   "$ENGINE" run --rm -v "$ROOT":/w:z -e TABLETOP_DB= -e TABLETOP_BOT_SPEED=5 -w /tmp "$PY_IMG" \
             sh -c "python -I /w/$3" >"$log.log" 2>&1 ;;
-    node) "$ENGINE" run --rm -v "$ROOT":/w:z -w "/w/${3%%:*}" docker.io/library/node:22-alpine sh -c "${3#*:}" >"$log.log" 2>&1 ;;
+    # npm-Pakete bleiben im Volume treffen-check-npm; ein hängender Download bricht nach 60 s ab und wird wiederholt
+    node) "$ENGINE" run --rm -v "$ROOT":/w:z -v treffen-check-npm:/root/.npm -e npm_config_prefer_offline=true \
+            -e npm_config_fetch_timeout=60000 -w "/w/${3%%:*}" docker.io/library/node:22-alpine sh -c "${3#*:}" >"$log.log" 2>&1 ;;
     sh)   bash -c "$3" >"$log.log" 2>&1 ;;
   esac
   rc=$?
