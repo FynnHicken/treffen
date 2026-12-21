@@ -20,7 +20,7 @@ Dieses Dokument dient als vollständige Referenz für Entwickler und nachfolgend
 
 ## 2. Einbettung in den Party-Hub
 
-Im Party-Hub (`party-hub/app.js`) wird das Spiel als `<iframe>` gestartet.
+Im Party-Hub (`party-hub/js/launch.js`) wird das Spiel als `<iframe>` gestartet.
 
 ### Iframe URL-Format
 ```javascript

@@ -66,7 +66,7 @@ function sanitizeProfile(user) {
 }
 
 // Raum-Einstellungen, die nur der Host ändert. Neue Einstellung = ein Eintrag hier
-// (+ Text im Hub unter HUB_SETTING_LABELS in party-hub/app.js). Nur boolesche Schalter.
+// (+ Text im Hub unter HUB_SETTING_LABELS in party-hub/js/settings.js). Nur boolesche Schalter.
 const HUB_SETTINGS_SCHEMA = {
     anyoneCanVote: { default: false }   // false = nur der Host startet/beendet Abstimmungen
 };

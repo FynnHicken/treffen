@@ -12,7 +12,7 @@ und **Fynn** (`FynnHicken`, Mitentwickler: Updater, Fly, Unraid). Die Arbeit mac
 4. Nur bei grundsätzlichen Fragen: [`docs/agents/VISION.md`](docs/agents/VISION.md), [`docs/agents/DECISIONS.md`](docs/agents/DECISIONS.md).
 5. Ablauf, Labels, Review: [`docs/agents/ARBEITSWEISE.md`](docs/agents/ARBEITSWEISE.md) (einmal lesen, wenn du einen PR öffnest oder prüfst).
 
-Kein Rundgang durchs Repo, keine großen Dateien komplett lesen (`party-hub/app.js`, `game_client.js` haben Tausende
+Kein Rundgang durchs Repo, keine großen Dateien komplett lesen (z. B. `game_client.js` von Monopoly hat Tausende
 Zeilen): gezielt suchen (`grep -n`), Einstiegspunkte stehen in der Karte.
 
 ## Ablauf in Kürze

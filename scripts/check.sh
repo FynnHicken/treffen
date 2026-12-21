@@ -63,7 +63,7 @@ has '^games/monopoly/' && add "monopoly:suite" sh "./games/monopoly/tests/run_te
 has '^(games/monopoly/client/|packages/boardgame-kit/)' && add "monopoly:client-build" node "games/monopoly/client:npm ci --silent --no-audit --no-fund && npm run build --silent"
 has '^(games-server/|games/[^/]+/game\.json)' && add "games-server:spieleliste" py "games-server/tests/test_catalog.py"
 has '^party-server/' && add "hub:party-server" node "party-server:npm ci --silent --no-audit --no-fund && npm test --silent"
-has '^party-hub/.*\.js$' && add "hub:js-syntax" node ".:for f in party-hub/*.js; do node --check \"\$f\" || exit 1; done"
+has '^party-hub/.*\.js$' && add "hub:js-syntax" node ".:for f in party-hub/*.js party-hub/js/*.js; do node --check \"\$f\" || exit 1; done"
 if has '^(docker-compose[^/]*\.yml|party-hub/.*\.conf|Dockerfile|games/[^/]+/Dockerfile|fly_|Caddyfile)'; then
 if [[ -n "$ENGINE" ]] && ! "$ENGINE" compose version >/dev/null 2>&1; then
     add "infra:compose-config" ci "hier ist kein compose installiert – prüft die CI bei jedem Push"

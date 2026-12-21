@@ -127,6 +127,6 @@ docker compose down
 ## 6. Wichtige Datei-Referenzen im Bundle
 
 - `docker-compose.yml`: Zentrale Definition aller Container, Netzwerke und Volumes.
-- `party-hub/app.js`: Client-Logik des Hubs mit Raumcodes (`?room=...`), synchronem Countdown und Einbettung.
+- `party-hub/js/`: Client-Logik des Hubs mit Raumcodes (`?room=...`), synchronem Countdown und Einbettung.
 - `games/guess-the-price/apps/server/src/seed/seed.data.ts`: Produktkatalog für das Preisschätz-Spiel (kann jederzeit um weitere Artikel erweitert werden).
 - `Caddyfile`: Konfiguration des SSL-Proxies für No-IP.

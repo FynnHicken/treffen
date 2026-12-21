@@ -5,7 +5,9 @@ Funktions-/Variablennamen – mit `grep -n` finden statt Dateien ganz zu lesen.
 **Pflege:** Lange gesucht oder etwas Überraschendes gefunden? Eine Zeile im passenden Abschnitt ergänzen (im selben PR).
 
 ## Hub (Lobby, Räume, Party-System)
-- **Client** `party-hub/app.js` (~2650 Zeilen): `partyState.games` (nur Spiele mit eigenem Dienst; die übrigen lädt
+- **Client** `party-hub/js/` (klassische Skripte, Reihenfolge in `index.html` zählt): `state.js` (Zustand, WebSocket), `welcome.js` (Startseite, offene Räume),
+  `session.js`, `settings.js`, `messages.js` (Nachrichten vom Server), `start.js` (Aufbau der Seite), `launch.js` (Spiel öffnen und starten), `voting.js`, `slot-machine.js`,
+  `share.js`, `account.js` (Konto, Admin). Wichtige Namen: `partyState.games` (nur Spiele mit eigenem Dienst; die übrigen lädt
   `loadGameCatalog()` von `/api/games`), `HUB_SETTING_LABELS`
   (Texte der Raum-Einstellungen), `getGameUrl()` (Spiel-URL; Spiele aus `game.json` alle gleich), `gameTicketFragment()` (Ticket als `#ticket=`),
   `SLOT_GAMES` (Spielautomat, aus `partyState.games`). Kacheln der Lobby: `party-hub/tiles.js` (`HUB_TILES`), Stil `party-hub/hub.css`, Avatare `avatar.js`.
