@@ -36,7 +36,8 @@ Mehr Tische pro Prozessorkern (Messwerte: Issue #6). Spiele müssen nichts ände
   `PRESENCE_BATCH {p: {<id>: Zeiger | null}}` (ersetzt `PRESENCE {from, p}`). Der Client sendet seinen Zeiger auch nur
   noch 10-mal pro Sekunde. Tabs, die beim Update offen waren, sehen bis zum Neuladen keine fremden Zeiger.
 - **Spielstände werden erst beim Betreten geladen** (`Store.load` statt `load_all`), dadurch können sich mehrere
-  Prozesse eine Datei teilen (`GAMES_WORKERS`, siehe `games-server/start.py`).
+  Prozesse eine Datei teilen (`GAMES_WORKERS`, siehe `games-server/start.py`). Ist die Datei kurz gesperrt, wird es
+  wiederholt statt das Speichern abzuschalten.
 
 ## 2.10.0 – 2026-12-21
 

@@ -20,6 +20,19 @@ FLUSH_INTERVAL_SEC = 2.0
 MAX_AGE_SEC = 24 * 3600
 
 
+def _use_wal(conn: sqlite3.Connection) -> None:
+    """WAL einschalten. Starten mehrere Prozesse gleichzeitig auf einer frischen Datei (GAMES_WORKERS), meldet SQLite
+    beim Umschalten sofort „locked“, ohne die übliche Wartezeit – deshalb hier selbst wiederholen."""
+    for attempt in range(100):
+        try:
+            conn.execute("PRAGMA journal_mode=WAL")
+            return
+        except sqlite3.OperationalError as e:
+            if "locked" not in str(e) or attempt == 99:
+                raise
+            time.sleep(0.05)
+
+
 class Store:
     def __init__(self, path: Optional[str]):
         self.path = (path or "").strip()
@@ -37,7 +50,7 @@ class Store:
         try:
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
             conn = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False)
-            conn.execute("PRAGMA journal_mode=WAL")
+            _use_wal(conn)
             conn.execute("PRAGMA synchronous=NORMAL")
             conn.execute("""CREATE TABLE IF NOT EXISTS rooms (
                 room_id TEXT PRIMARY KEY,
@@ -73,6 +86,9 @@ class Store:
                     "ON CONFLICT(room_id) DO UPDATE SET updated_at=excluded.updated_at, state=excluded.state",
                     (room_id, now, json.dumps(room.to_saved(), separators=(",", ":"))),
                 )
+            except sqlite3.OperationalError as e:
+                self._dirty.add(room_id)        # z. B. kurz gesperrt: beim nächsten Mal wieder versuchen
+                print(f"[Persistenz] Raum {room_id} noch nicht gespeichert: {e!r}")
             except Exception as e:
                 print(f"[Persistenz] Raum {room_id} nicht gespeichert: {e!r}")
 
@@ -101,6 +117,9 @@ class Store:
             room = restore(json.loads(row[0]))
             print(f"[Persistenz] Raum {room_id} wiederhergestellt")
             return room
+        except sqlite3.OperationalError as e:
+            print(f"[Persistenz] Raum {room_id} gerade nicht ladbar: {e!r}")
+            return None
         except Exception as e:
             print(f"[Persistenz] Raum {room_id} nicht lesbar, fängt neu an: {e!r}")
             self.forget(room_id)
