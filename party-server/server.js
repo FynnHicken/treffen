@@ -73,7 +73,7 @@ function defaultHubSettings() {
     return Object.fromEntries(Object.entries(HUB_SETTINGS_SCHEMA).map(([k, v]) => [k, v.default]));
 }
 
-const KNOWN_GAME_IDS = ['skribbol_v2', 'skribbol', 'uno', 'codenames', 'price_guess', 'monopoly', 'mensch', 'schach', 'maumau', 'monopoly2', 'cs2'];
+const KNOWN_GAME_IDS = ['skribbol_v2', 'skribbol', 'uno', 'codenames', 'price_guess', 'monopoly', 'mensch', 'schach', 'maumau', 'monopoly2', 'aale', 'cs2'];
 const HISTORY_LIMIT = 12; // so viele gestartete Spiele merkt sich ein Raum („Heute gespielt“)
 
 class Room {

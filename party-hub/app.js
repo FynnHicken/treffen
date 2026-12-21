@@ -311,6 +311,18 @@ const partyState = {
             spectators: true,
             embedUrl: "/monopoly2/"
         },
+        aale: {
+            id: "aale",
+            title: "Aale und Rolltreppen",
+            icon: "🐍",
+            minPlayers: 1,
+            maxPlayers: 6,
+            desc: "Leiterspiel unter Wasser am 3D-Tisch: würfeln, Figur antippen und losschwimmen. Rolltreppen fahren hoch, Aale ziehen runter. Wer zuerst genau auf Feld 100 landet, gewinnt. Freie Plätze übernehmen Computer.",
+            cover: "assets/cover_aale.jpg",
+            minutes: 15,
+            spectators: true,
+            embedUrl: "/aale/"
+        },
         cs2: {
             id: "cs2",
             title: "CS2-Inventar",
@@ -335,6 +347,7 @@ const partyState = {
         schach: 0,
         maumau: 0,
         monopoly2: 0,
+        aale: 0,
         cs2: 0
     },
     userVotedGame: null,
@@ -2149,6 +2162,8 @@ function getGameUrl(game, lobbyId) {
         return `/schach/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
     } else if (game.id === "maumau") {
         return `/maumau/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
+    } else if (game.id === "aale") {
+        return `/aale/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
     } else if (game.id === "monopoly2") {
         return `/monopoly2/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
     } else if (game.id === "cs2") {
@@ -2170,7 +2185,7 @@ function startGameView(game, lobbyId) {
     const hudStatus = document.getElementById("hudStatus");
     if (hudStatus) hudStatus.innerText = `${partyState.players.length} im Raum`;
 
-    if (game.id === "skribbol_v2" || game.id === "skribbol" || game.id === "uno" || game.id === "codenames" || game.id === "monopoly" || game.id === "mensch" || game.id === "schach" || game.id === "maumau" || game.id === "monopoly2" || game.id === "cs2" || game.id === "price_guess") {
+    if (game.id === "skribbol_v2" || game.id === "skribbol" || game.id === "uno" || game.id === "codenames" || game.id === "monopoly" || game.id === "mensch" || game.id === "schach" || game.id === "maumau" || game.id === "monopoly2" || game.id === "aale" || game.id === "cs2" || game.id === "price_guess") {
         iframe.src = getGameUrl(game, lobbyId);
     } else {
         iframe.srcdoc = `
@@ -2334,6 +2349,7 @@ const SLOT_GAMES = [
     { id: "schach",      title: "Schach",          icon: "♟️" },
     { id: "maumau",      title: "Mau-Mau",         icon: "🂡" },
     { id: "monopoly2",   title: "Monopoly am Tisch", icon: "🏠" },
+    { id: "aale",        title: "Aale und Rolltreppen", icon: "🐍" },
     { id: "cs2",         title: "CS2-Inventar",    icon: "🔫" }
 ];
 

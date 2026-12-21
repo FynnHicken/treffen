@@ -36,6 +36,8 @@ type Mode = 'rest' | 'drag' | 'held' | 'hop' | 'selected';
 /** Lage eines Gegenstands: Ort + Drehung (yaw um die Hochachse, pitch = zum Spieler kippen, roll = umdrehen) */
 interface Base { yaw: number; pitch: number; roll: number; scale?: number }
 interface Pose extends Base { pos: THREE.Vector3 }
+/** Schritt in der Warteschlange einer Figur; ohne dur/height ein kurzer Hüpfer von Feld zu Feld */
+interface Step extends Pose { dur?: number; height?: number }
 const FLAT: Base = { yaw: 0, pitch: 0, roll: 0, scale: 1 };
 
 /** kleine, feste Unordnung je Karte (Stapel sehen sonst wie gedruckt aus) */
@@ -57,7 +59,7 @@ interface Vis {
     goal: THREE.Vector3;        // Ziel beim Folgen (drag/held)
     hop?: { from: THREE.Vector3; to: THREE.Vector3; t: number; dur: number; height: number; sound: boolean; b0: Base; b1: Base };
     /** weitere Felder, über die die Figur Feld für Feld hüpft */
-    queue?: Pose[];
+    queue?: Step[];
     /** hochgehoben zum Lesen: dorthin drehen/vergrößern */
     read?: Base;
     pendingField?: string;      // eigener Drop, auf Bestätigung wartend
@@ -601,12 +603,24 @@ export class PieceLayer {
             this.flyTo(v, target, true, { height: 0.5 });
             return;
         }
-        if (path && path.length > 1 && v.mode !== 'held') {
+        const walk = !!path && path.length > 1 && v.mode !== 'held';
+        const pts: Step[] = walk ? path!.map((f, i) => i === path!.length - 1 ? target : { pos: this.fieldPos(f), ...FLAT,
+            yaw: this.layout?.fields[f]?.share ? -THREE.MathUtils.degToRad(this.layout.fields[f].angle ?? 0) : 0 }) : [target];
+        // Läuft die Figur noch (z. B. Feld für Feld, dann Rolltreppe/Aal/Leiter direkt hinterher): anhängen statt
+        // abbrechen – sonst hüpft sie nach dem zweiten Zug den Rest des ersten Wegs nach und wieder zurück.
+        if (v.mode === 'hop' && v.hop) {
+            const last = v.queue?.length ? v.queue[v.queue.length - 1].pos : v.hop.to;
+            if (!walk) {
+                const dist = Math.hypot(target.pos.x - last.x, target.pos.z - last.z);
+                pts[0] = { ...target, dur: HOP_DURATION + Math.min(0.5, dist * 0.07), height: Math.max(0.15, Math.min(0.8, dist * 0.14)) };
+            }
+            v.queue = [...(v.queue ?? []), ...pts];
+            return;
+        }
+        if (walk) {
             // Feld für Feld hüpfen (Züge anderer, Computer)
-            const pts: Pose[] = path.map((f, i) => i === path.length - 1 ? target : { pos: this.fieldPos(f), ...FLAT,
-                yaw: this.layout?.fields[f]?.share ? -THREE.MathUtils.degToRad(this.layout.fields[f].angle ?? 0) : 0 });
-            v.queue = pts.slice(1);
             this.flyTo(v, pts[0], true, { height: 0.3, dur: 0.2 });
+            v.queue = pts.slice(1);
             return;
         }
         this.flyTo(v, target, true);
@@ -642,6 +656,7 @@ export class PieceLayer {
         const b1: Base = target instanceof THREE.Vector3 ? { ...FLAT }
             : { yaw: nearTurn(target.yaw, v.base.yaw), pitch: target.pitch, roll: 0, scale: target.scale ?? 1 };
         const dist = Math.hypot(to.x - v.pos.x, to.z - v.pos.z);
+        v.queue = undefined;                     // neuer Flug ersetzt einen alten Weg
         v.mode = 'hop';
         v.hop = {
             b0: { ...v.base, roll: opt?.roll ?? v.base.roll }, b1,
@@ -679,7 +694,7 @@ export class PieceLayer {
                         const next = v.queue?.shift();
                         if (h.sound) knock(next || v.queue ? 0.35 : 0.55, next ? 1.1 : 1);
                         if (next) {
-                            v.hop = { from: v.pos.clone(), to: next.pos.clone(), t: 0, dur: 0.2, height: 0.3, sound: true, b0: { ...v.base },
+                            v.hop = { from: v.pos.clone(), to: next.pos.clone(), t: 0, dur: next.dur ?? 0.2, height: next.height ?? 0.3, sound: true, b0: { ...v.base },
                                 b1: { yaw: nearTurn(next.yaw, v.base.yaw), pitch: next.pitch, roll: 0, scale: next.scale ?? 1 } };
                         } else {
                             v.mode = 'rest';

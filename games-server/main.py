@@ -5,6 +5,7 @@ Bündelt alle Python/FastAPI-Spiele in einem einzigen Prozess auf einem Port (80
   /schach/    -> Schach (Spieltisch-Engine + Stockfish)
   /maumau/    -> Mau-Mau (Spieltisch-Engine)
   /monopoly2/ -> Monopoly am Tisch (Spieltisch-Engine, Prototyp)
+  /aale/      -> Aale und Rolltreppen (Spieltisch-Engine)
   /skribbol/  -> Skribbol (Draw-Engine)
 
 Jedes Spiel bleibt dabei intern eine eigenständige FastAPI-App unter `games/<slug>/`
@@ -40,6 +41,7 @@ REGISTERED_GAMES = [
     ("schach", "tabletop"),
     ("maumau", "tabletop"),
     ("monopoly2", "tabletop"),
+    ("aale", "tabletop"),
     ("skribbol", "package"),
 ]
 

@@ -27,6 +27,11 @@ RUN cd games/monopoly2/client && npm ci --no-audit --no-fund
 COPY games/monopoly2/client games/monopoly2/client
 RUN cd games/monopoly2/client && npm run build
 
+COPY games/aale/client/package.json games/aale/client/package-lock.json games/aale/client/
+RUN cd games/aale/client && npm ci --no-audit --no-fund
+COPY games/aale/client games/aale/client
+RUN cd games/aale/client && npm run build
+
 # 2) Stockfish für Schach holen
 FROM python:3.11-slim AS stockfish
 COPY games/schach/tools/fetch_stockfish.py /tmp/
@@ -56,6 +61,10 @@ COPY --from=clients /repo/games/maumau/static /app/games/maumau/static
 # Monopoly am Tisch (Bilder und Modelle liegen beim bisherigen Monopoly)
 COPY games/monopoly2/server /app/games/monopoly2/server
 COPY --from=clients /repo/games/monopoly2/static /app/games/monopoly2/static
+
+# Aale und Rolltreppen
+COPY games/aale/server /app/games/aale/server
+COPY --from=clients /repo/games/aale/static /app/games/aale/static
 COPY games/monopoly/static/assets /app/games/monopoly/static/assets
 
 # Skribbol (Draw-Engine)

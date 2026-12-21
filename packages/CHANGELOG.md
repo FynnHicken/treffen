@@ -25,6 +25,12 @@ Engine – es gibt keine „alten Stände“ einzelner Spiele, solange die CI gr
 
 ---
 
+## 2.9.1 – 2026-12-19
+
+- **Fix:** Folgt einem Zug sofort ein zweiter Zug derselben Figur (Rolltreppe/Aal, Leiter, Sprungfeld), hängt die
+  Animation ihn jetzt hinten an. Vorher brach der zweite Zug das Feld-für-Feld-Laufen ab, die Figur hüpfte danach den
+  Rest des ersten Wegs nach und wieder zurück. Der angehängte Sprung dauert je nach Weite etwas länger.
+
 ## 2.9.0 – 2026-12-21
 
 Spielezimmer – der Tisch steht nicht mehr im Dunkeln. Gilt für alle Spiele ohne Änderung, abschaltbar mit
