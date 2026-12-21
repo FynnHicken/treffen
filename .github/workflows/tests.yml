@@ -35,45 +35,23 @@ jobs:
           git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null || BASE_SHA=HEAD~1
           ./scripts/check.sh --no-fetch --base "$BASE_SHA"
 
-  monopoly:
-    name: Monopoly (Regeln, Auth, Bots, Einstellungen)
+  alles-schnelle:
+    name: Alle schnellen Prüfungen (Regeln, Server, Clients, Monopoly)
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
-      - name: Testsuite (Docker)
-        run: ./games/monopoly/tests/run_tests.sh
-
-  hub:
-    name: Hub (Sync-Server, JS-Syntax)
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: |
-            party-server/package-lock.json
-            games/monopoly/client/package-lock.json
-      - name: Sync-Server-Tests
-        working-directory: party-server
-        run: npm ci && npm test
-      - name: Monopoly-Client (TypeScript-Prüfung + Vite-Build)
-        working-directory: games/monopoly/client
-        run: npm ci && npm run build
-      - name: JS-Syntax (Hub)
+      - run: ./scripts/check.sh --all --no-fetch
+      - name: Schach-Regeln mit echtem Stockfish
         run: |
-          for f in party-hub/*.js; do
-            [ -f "$f" ] || continue
-            node --check "$f" || { echo "::error file=$f::Syntaxfehler"; exit 1; }
-          done
+          docker run --rm -v "$PWD":/w -w /tmp python:3.11-slim sh -ec '
+            pip install -q -r /w/packages/tabletop-server/requirements.txt
+            python /w/games/schach/tools/fetch_stockfish.py /tmp/stockfish
+            STOCKFISH_PATH=/tmp/stockfish/stockfish SCHACH_REQUIRE_STOCKFISH=1 python -I /w/games/schach/tests/test_rules.py'
 
-  tabletop:
-    name: Spieltisch (Server, Client, Browser)
+  browser:
+    name: Tisch-Spiele im Browser
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -82,210 +60,93 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-          cache: pip
-          cache-dependency-path: packages/tabletop-server/requirements.txt
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: |
-            games/mensch/client/package-lock.json
-            games/schach/client/package-lock.json
-            games/dame/client/package-lock.json
-            games/maumau/client/package-lock.json
-            games/monopoly2/client/package-lock.json
-            games/aale/client/package-lock.json
-      - run: pip install -r packages/tabletop-server/requirements.txt
-      - name: Server-Tests (Sitzplätze, Host, Präsenz, Reconnect)
-        working-directory: /tmp
-        run: python -I "$GITHUB_WORKSPACE/packages/tabletop-server/tests/test_tabletop_ws.py"
-      - name: Spielvarianten (Brett wächst mit, Plätze rücken zusammen, Speichern/Laden)
-        working-directory: /tmp
-        run: python -I "$GITHUB_WORKSPACE/packages/tabletop-server/tests/test_variants.py"
-      - name: Freies Spiel (Hausregel ohne Regelprüfung, Karten umdrehen, mischen)
-        working-directory: /tmp
-        run: python -I "$GITHUB_WORKSPACE/packages/tabletop-server/tests/test_free.py"
-      - name: Schachuhr und Zug zurücknehmen
-        working-directory: /tmp
-        run: python -I "$GITHUB_WORKSPACE/packages/tabletop-server/tests/test_table.py"
-      - name: Pflicht-Prüfung aller Tisch-Spiele (Engine-Version, Computer-Partien, Speichern/Laden)
-        working-directory: /tmp
-        run: python -I "$GITHUB_WORKSPACE/packages/tabletop-server/tests/test_conformance.py" 10
-      - name: Stockfish holen (offizielles Release, Prüfsumme)
-        run: python games/schach/tools/fetch_stockfish.py /tmp/stockfish
-      - name: Schach-Regeln (Perft, Sonderzüge, Partie-Ende, Computer, Stockfish)
-        working-directory: /tmp
-        env:
-          STOCKFISH_PATH: /tmp/stockfish/stockfish
-          SCHACH_REQUIRE_STOCKFISH: "1"
-        run: python -I "$GITHUB_WORKSPACE/games/schach/tests/test_rules.py"
-      - name: Schach-Spielarten (Teamschach, Tandem, Vierschach)
-        working-directory: /tmp
-        run: python -I "$GITHUB_WORKSPACE/games/schach/tests/test_variants.py"
-      - name: Mensch-Regeln (gezielte Fälle + 100 Computer-Partien)
-        working-directory: /tmp
-        run: python -I "$GITHUB_WORKSPACE/games/mensch/tests/test_rules.py"
-      - name: Mensch-Server (Hausregeln, Spielstände überstehen Neustart)
-        working-directory: /tmp
-        run: python -I "$GITHUB_WORKSPACE/games/mensch/tests/test_server.py"
-      - name: Dame-Regeln (Vorlage-Spiel aus Engine-Bausteinen)
-        working-directory: /tmp
-        run: python -I "$GITHUB_WORKSPACE/games/dame/tests/test_rules.py"
-      - name: Mau-Mau-Regeln (Karten, Geheimhaltung, Knöpfe)
-        working-directory: /tmp
-        run: python -I "$GITHUB_WORKSPACE/games/maumau/tests/test_rules.py"
-      - name: Monopoly-am-Spieltisch-Regeln (Geldscheine, Miete auf Verlangen, Handel)
-        working-directory: /tmp
-        run: python -I "$GITHUB_WORKSPACE/games/monopoly2/tests/test_rules.py"
-      - name: Aale-und-Rolltreppen-Regeln (Rolltreppen, Aale, genau 100, Hausregeln)
-        working-directory: /tmp
-        run: python -I "$GITHUB_WORKSPACE/games/aale/tests/test_rules.py"
-      - name: Aale-und-Rolltreppen-Client (TypeScript-Prüfung + Vite-Build)
-        working-directory: games/aale/client
-        run: npm ci && npm run build
-      - name: Monopoly-am-Spieltisch-Client (TypeScript-Prüfung + Vite-Build)
-        working-directory: games/monopoly2/client
-        run: npm ci && npm run build
-      - name: Mensch-3D-Client (TypeScript-Prüfung + Vite-Build)
-        working-directory: games/mensch/client
-        run: npm ci && npm run build
-      - name: Schach-3D-Client (TypeScript-Prüfung + Vite-Build)
-        working-directory: games/schach/client
-        run: npm ci && npm run build
-      - name: Dame-3D-Client (nur startTable – Standard-Brett und -Steine der Engine)
-        working-directory: games/dame/client
-        run: npm ci && npm run build
-      - name: Mau-Mau-3D-Client (nur startTable – Karten der Engine)
-        working-directory: games/maumau/client
-        run: npm ci && npm run build
-      - name: Browser-Test (Lobby, Würfel, echte Partie mit Computer, Render-on-Demand)
+      - name: Vorbereiten (Server-Pakete, Clients, Stockfish, Browser)
         run: |
-          (cd /tmp && python -u "$GITHUB_WORKSPACE/games/mensch/server/main.py" > /tmp/tisch.log 2>&1 &)
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8095/api/health >/dev/null && break; sleep 1; done
+          pip install -q -r packages/tabletop-server/requirements.txt
+          for g in mensch schach dame maumau monopoly2 aale; do (cd games/$g/client && npm ci --silent --no-audit --no-fund && npm run build --silent); done
+          python games/schach/tools/fetch_stockfish.py /tmp/stockfish
           docker build -q -t treffen-ui-test -f games/monopoly/tests/ui/Containerfile games/monopoly/tests/ui
-          mkdir -p /tmp/tisch-shots
-          docker run --rm --network=host -v "$PWD/games/mensch":/work:ro -v /tmp/tisch-shots:/shots -w /work treffen-ui-test \
-            python -u tests/ui/tisch_smoke.py http://127.0.0.1:8095 /shots
-      - name: Mensch-Bretter für 6 und 8 im Browser (Wechsel in der Lobby, Handy, Computer-Partie zu acht)
+      - name: Alle Spiele spielen (Desktop + Handy)
+        env:
+          TABLETOP_DB: ""
+          STOCKFISH_PATH: /tmp/stockfish/stockfish
         run: |
-          docker run --rm --network=host -v "$PWD/games/mensch":/work:ro -v /tmp/tisch-shots:/shots -w /work treffen-ui-test \
-            python -u tests/ui/boards_smoke.py http://127.0.0.1:8095 /shots
-      - name: Schach im Browser (Desktop + Handy, Antippen, Schlagen, Computer)
-        run: |
-          (cd /tmp && TABLETOP_DB= STOCKFISH_PATH=/tmp/stockfish/stockfish python -u "$GITHUB_WORKSPACE/games/schach/server/main.py" > /tmp/schach.log 2>&1 &)
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8096/api/health >/dev/null && break; sleep 1; done
-          docker run --rm --network=host -v "$PWD/games/schach":/work:ro -v /tmp/tisch-shots:/shots -w /work treffen-ui-test \
-            python -u tests/ui/schach_smoke.py http://127.0.0.1:8096 /shots
-      - name: Schach-Spielarten im Browser (Team, Tandem mit Einsetzen, Vierschach; Desktop + Handy)
-        run: |
-          docker run --rm --network=host -v "$PWD/games/schach":/work:ro -v /tmp/tisch-shots:/shots -w /work treffen-ui-test \
-            python -u tests/ui/variants_smoke.py http://127.0.0.1:8096 /shots
-      - name: Dame im Browser (Spieltisch-App, Schachuhr, Zurücknehmen, Desktop + Handy, Computer-Partie)
-        run: |
-          (cd /tmp && TABLETOP_DB= TABLETOP_BOT_SPEED=5 python -u "$GITHUB_WORKSPACE/games/dame/server/main.py" > /tmp/dame.log 2>&1 &)
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8097/api/health >/dev/null && break; sleep 1; done
-          docker run --rm --network=host -v "$PWD/games/dame":/work:ro -v /tmp/tisch-shots:/shots -w /work treffen-ui-test \
-            python -u tests/ui/dame_smoke.py http://127.0.0.1:8097 /shots
-      - name: Mau-Mau im Browser (Karten, Hände verdeckt, antippen, Knöpfe, freies Spiel, sechs Computer)
-        run: |
-          (cd /tmp && TABLETOP_DB= TABLETOP_BOT_SPEED=5 python -u "$GITHUB_WORKSPACE/games/maumau/server/main.py" > /tmp/maumau.log 2>&1 &)
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8098/api/health >/dev/null && break; sleep 1; done
-          docker run --rm --network=host -v "$PWD/games/maumau":/work:ro -v /tmp/tisch-shots:/shots -w /work treffen-ui-test \
-            python -u tests/ui/maumau_smoke.py http://127.0.0.1:8098 /shots
-      - name: Screenshots hochladen
+          mkdir -p /tmp/shots /tmp/logs; fehler=0
+          # Spiel  Port  Computer-Tempo  Server  Tests
+          while read -r g port speed server tests; do
+            (cd /tmp && PORT=$port TABLETOP_BOT_SPEED=$speed MONO_DICE=1,2,1,2,2,3 python -u "$GITHUB_WORKSPACE/games/$g/$server" > /tmp/logs/$g.log 2>&1 &)
+            for i in $(seq 1 30); do curl -sf http://127.0.0.1:$port/api/health >/dev/null && break; sleep 1; done
+            for t in $tests; do
+              echo "::group::$g $t"
+              docker run --rm --network=host -v "$PWD/games/$g":/work:ro -v /tmp/shots:/shots -w /work treffen-ui-test \
+                python -u tests/ui/$t.py http://127.0.0.1:$port /shots </dev/null || { echo "::error::$g $t"; fehler=1; }
+              echo "::endgroup::"
+            done
+          done <<'LISTE'
+          mensch    8201 1 server/main.py           tisch_smoke boards_smoke
+          schach    8202 1 server/main.py           schach_smoke variants_smoke
+          dame      8203 5 server/main.py           dame_smoke
+          maumau    8204 5 server/main.py           maumau_smoke
+          monopoly2 8205 1 tests/ui/fixed_server.py monopoly_smoke
+          aale      8206 5 server/main.py           aale_smoke
+          LISTE
+          exit $fehler
+      - name: Screenshots und Logs hochladen
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: spieltisch-screenshots
-          path: /tmp/tisch-shots
+          name: tisch-spiele
+          path: |
+            /tmp/shots
+            /tmp/logs
           if-no-files-found: ignore
-      - name: Server-Log bei Fehler
-        if: failure()
-        run: tail -60 /tmp/tisch.log /tmp/schach.log /tmp/dame.log /tmp/maumau.log
 
-  build:
-    name: Docker-Images & Nginx-Konfiguration
+  hub:
+    name: Compose-Stack (Images, Nginx, alle Spiele über den Hub)
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
+    env:
+      # Host-Recht an den Tischen kommt dann nur über das Hub-Ticket
+      TREFFEN_TICKET_SECRET: ci-test-secret
+      # Zwei Prozesse: prüft auch, dass alle Leute eines Raums im selben landen
+      GAMES_WORKERS: "2"
     steps:
       - uses: actions/checkout@v5
-      - name: Compose-Datei gültig
+      - name: Compose-Dateien gültig
+        run: docker compose -f docker-compose.yml -f docker-compose.caddy.yml config -q
+      - name: Bauen und starten
         run: |
-          docker compose -f docker-compose.yml config -q
-          docker compose -f docker-compose.yml -f docker-compose.caddy.yml config -q
-      - name: Hub-Nginx-Konfiguration (nginx -t)
-        run: |
-          docker build -q -t treffen-hub-test party-hub
-          docker run --rm treffen-hub-test nginx -t
-      - name: Alle Images bauen
-        run: docker compose -f docker-compose.yml build
-      - name: Hub im Browser (Beitreten, Host-Einstellungen, Abstimmung)
-        run: |
-          docker compose -f docker-compose.yml up -d party-server partyhub
+          docker compose up -d --build
+          docker compose exec -T partyhub nginx -t
           docker build -q -t treffen-ui-test -f games/monopoly/tests/ui/Containerfile games/monopoly/tests/ui
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/ >/dev/null && break; sleep 1; done
-          docker run --rm --network=host -v "$PWD/party-hub/tests":/t:ro treffen-ui-test python -u /t/browser_smoke.py http://127.0.0.1:8000
-      - name: Monopoly im Browser über den Hub-Pfad /monopoly/ (Lobby, Bots, Würfeln, Menüs)
+          for u in api/games cs2/healthz price-guess-api/category price-guess/ skribbl/ monopoly/; do
+            for i in $(seq 1 90); do curl -sf "http://127.0.0.1:8000/$u" >/dev/null && break; sleep 1; done
+          done
+      - name: Alle Hub-Tests
         run: |
-          docker compose -f docker-compose.yml up -d monopoly
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/monopoly/ >/dev/null && break; sleep 1; done
-          mkdir -p /tmp/shots
+          mkdir -p /tmp/shots; fehler=0
+          for t in party-hub/tests/*.py; do
+            echo "::group::$t"
+            docker run --rm --network=host -v "$PWD/party-hub/tests":/t:ro -v /tmp/shots:/shots treffen-ui-test \
+              python -u "/t/$(basename "$t")" http://127.0.0.1:8000 /shots || { echo "::error::$t"; fehler=1; }
+            echo "::endgroup::"
+          done
+          exit $fehler
+      - name: Monopoly 3D im Browser
+        run: |
           docker run --rm --network=host -v "$PWD/games/monopoly":/work:ro -v /tmp/shots:/shots -w /work treffen-ui-test \
             python -u tests/ui/walkthrough.py http://127.0.0.1:8000/monopoly /shots desktop,handy --check
-      - name: Mensch über den Hub (Start aus dem Hub, Host per Ticket)
-        run: |
-          # Mit Ticket-Schlüssel neu starten: Host-Recht am Tisch kommt dann nur über das Hub-Ticket
-          TREFFEN_TICKET_SECRET=ci-test-secret docker compose -f docker-compose.yml up -d --force-recreate party-server mensch
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/mensch/api/health >/dev/null && break; sleep 1; done
-          docker run --rm --network=host -v "$PWD/party-hub/tests":/t:ro treffen-ui-test python -u /t/mensch_via_hub.py http://127.0.0.1:8000
-      - name: Guess The Price über den Hub (gemeinsame Runde, Namen und Host per Ticket)
-        run: |
-          TREFFEN_TICKET_SECRET=ci-test-secret docker compose -f docker-compose.yml up -d --force-recreate gtp-server gtp-client
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8000/price-guess-api/category >/dev/null && curl -sf http://127.0.0.1:8000/price-guess/ >/dev/null && break; sleep 1; done
-          docker run --rm --network=host -v "$PWD/party-hub/tests":/t:ro -v /tmp/shots:/shots treffen-ui-test python -u /t/gtp_via_hub.py http://127.0.0.1:8000 /shots
-      - name: Schach über den Hub (Host per Ticket, Gast am Handy, Avatare, erster Zug)
-        run: |
-          TREFFEN_TICKET_SECRET=ci-test-secret docker compose -f docker-compose.yml up -d --force-recreate schach
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/schach/api/health >/dev/null && break; sleep 1; done
-          docker run --rm --network=host -v "$PWD/party-hub/tests":/t:ro -v /tmp/shots:/shots treffen-ui-test python -u /t/schach_via_hub.py http://127.0.0.1:8000 /shots
-      - name: Mau-Mau über den Hub (Host per Ticket, Gast am Handy, Avatare, verdeckte Karten)
-        run: |
-          TREFFEN_TICKET_SECRET=ci-test-secret docker compose -f docker-compose.yml up -d --force-recreate maumau
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/maumau/api/health >/dev/null && break; sleep 1; done
-          docker run --rm --network=host -v "$PWD/party-hub/tests":/t:ro -v /tmp/shots:/shots treffen-ui-test python -u /t/maumau_via_hub.py http://127.0.0.1:8000 /shots
-      - name: skribbl über den Hub (Handy, Avatare, Spielstart)
-        run: |
-          TREFFEN_TICKET_SECRET=ci-test-secret docker compose -f docker-compose.yml up -d --force-recreate skribbl
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8000/skribbl/ >/dev/null && break; sleep 1; done
-          docker run --rm --network=host -v "$PWD/party-hub/tests":/t:ro -v /tmp/shots:/shots treffen-ui-test python -u /t/skribbl_via_hub.py http://127.0.0.1:8000 /shots
-      - name: Skribbol über den Hub (Host per Ticket, Gast am Handy, Strich kommt an)
-        run: |
-          TREFFEN_TICKET_SECRET=ci-test-secret docker compose -f docker-compose.yml up -d --force-recreate games-server
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/skribbol/api/health >/dev/null && break; sleep 1; done
-          docker run --rm --network=host -v "$PWD/party-hub/tests":/t:ro -v /tmp/shots:/shots treffen-ui-test python -u /t/skribbol_via_hub.py http://127.0.0.1:8000 /shots
-      - name: Monopoly am Tisch über den Hub (Host per Ticket, Bilder, Geldscheine, Würfeln)
-        run: |
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/monopoly2/api/health >/dev/null && break; sleep 1; done
-          docker run --rm --network=host -v "$PWD/party-hub/tests":/t:ro -v /tmp/shots:/shots treffen-ui-test python -u /t/monopoly2_via_hub.py http://127.0.0.1:8000 /shots
-      - name: Aale und Rolltreppen über den Hub (Host per Ticket, Titelbild, Würfeln)
-        run: |
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/aale/api/health >/dev/null && break; sleep 1; done
-          docker run --rm --network=host -v "$PWD/party-hub/tests":/t:ro -v /tmp/shots:/shots treffen-ui-test python -u /t/aale_via_hub.py http://127.0.0.1:8000 /shots
-      - name: CS2-Inventar über den Hub (Name und Avatar aus dem Hub, Kiste öffnen, Inventar bleibt)
-        run: |
-          TREFFEN_TICKET_SECRET=ci-test-secret docker compose -f docker-compose.yml up -d --force-recreate cs2-db cs2
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8000/cs2/healthz >/dev/null && break; sleep 1; done
-          docker run --rm --network=host -v "$PWD/party-hub/tests":/t:ro -v /tmp/shots:/shots treffen-ui-test python -u /t/cs2_via_hub.py http://127.0.0.1:8000 /shots
       - name: Screenshots hochladen
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: monopoly-screenshots
+          name: hub
           path: /tmp/shots
           if-no-files-found: ignore
       - name: Logs bei Fehler
         if: failure()
-        run: docker compose -f docker-compose.yml logs --tail=80 party-server partyhub monopoly mensch schach gtp-server gtp-client skribbl
-      - name: Shell-Skripte (Syntax)
-        run: for f in start.sh stop.sh fly_entrypoint.sh party-hub/40-enable-ssl.sh party-hub/15-treffen-resolver.sh; do bash -n "$f"; done
+        run: docker compose logs --tail=80
