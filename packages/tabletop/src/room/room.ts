@@ -64,7 +64,7 @@ export function createRoom(o: { tableSize: number; mobile: boolean; anisotropy: 
 
     // ---------- Materialien ----------
     const s = o.mobile ? 0.5 : 1, textures: THREE.Texture[] = [];
-    const tex = (t: THREE.Texture) => { t.anisotropy = Math.min(8, o.anisotropy); textures.push(t); return t; };
+    const tex = (t: THREE.Texture) => { t.anisotropy = Math.min(o.mobile ? 2 : 4, o.anisotropy); textures.push(t); return t; };
     const maps: Record<string, () => THREE.Texture> = {
         holz: () => grainTexture(s), boden: () => floorTexture(s), tapete: () => wallpaperTexture(s), teppich: () => rugTexture(s),
         buecher: () => spineTexture(s), spiele: () => gameBoxTexture(s), bilder: () => pictureTexture(s), fenster: () => windowTexture(s),
@@ -76,6 +76,7 @@ export function createRoom(o: { tableSize: number; mobile: boolean; anisotropy: 
             ? { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false } : {}),
     }));
     group.name = 'raum';
+    group.renderOrder = 1;          // nach Tisch und Brett zeichnen: was sie verdecken, kostet dann nichts
     return {
         group, limitX: W - CAMERA_MARGIN, limitZ: D - CAMERA_MARGIN,
         dispose() {

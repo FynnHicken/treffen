@@ -86,10 +86,12 @@ export class TableScene {
         // ---------- Licht: Hängelampe über dem Tisch + weiches Raumlicht ----------
         const scene = this.scene;
         scene.background = new THREE.Color(0x17100b);
-        const pmrem = new THREE.PMREMGenerator(r);
-        scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-        scene.environmentIntensity = 0.22;
-        pmrem.dispose();
+        if (opts.room === false) {             // sonst spiegelt der Tisch das Zimmer (buildRoom)
+            const pmrem = new THREE.PMREMGenerator(r);
+            scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+            scene.environmentIntensity = 0.22;
+            pmrem.dispose();
+        }
 
         scene.add(new THREE.HemisphereLight(0xffe2c0, opts.room === false ? 0x2a1a10 : 0x5a4636, opts.room === false ? 0.6 : 0.95));
 
@@ -418,7 +420,6 @@ export class TableScene {
         // Tisch, Figuren und Becher spiegeln das Zimmer statt eines neutralen Studios (einmal beim Aufbau gerendert)
         const pmrem = new THREE.PMREMGenerator(this.renderer), around = new THREE.Scene();
         around.add(this.room.group);
-        this.scene.environment?.dispose();
         this.scene.environment = pmrem.fromScene(around, 0.02, 0.5, 170, { position: new THREE.Vector3(0, 1, 0) }).texture;
         this.scene.environmentIntensity = 0.95;
         pmrem.dispose();
