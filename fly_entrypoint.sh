@@ -35,8 +35,9 @@ fi
 # 4b. Gemeinsamer Spieleserver (ab Port 8095, GAMES_WORKERS Prozesse). Spielstände liegen im Datenordner des
 # Party-Servers: wer den als Volume einbindet, behält laufende Partien auch bei einem Update.
 echo "Starting games-server..."
-cd /app && PORT=8095 HOST=127.0.0.1 TREFFEN_DATA_DIR=/app/party-server/data/games MONOPOLY_ASSETS=/app/monopoly/static/assets \
-    python3 games-server/start.py &
+(cd /app && exec env PORT=8095 HOST=127.0.0.1 TREFFEN_DATA_DIR=/app/party-server/data/games \
+    MONOPOLY_ASSETS=/app/monopoly/static/assets python3 games-server/start.py) &
+GAMES_PID=$!
 
 # 4g. CS2-Inventar (Node 24 on port 3010 + PostgreSQL)
 if [ -f /app/cs2/allinone.sh ]; then
@@ -60,4 +61,19 @@ fi
 echo "Starting nginx reverse proxy on port 8080..."
 sh /app/nginx/15-treffen-resolver.sh
 sh /app/nginx/16-treffen-workers.sh
-exec nginx -g "daemon off;"
+nginx -g "daemon off;" &
+NGINX_PID=$!
+
+# Beim Stoppen (Update, Neustart) erst den Spieleserver beenden lassen: er schreibt dabei die laufenden Partien.
+# Mit nginx als Hauptprozess wäre der Container sofort weg und die letzten Züge verloren.
+stoppen() {
+    trap '' TERM INT QUIT
+    echo "Stoppe Treffen, speichere laufende Partien..."
+    kill -TERM "$GAMES_PID" 2>/dev/null || true
+    wait "$GAMES_PID" || true
+    kill -QUIT "$NGINX_PID" 2>/dev/null || true
+    exit 0
+}
+trap stoppen TERM INT QUIT
+# Endet nginx von selbst, endet auch der Container (wie vorher) und wird neu gestartet
+wait "$NGINX_PID"
