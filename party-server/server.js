@@ -2,6 +2,7 @@ import http from 'http';
 import os from 'os';
 import crypto from 'crypto';
 import { WebSocketServer, WebSocket } from 'ws';
+import { createGameRegistry } from './games.js';
 import { checkForUpdate, setActiveChannel, triggerWebhookUpdate, verifyUpdateAuth } from './updater.js';
 import {
     createAuthStore,
@@ -73,7 +74,10 @@ function defaultHubSettings() {
     return Object.fromEntries(Object.entries(HUB_SETTINGS_SCHEMA).map(([k, v]) => [k, v.default]));
 }
 
-const KNOWN_GAME_IDS = ['skribbol_v2', 'skribbol', 'uno', 'codenames', 'price_guess', 'monopoly', 'mensch', 'schach', 'maumau', 'monopoly2', 'aale', 'cs2'];
+// Spiel-IDs: feste Liste + Liste des gemeinsamen Spieleserver (games/*/game.json), siehe games.js
+const gameRegistry = createGameRegistry({ url: process.env.GAMES_CATALOG_URL || '' });
+gameRegistry.start();
+const isKnownGame = (id) => gameRegistry.isKnown(id);
 const HISTORY_LIMIT = 12; // so viele gestartete Spiele merkt sich ein Raum („Heute gespielt“)
 
 class Room {
@@ -82,7 +86,7 @@ class Room {
         this.players = new Map(); // id -> player object
         this.sockets = new Map(); // id -> WebSocket
         this.socketToPlayerId = new Map(); // ws -> playerId
-        this.votes = Object.fromEntries(KNOWN_GAME_IDS.map(id => [id, 0]));
+        this.votes = Object.fromEntries(gameRegistry.ids().map(id => [id, 0]));
         this.hubSettings = defaultHubSettings();
         this.userVotes = new Map(); // playerId -> gameId
         this.isVotingActive = false;
@@ -268,7 +272,7 @@ class Room {
     }
 
     recalcVotes() {
-        const counts = Object.fromEntries(KNOWN_GAME_IDS.map(id => [id, 0]));
+        const counts = Object.fromEntries(gameRegistry.ids().map(id => [id, 0]));
         for (const gameId of this.userVotes.values()) {
             if (counts[gameId] !== undefined) {
                 counts[gameId]++;
@@ -278,7 +282,7 @@ class Room {
     }
 
     castVote(playerId, gameId) {
-        if (!this.isVotingActive || !KNOWN_GAME_IDS.includes(gameId)) return;
+        if (!this.isVotingActive || !isKnownGame(gameId)) return;
         const current = this.userVotes.get(playerId);
         if (current === gameId) {
             this.userVotes.delete(playerId);
@@ -931,7 +935,7 @@ wss.on('connection', (ws, req) => {
                         console.warn(`[Room ${room.code}] Non-host tried to open game modal.`);
                         break;
                     }
-                    if (!KNOWN_GAME_IDS.includes(data.gameId)) break;
+                    if (!isKnownGame(data.gameId)) break;
                     const lobbyId = (typeof data.lobbyId === 'string' && LOBBY_ID_RE.test(data.lobbyId)) ? data.lobbyId : null;
                     room.activeModalGameId = data.gameId;
                     if (lobbyId) {
@@ -961,7 +965,7 @@ wss.on('connection', (ws, req) => {
                         console.warn(`[Room ${room.code}] Non-host tried to update game settings.`);
                         break;
                     }
-                    if (!KNOWN_GAME_IDS.includes(data.gameId)) break;
+                    if (!isKnownGame(data.gameId)) break;
                     if (!data.settings || typeof data.settings !== 'object' || Array.isArray(data.settings)) break;
                     const serialized = JSON.stringify(data.settings);
                     if (serialized.length > MAX_GAME_SETTINGS_BYTES) break;
@@ -1009,7 +1013,7 @@ wss.on('connection', (ws, req) => {
                         console.warn(`[Room ${room.code}] Non-host tried to launch game.`);
                         break;
                     }
-                    if (!KNOWN_GAME_IDS.includes(data.gameId)) break;
+                    if (!isKnownGame(data.gameId)) break;
                     const lobbyId = (typeof data.lobbyId === "string" && LOBBY_ID_RE.test(data.lobbyId)) ? data.lobbyId : null;
                     room.activeGame = { gameId: data.gameId, lobbyId };
                     room.history.push({ gameId: data.gameId, startedAt: Date.now() });
@@ -1068,7 +1072,7 @@ wss.on('connection', (ws, req) => {
                 }
 
                 case 'SLOT_SPIN_START': {
-                    if (room.isSenderHost(ws) && KNOWN_GAME_IDS.includes(data.winningGameId)) {
+                    if (room.isSenderHost(ws) && isKnownGame(data.winningGameId)) {
                         room.broadcast({
                             type: 'SLOT_SPIN_START',
                             winningGameId: data.winningGameId,

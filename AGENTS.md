@@ -49,7 +49,7 @@ Zeilen): gezielt suchen (`grep -n`), Einstiegspunkte stehen in der Karte.
 | CS2-Inventar (fremder Code) | `games/cs2/` | React Router + PostgreSQL | 3010 (nur intern) | `/cs2/` |
 | Dame (Vorlage, nicht im Hub) | `games/dame/` | Spieltisch-Engine | 8097 (einzeln) | – |
 
-Neue eigene Python/FastAPI-Spiele werden einfach in `games-server/main.py` gemountet (kein neuer Port nötig). Nächster freier Port für fremde Dienste: **8100** (8101: Aale einzeln zum Testen).
+Neue eigene Python/FastAPI-Spiele bekommen eine `games/<spiel>/game.json`; der Spieleserver bindet sie dann selbst ein und der Hub zeigt sie (kein neuer Port, Felder in `games-server/catalog.py`). Nächster freier Port für fremde Dienste: **8100** (8101: Aale einzeln zum Testen).
 
 ## Weitere Doku (nur bei Bedarf)
 Engine: `docs/tabletop/KONZEPT.md` (§12.5 neues Spiel) · Monopoly: `games/monopoly/DEVELOPMENT.md` ·

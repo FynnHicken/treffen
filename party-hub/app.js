@@ -193,20 +193,12 @@ const partyState = {
     isHost: false,
     currentUser: null,
     players: [],
+    // Spiele mit eigenem Dienst. Die Spieltisch-Spiele (und Skribbol) kommen aus games/*/game.json
+    // über /api/games dazu (loadGameCatalog), neues Spiel = Ordner mit game.json (Issue #6).
     games: {
-        skribbol_v2: {
-            id: "skribbol_v2",
-            title: "Skribbol",
-            icon: "",
-            minPlayers: 1,
-            maxPlayers: 12,
-            desc: "Zeichnen und Raten neu gedacht: Klassisch, Duo & Team-Malen auf einer Leinwand, Draw-Battle mit blindem Ranking, Stille Post und Blur-Kopie.",
-            cover: "assets/cover_skribbol.jpg",
-            minutes: 15,
-            embedUrl: "/skribbol/"
-        },
         skribbol: {
             id: "skribbol",
+            order: 20,
             title: "skribbl (Legacy)",
             legacy: true,
             icon: "",
@@ -219,6 +211,7 @@ const partyState = {
         },
         uno: {
             id: "uno",
+            order: 30,
             title: "UNO",
             legacy: true,
             icon: "",
@@ -231,6 +224,7 @@ const partyState = {
         },
         codenames: {
             id: "codenames",
+            order: 40,
             title: "Codenames",
             legacy: true,
             icon: "",
@@ -243,6 +237,7 @@ const partyState = {
         },
         price_guess: {
             id: "price_guess",
+            order: 50,
             title: "Guess The Price",
             icon: "🏷️",
             minPlayers: 1,
@@ -254,6 +249,7 @@ const partyState = {
         },
         monopoly: {
             id: "monopoly",
+            order: 60,
             title: "Monopoly 3D",
             icon: "🎩",
             minPlayers: 2,
@@ -263,68 +259,9 @@ const partyState = {
             minutes: 60,
             embedUrl: "/monopoly/"
         },
-        mensch: {
-            id: "mensch",
-            title: "Mensch ärgere dich nicht",
-            icon: "🎲",
-            minPlayers: 1,
-            maxPlayers: 8,
-            desc: "Der Klassiker am 3D-Spieltisch: Becher schütteln, Figuren ziehen, rauswerfen. Bis 4 auf dem Kreuz, ab 5 wächst das Brett von selbst zum Stern für 6 oder 8. Freie Plätze übernehmen Computer.",
-            cover: "assets/cover_mensch.jpg",
-            minutes: 30,
-            spectators: true, // mehr Gäste als Plätze → schauen zu
-            embedUrl: "/mensch/"
-        },
-        schach: {
-            id: "schach",
-            title: "Schach",
-            icon: "♟️",
-            minPlayers: 1,
-            maxPlayers: 4,
-            desc: "Am 3D-Spieltisch aus Holz: Figuren greifen und setzen. Klassisch zu zweit oder gegen Stockfish (5 Stufen) – oder zu viert als Teamschach, Tandem mit zwei Brettern oder Vierschach auf dem Kreuzbrett.",
-            cover: "assets/cover_schach.jpg",
-            minutes: 20,
-            spectators: true,
-            embedUrl: "/schach/"
-        },
-        maumau: {
-            id: "maumau",
-            title: "Mau-Mau",
-            icon: "🂡",
-            minPlayers: 1,
-            maxPlayers: 6,
-            desc: "Das Kartenspiel am 3D-Tisch: Karten aus der Hand auf die Ablage ziehen, Stapel antippen zum Ziehen. 7 = zwei ziehen, 8 = aussetzen, Bube wünscht eine Farbe. Freie Plätze übernehmen Computer.",
-            cover: "assets/cover_maumau.jpg",
-            minutes: 15,
-            spectators: true,
-            embedUrl: "/maumau/"
-        },
-        monopoly2: {
-            id: "monopoly2",
-            title: "Monopoly am Tisch",
-            icon: "🏠",
-            minPlayers: 1,
-            maxPlayers: 4,
-            desc: "Prototyp: Monopoly wie am echten Tisch. Becher schütteln, mit Geldscheinen zahlen, Miete selbst einfordern, Karten zum Handeln hinschieben. Noch ohne Häuser, Ereigniskarten und Gefängnis. Am besten am Rechner, freie Plätze übernehmen Computer.",
-            cover: "assets/cover_monopoly2.jpg",
-            minutes: 30,
-            spectators: true,
-            embedUrl: "/monopoly2/"
-        },
-        aale: {
-            id: "aale",
-            title: "Aale und Rolltreppen",
-            icon: "🐍",
-            minPlayers: 1,
-            maxPlayers: 6,
-            desc: "Leiterspiel unter Wasser am 3D-Tisch: würfeln, Figur antippen und losschwimmen. Rolltreppen fahren hoch, Aale ziehen runter. Wer zuerst genau auf Feld 100 landet, gewinnt. Freie Plätze übernehmen Computer.",
-            cover: "assets/cover_aale.jpg",
-            minutes: 15,
-            spectators: true,
-            embedUrl: "/aale/"
-        },
         cs2: {
             id: "cs2",
+            order: 900,
             title: "CS2-Inventar",
             icon: "🔫",
             minPlayers: 1,
@@ -336,20 +273,7 @@ const partyState = {
         }
     },
     isVotingActive: false,
-    votes: {
-        skribbol_v2: 0,
-        skribbol: 0,
-        uno: 0,
-        codenames: 0,
-        price_guess: 0,
-        monopoly: 0,
-        mensch: 0,
-        schach: 0,
-        maumau: 0,
-        monopoly2: 0,
-        aale: 0,
-        cs2: 0
-    },
+    votes: {},           // gameId -> Stimmen (vom Server)
     userVotedGame: null,
     selectedGameId: null, // was die Bühne zeigt (nur lokal)
     activeGame: null,     // { gameId, lobbyId } vom Server, solange ein Spiel läuft
@@ -1707,11 +1631,61 @@ window.addEventListener("beforeunload", () => {
 });
 
 // ==========================================================================
+// Spieleliste vom gemeinsamen Spieleserver (games/*/game.json, Issue #6)
+// ==========================================================================
+
+/** Bringt Spiele in die Reihenfolge aus `order` (dann Titel). */
+function sortGames(games) {
+    const list = Object.values(games).sort((a, b) => ((a.order ?? 500) - (b.order ?? 500)) || a.title.localeCompare(b.title, "de"));
+    return Object.fromEntries(list.map(g => [g.id, g]));
+}
+
+/** Holt /api/games und nimmt die Spiele in partyState.games auf. Fehler: Hub läuft mit den festen Spielen weiter. */
+async function loadGameCatalog() {
+    try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 4000);
+        const res = await fetch("/api/games", { cache: "no-store", signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const body = await res.json();
+        const games = { ...partyState.games };
+        for (const g of (body && Array.isArray(body.games) ? body.games : [])) {
+            if (!g || typeof g.id !== "string" || !/^[a-z0-9_]{1,32}$/.test(g.id)) continue;
+            if (typeof g.path !== "string" || !/^\/[a-z0-9_-]{1,32}\/$/.test(g.path)) continue;
+            games[g.id] = {
+                id: g.id,
+                order: Number.isInteger(g.order) ? g.order : 500,
+                title: String(g.title || g.id),
+                icon: String(g.icon || ""),
+                minPlayers: Number(g.minPlayers) || 1,
+                maxPlayers: Number(g.maxPlayers) || 8,
+                desc: String(g.desc || ""),
+                cover: String(g.cover || ""),
+                minutes: Number(g.minutes) || 15,
+                spectators: !!g.spectators,
+                embedUrl: g.path,
+                fromCatalog: true
+            };
+        }
+        partyState.games = sortGames(games);
+    } catch (e) {
+        console.warn("[hub] Spieleliste nicht erreichbar, nur feste Spiele:", e);
+        partyState.games = sortGames(partyState.games);
+    }
+    SLOT_GAMES = buildSlotGames();
+}
+
+// ==========================================================================
 // DOM Initialization & Setup
 // ==========================================================================
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
     initUserSession();
+    setupEventListeners();
+    initThemeSystem();
+    // Erst die Spieleliste, sonst kennt der Hub ein laufendes Spiel aus dem ersten Server-Stand nicht
+    await loadGameCatalog();
     if (ROOM_CODE) {
         initWebSocket();
         syncPresence();
@@ -1721,8 +1695,6 @@ document.addEventListener("DOMContentLoaded", () => {
         // Heartbeat alle 5 s (ohne unnötigen Lobby-Re-Render bei aktiver WS-Verbindung)
         setInterval(sendHeartbeat, 5000);
     }
-    setupEventListeners();
-    initThemeSystem();
 });
 
 function setupEventListeners() {
@@ -2138,8 +2110,9 @@ function gameTicketFragment() {
 
 function getGameUrl(game, lobbyId) {
     const userName = partyState.currentUser ? partyState.currentUser.name : "Gast";
-    if (game.id === "skribbol_v2") {
-        return `/skribbol/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
+    if (game.fromCatalog) {
+        // Spiele aus games/*/game.json: alle nehmen Raum, Name und Ticket gleich entgegen
+        return `${game.embedUrl}?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
     } else if (game.id === "skribbol") {
         const id = lobbyId || partyState.currentLobbyId;
         const skribblSession = getSkribblUserSession();
@@ -2156,16 +2129,6 @@ function getGameUrl(game, lobbyId) {
         return `/codenames/g/${encodeURIComponent(ROOM_CODE)}?name=${encodeURIComponent(userName)}`;
     } else if (game.id === "monopoly") {
         return `/monopoly/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}&host=${partyState.isHost ? '1' : '0'}${gameTicketFragment()}`;
-    } else if (game.id === "mensch") {
-        return `/mensch/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
-    } else if (game.id === "schach") {
-        return `/schach/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
-    } else if (game.id === "maumau") {
-        return `/maumau/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
-    } else if (game.id === "aale") {
-        return `/aale/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
-    } else if (game.id === "monopoly2") {
-        return `/monopoly2/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
     } else if (game.id === "cs2") {
         return `/cs2/hub${gameTicketFragment()}`;
     } else if (game.id === "price_guess") {
@@ -2185,7 +2148,7 @@ function startGameView(game, lobbyId) {
     const hudStatus = document.getElementById("hudStatus");
     if (hudStatus) hudStatus.innerText = `${partyState.players.length} im Raum`;
 
-    if (game.id === "skribbol_v2" || game.id === "skribbol" || game.id === "uno" || game.id === "codenames" || game.id === "monopoly" || game.id === "mensch" || game.id === "schach" || game.id === "maumau" || game.id === "monopoly2" || game.id === "aale" || game.id === "cs2" || game.id === "price_guess") {
+    if (game.embedUrl) {
         iframe.src = getGameUrl(game, lobbyId);
     } else {
         iframe.srcdoc = `
@@ -2338,20 +2301,11 @@ function castVote(gameId) {
 // Slot Machine Engine (Einarmiger Bandit - Synced Game Picker)
 // ==========================================================================
 
-const SLOT_GAMES = [
-    { id: "uno",         title: "UNO",             icon: "🃏" },
-    { id: "skribbol_v2", title: "Skribbol",         icon: "" },
-    { id: "skribbol",    title: "skribbl (Legacy)", icon: "" },
-    { id: "codenames",   title: "Codenames",       icon: "🕵️‍♂️" },
-    { id: "price_guess", title: "Guess The Price", icon: "🏷️" },
-    { id: "monopoly",    title: "Monopoly 3D",     icon: "🎩" },
-    { id: "mensch",      title: "Mensch ärgere dich nicht", icon: "🎲" },
-    { id: "schach",      title: "Schach",          icon: "♟️" },
-    { id: "maumau",      title: "Mau-Mau",         icon: "🂡" },
-    { id: "monopoly2",   title: "Monopoly am Tisch", icon: "🏠" },
-    { id: "aale",        title: "Aale und Rolltreppen", icon: "🐍" },
-    { id: "cs2",         title: "CS2-Inventar",    icon: "🔫" }
-];
+// Alle Spiele in fester Reihenfolge (gleich auf allen Geräten, damit die Walzen synchron stehen)
+let SLOT_GAMES = buildSlotGames();
+function buildSlotGames() {
+    return Object.values(partyState.games).map(g => ({ id: g.id, title: g.title, icon: g.icon }));
+}
 
 let isSlotSpinning = false;
 let slotCountdownTimer = null;
@@ -2442,8 +2396,8 @@ function initSlotReels() {
                 item.className = "slot-item";
                 item.dataset.gameId = game.id;
                 item.innerHTML = `
-                    <span class="slot-item-icon">${game.icon}</span>
-                    <span class="slot-item-title">${game.title}</span>
+                    <span class="slot-item-icon">${escapeHtml(game.icon)}</span>
+                    <span class="slot-item-title">${escapeHtml(game.title)}</span>
                 `;
                 strip.appendChild(item);
             });

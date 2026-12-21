@@ -49,21 +49,26 @@ COPY games-server /app/games-server
 
 # Spieltisch-Spiele (Server + gebaute Static-Clients)
 COPY games/mensch/server /app/games/mensch/server
+COPY games/mensch/game.json /app/games/mensch/game.json
 COPY --from=clients /repo/games/mensch/static /app/games/mensch/static
 
 COPY games/schach/server /app/games/schach/server
+COPY games/schach/game.json /app/games/schach/game.json
 COPY --from=clients /repo/games/schach/static /app/games/schach/static
 COPY --from=stockfish /opt/stockfish /opt/stockfish
 
 COPY games/maumau/server /app/games/maumau/server
+COPY games/maumau/game.json /app/games/maumau/game.json
 COPY --from=clients /repo/games/maumau/static /app/games/maumau/static
 
 # Monopoly am Tisch (Bilder und Modelle liegen beim bisherigen Monopoly)
 COPY games/monopoly2/server /app/games/monopoly2/server
+COPY games/monopoly2/game.json /app/games/monopoly2/game.json
 COPY --from=clients /repo/games/monopoly2/static /app/games/monopoly2/static
 
 # Aale und Rolltreppen
 COPY games/aale/server /app/games/aale/server
+COPY games/aale/game.json /app/games/aale/game.json
 COPY --from=clients /repo/games/aale/static /app/games/aale/static
 COPY games/monopoly/static/assets /app/games/monopoly/static/assets
 

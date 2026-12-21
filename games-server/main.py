@@ -1,12 +1,8 @@
 """Ein gemeinsamer Spieleserver für alle eigenen Treffen-Spiele (FastAPI).
 
-Bündelt alle Python/FastAPI-Spiele in einem einzigen Prozess auf einem Port (8095):
-  /mensch/    -> Mensch ärgere dich nicht (Spieltisch-Engine)
-  /schach/    -> Schach (Spieltisch-Engine + Stockfish)
-  /maumau/    -> Mau-Mau (Spieltisch-Engine)
-  /monopoly2/ -> Monopoly am Tisch (Spieltisch-Engine, Prototyp)
-  /aale/      -> Aale und Rolltreppen (Spieltisch-Engine)
-  /skribbol/  -> Skribbol (Draw-Engine)
+Bündelt alle Python/FastAPI-Spiele in einem einzigen Prozess auf einem Port (8095).
+Eingebunden wird jeder Ordner `games/<ordner>/` mit einer `game.json` (siehe catalog.py), unter
+`/<ordner>/`. `/api/games` liefert die Liste an Hub und Party-Server.
 
 Jedes Spiel bleibt dabei intern eine eigenständige FastAPI-App unter `games/<slug>/`
 und kann bei Bedarf jederzeit auch wieder einzeln gestartet oder skaliert werden.
@@ -18,7 +14,7 @@ import importlib.util
 import os
 import sys
 from pathlib import Path
-from typing import Dict, List
+from typing import Any, Dict, List
 
 from fastapi import FastAPI
 
@@ -33,22 +29,16 @@ if TABLETOP_PATH not in sys.path:
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-# Reihenfolge der eingebundenen Spiele: (slug, mode)
-# mode="tabletop": lädt games/<slug>/server/main.py isoliert
-# mode="package":  lädt games.<slug>.server.main als Python-Paket
-REGISTERED_GAMES = [
-    ("mensch", "tabletop"),
-    ("schach", "tabletop"),
-    ("maumau", "tabletop"),
-    ("monopoly2", "tabletop"),
-    ("aale", "tabletop"),
-    ("skribbol", "package"),
-]
+# Welche Spiele eingebunden werden, steht in games/<ordner>/game.json (siehe catalog.py).
+# server="tabletop": lädt games/<ordner>/server/main.py isoliert
+# server="package":  lädt games.<ordner>.server.main als Python-Paket
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import catalog  # noqa: E402
 
 
 def _purge_game_local_modules(games_root: Path) -> None:
     """Entfernt lokale Hilfsmodule (layout, rules, …) anderer Spiele aus sys.modules."""
-    games_prefix = str(games_root.resolve())
+    games_prefix = str(games_root.resolve()) + os.sep
     to_remove = []
     for mod_name, mod in list(sys.modules.items()):
         if mod_name.startswith("games.") or mod_name.startswith("tabletop_server"):
@@ -68,8 +58,8 @@ def _load_tabletop_app(slug: str) -> FastAPI:
         raise FileNotFoundError(f"Spiel-Entrypoint nicht gefunden: {main_py}")
 
     # Andere Spiel-Server-Pfade aus sys.path entfernen, eigenen nach vorn
-    games_prefix = str((ROOT / "games").resolve())
-    sys.path[:] = [p for p in sys.path if not str(Path(p).resolve()).startswith(games_prefix)]
+    games_prefix = str((ROOT / "games").resolve()) + os.sep
+    sys.path[:] = [p for p in sys.path if not (str(Path(p).resolve()) + os.sep).startswith(games_prefix)]
     _purge_game_local_modules(ROOT / "games")
     sys.path.insert(0, str(server_dir))
 
@@ -94,15 +84,16 @@ def _load_package_app(slug: str) -> FastAPI:
     return mod.app
 
 
-app = FastAPI(title="Treffen Games Server", version="1.0.0")
-mounted_games: List[Dict[str, str]] = []
+app = FastAPI(title="Treffen Games Server", version="1.1.0")
+mounted_games: List[Dict[str, Any]] = []
 
-for slug, kind in REGISTERED_GAMES:
+for game in catalog.discover(ROOT / "games"):
+    slug = game["folder"]
     try:
-        sub_app = _load_tabletop_app(slug) if kind == "tabletop" else _load_package_app(slug)
+        sub_app = _load_tabletop_app(slug) if game["server"] == "tabletop" else _load_package_app(slug)
         app.mount(f"/{slug}", sub_app)
-        mounted_games.append({"id": slug, "path": f"/{slug}/", "kind": kind})
-        print(f"[games-server] Mounted /{slug}/ ({kind})", flush=True)
+        mounted_games.append(game)
+        print(f"[games-server] Mounted /{slug}/ ({game['server']})", flush=True)
     except Exception as exc:
         print(f"[games-server] WARN: Konnte '{slug}' nicht laden: {exc}", flush=True)
 
@@ -112,13 +103,14 @@ def health():
     return {
         "ok": True,
         "service": "games-server",
-        "games": mounted_games,
+        "games": [{"id": g["id"], "path": g["path"], "kind": g["server"]} for g in mounted_games],
     }
 
 
 @app.get("/api/games")
 def list_games():
-    return {"games": mounted_games}
+    """Spieleliste für Hub und Party-Server (nur Spiele, die wirklich geladen sind)."""
+    return {"games": [catalog.public(g) for g in mounted_games]}
 
 
 if __name__ == "__main__":

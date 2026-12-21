@@ -144,7 +144,7 @@ Typen, Figuren (Modell, Farben), Würfel-Anzahl, Sitzplätze. Der Tisch baut dar
 | **E2.9 Spielezimmer** ✅ | Raum mit Kamin, Regalen, Fenster, Stühlen um den Tisch, PC-Kamera flacher. Später: gemeinsame Handy-Ansicht (Handkarten-Leiste, Kamera-Knöpfe, #18) |
 | **E2.10 Tischformen** ✅ | Rechteckige Tische, Sitzordnung an den Seiten (`seating.py`): Maße und Plätze je Spiel und Variante vom Server |
 | E2.11 Material | Zähler/Marker/Geld (Chips stapeln, übergeben), Plättchen mit Drehung |
-| E2.8 Ein Server für alle | Alle Tisch-Spiele in einem Container, `game.json` je Spiel, Hub liest die Spieleliste vom Server (§12.5) |
+| E2.8 Ein Server für alle (halb) | ✅ `game.json` je Spiel, Spieleserver, Hub und Party-Server lesen die Liste (`/api/games`). Offen: Komplett-Image auf den gemeinsamen Server umstellen, Dockerfiles und nginx ohne Liste (#6, §12.5) |
 | später | Eingreifen außerhalb des eigenen Zugs, Spiel im Stil von Munchkin mit eigenen Karten, Monopoly v2 |
 
 ## 10. Lokal ausprobieren (ohne Python/Node auf dem Host)
@@ -264,12 +264,10 @@ Der Status oben ist eine Zeile („Du bist am Zug“), kein Erklärtext. Einstel
    nicht passt (`board: (layout, ctx) => …`, `piece: (id, spec, layout) => …`, Beispiele: Mensch, Schach).
    `index.html` enthält nur das Skript; `package.json`, `tsconfig.json`, `vite.config.ts` aus der Vorlage (Port anpassen).
 5. Tests: `tests/test_rules.py` (ruft am Ende `check_game`), `tests/ui/<spiel>_smoke.py`.
-6. Einbinden in den Hub: `Dockerfile`, Dienst in `docker-compose.yml`, `party-hub/nginx-locations.conf` + `fly_nginx.conf`,
-   `Dockerfile.fly` + `fly_entrypoint.sh`, Hub (`partyState.games`, `votes`, `getGameUrl`, `SLOT_GAMES`, Titelbild
-   `party-hub/assets/cover_<spiel>.jpg`), `KNOWN_GAME_IDS` in `party-server/server.js`, CI-Schritte.
-
-Schritt 6 schrumpft mit **E2.8** (ein Container für alle Tisch-Spiele, `game.json`, Hub liest die Liste vom Server)
-auf „Ordner anlegen“. Dame und Mau-Mau sind bisher nur Vorlagen (laufen lokal und in der CI, noch nicht im Hub).
+6. Einbinden in den Hub: `game.json` im Spielordner (Felder: `games-server/catalog.py`) und Titelbild
+   `party-hub/assets/cover_<spiel>.jpg`. Spieleserver, Hub und Party-Server lesen die Liste über `/api/games`.
+   Noch von Hand (Rest von **E2.8**, Issue #6): Pfad in `party-hub/nginx-locations.conf`, `games-server/Dockerfile`,
+   im Komplett-Image `Dockerfile.fly` + `fly_entrypoint.sh` + `fly_nginx.conf`, CI-Schritte. Dame und Mau-Mau sind bisher nur Vorlagen (laufen lokal und in der CI, noch nicht im Hub).
 
 ### 12.6 Was die Engine für welche Spiele noch braucht
 

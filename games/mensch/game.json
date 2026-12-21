@@ -1,0 +1,13 @@
+{
+  "id": "mensch",
+  "server": "tabletop",
+  "title": "Mensch ärgere dich nicht",
+  "icon": "🎲",
+  "minPlayers": 1,
+  "maxPlayers": 8,
+  "minutes": 30,
+  "spectators": true,
+  "order": 100,
+  "desc": "Der Klassiker am 3D-Spieltisch: Becher schütteln, Figuren ziehen, rauswerfen. Bis 4 auf dem Kreuz, ab 5 wächst das Brett von selbst zum Stern für 6 oder 8. Freie Plätze übernehmen Computer.",
+  "cover": "assets/cover_mensch.jpg"
+}

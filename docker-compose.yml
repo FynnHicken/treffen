@@ -19,6 +19,8 @@ services:
       - TREFFEN_DATA_DIR=/app/data
       # Eigene Proxys vor dem Server (1 = Hub-Nginx; mit Caddy 2, siehe docker-compose.caddy.yml)
       - TREFFEN_PROXY_HOPS=${TREFFEN_PROXY_HOPS:-1}
+      # Spiel-IDs der Spieltisch-Spiele (games/*/game.json) vom gemeinsamen Spieleserver
+      - GAMES_CATALOG_URL=http://games-server:8095/api/games
     volumes:
       # Optionale Accounts, Avatare & Sessions – überstehen Neustart und Update
       - ./data/party-server:/app/data

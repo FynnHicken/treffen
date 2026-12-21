@@ -1,0 +1,12 @@
+{
+  "id": "skribbol_v2",
+  "server": "package",
+  "title": "Skribbol",
+  "icon": "",
+  "minPlayers": 1,
+  "maxPlayers": 12,
+  "minutes": 15,
+  "order": 10,
+  "desc": "Zeichnen und Raten neu gedacht: Klassisch, Duo & Team-Malen auf einer Leinwand, Draw-Battle mit blindem Ranking, Stille Post und Blur-Kopie.",
+  "cover": "assets/cover_skribbol.jpg"
+}

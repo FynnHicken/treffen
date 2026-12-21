@@ -5,11 +5,12 @@ Funktions-/Variablennamen – mit `grep -n` finden statt Dateien ganz zu lesen.
 **Pflege:** Lange gesucht oder etwas Überraschendes gefunden? Eine Zeile im passenden Abschnitt ergänzen (im selben PR).
 
 ## Hub (Lobby, Räume, Party-System)
-- **Client** `party-hub/app.js` (~2650 Zeilen): `partyState` (Spiele-Liste mit Titel, Cover, Dauer), `HUB_SETTING_LABELS`
-  (Texte der Raum-Einstellungen), `getGameUrl()` (Spiel-URL je Spiel), `gameTicketFragment()` (Ticket als `#ticket=`),
-  `SLOT_GAMES` (Spielautomat). Kacheln der Lobby: `party-hub/tiles.js` (`HUB_TILES`), Stil `party-hub/hub.css`, Avatare `avatar.js`.
+- **Client** `party-hub/app.js` (~2650 Zeilen): `partyState.games` (nur Spiele mit eigenem Dienst; die übrigen lädt
+  `loadGameCatalog()` von `/api/games`), `HUB_SETTING_LABELS`
+  (Texte der Raum-Einstellungen), `getGameUrl()` (Spiel-URL; Spiele aus `game.json` alle gleich), `gameTicketFragment()` (Ticket als `#ticket=`),
+  `SLOT_GAMES` (Spielautomat, aus `partyState.games`). Kacheln der Lobby: `party-hub/tiles.js` (`HUB_TILES`), Stil `party-hub/hub.css`, Avatare `avatar.js`.
 - **Server** `party-server/server.js`: `signTicket()` (HMAC mit `TREFFEN_TICKET_SECRET`), `HUB_SETTINGS_SCHEMA` (neue
-  Raum-Einstellung = Eintrag hier + Label im Client), `KNOWN_GAME_IDS`, Avatare `/party-ws/avatar/<RAUM>/<ID>.svg|json`,
+  Raum-Einstellung = Eintrag hier + Label im Client), Spiel-IDs in `party-server/games.js` (fest + `/api/games`), Avatare `/party-ws/avatar/<RAUM>/<ID>.svg|json`,
   `wss.on('connection')`. Updater `party-server/updater.js` (Fynns Bereich: Kanäle `stable` = FynnHicken/main,
   `upstream` = dieses Repo).
 - **Nginx** `party-hub/nginx.conf` + gemeinsame Routen `party-hub/nginx-locations.conf` (Fly: `fly_nginx.conf`).
@@ -38,12 +39,13 @@ Vorlage `games/dame/` kopieren (kein eigener Client-Code nötig), Details `KONZE
 5. Tests `tests/test_rules.py` (am Ende `check_game`), Browser `tests/ui/<spiel>_smoke.py`, Schritte in `.github/workflows/tests.yml`.
 6. Hub erst nach Entscheidung (Issue `entscheidung`). Beispiele: Karten `games/maumau/`, eigenes Brett `games/mensch/`, `games/schach/`.
 
-## Spiel in den Hub einbinden (berührt viele gemeinsame Dateien)
-Vorbild: Commit `e9c89e4` (Mau-Mau). `games/<spiel>/Dockerfile`, Dienst in `docker-compose.yml`, `Dockerfile.fly` +
-`fly_entrypoint.sh`, Route in `party-hub/nginx-locations.conf` + `fly_nginx.conf`, `party-hub/app.js` (`partyState.games`,
-`votes`, `getGameUrl`, iframe-Liste in `startGameView`, `SLOT_GAMES`), `party-hub/index.html` (`app.js?v=` hochzählen),
-Titelbild `party-hub/assets/cover_<spiel>.jpg` (aus dem echten Tisch: `games/maumau/tests/ui/make_cover.py`),
-`KNOWN_GAME_IDS` in `party-server/server.js`, `start.sh`, Test `party-hub/tests/<spiel>_via_hub.py` + CI-Schritt.
+## Spiel in den Hub einbinden (Tisch-Spiel)
+`games/<spiel>/game.json` (Titel, Icon, Text, Spielerzahl, Dauer, `order`, Cover; Felder und Prüfung in
+`games-server/catalog.py`) – damit kennen Spieleserver, Hub (Kachel, Abstimmung, Spielautomat, Spiel-URL) und Party-Server
+das Spiel. Titelbild `party-hub/assets/cover_<spiel>.jpg` (aus dem echten Tisch: `games/maumau/tests/ui/make_cover.py`).
+Noch von Hand, bis #6 fertig ist: Pfad in der Regex in `party-hub/nginx-locations.conf`, Zeilen in
+`games-server/Dockerfile`, im Komplett-Image `Dockerfile.fly` + `fly_entrypoint.sh` + `fly_nginx.conf`.
+Test `party-hub/tests/<spiel>_via_hub.py` + CI-Schritt. `games-server/tests/test_catalog.py` prüft Liste und Laden.
 
 ## Aale und Rolltreppen (Leiterspiel am Spieltisch, im Hub)
 `games/aale/` – `server/layout.py` (10×10-Brett, Lage der Rolltreppen und Aale), `server/rules.py`, Client `src/board.ts` (gemaltes Brett).

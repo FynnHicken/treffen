@@ -12,7 +12,8 @@ export TREFFEN_TICKET_SECRET
 
 # 1. Party Server (Node.js WebSocket on port 3001)
 echo "Starting party-server..."
-cd /app/party-server && PORT=3001 node server.js &
+# Spieleliste liefert nginx (siehe unten) als feste Datei; der Party-Server versucht es, bis nginx läuft.
+cd /app/party-server && PORT=3001 GAMES_CATALOG_URL=http://127.0.0.1:8080/api/games node server.js &
 
 # 2. Skribbl (Go on port 8081)
 if [ -f /app/skribbl/scribblers ]; then

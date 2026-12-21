@@ -1,0 +1,13 @@
+{
+  "id": "aale",
+  "server": "tabletop",
+  "title": "Aale und Rolltreppen",
+  "icon": "🐍",
+  "minPlayers": 1,
+  "maxPlayers": 6,
+  "minutes": 15,
+  "spectators": true,
+  "order": 140,
+  "desc": "Leiterspiel unter Wasser am 3D-Tisch: würfeln, Figur antippen und losschwimmen. Rolltreppen fahren hoch, Aale ziehen runter. Wer zuerst genau auf Feld 100 landet, gewinnt. Freie Plätze übernehmen Computer.",
+  "cover": "assets/cover_aale.jpg"
+}
