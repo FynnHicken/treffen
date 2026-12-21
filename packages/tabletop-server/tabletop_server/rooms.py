@@ -3,7 +3,7 @@
 Protokoll (Server → Client):
   SNAPSHOT {seq, you, state}        voller Zustand (beim Verbinden; Client ersetzt seinen Stand)
   EVENT    {seq, event: {type, …}}  Änderung; seq zählt lückenlos hoch, Lücke → Client fordert SNAPSHOT
-  PRESENCE {from, p}                Zeiger/„hält etwas“ eines anderen Mitglieds (ungeprüft, nicht gespeichert)
+  PRESENCE_BATCH {p: {id: Zeiger}}  Zeiger/„hält etwas“ eines anderen Mitglieds (ungeprüft, nicht gespeichert)
   ERROR    {code, message}          nur an den Absender
 """
 import copy

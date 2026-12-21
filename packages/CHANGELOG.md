@@ -25,6 +25,19 @@ Engine – es gibt keine „alten Stände“ einzelner Spiele, solange die CI gr
 
 ---
 
+## 2.11.0 – 2026-12-22
+
+Mehr Tische pro Prozessorkern (Messwerte: Issue #6). Spiele müssen nichts ändern.
+
+- **Postausgang je Verbindung** (`outbox.py`): eine Schlange und ein dauerhafter Sender statt eigener asyncio-Tasks je
+  Nachricht und Empfänger. Ein langsames Handy bremst niemanden; staut sich bei ihm zu viel, wird es getrennt und holt
+  sich beim Neuverbinden den vollen Stand.
+- **Zeiger gebündelt:** Der Server sammelt Zeiger je Raum und schickt höchstens 10-mal pro Sekunde eine Nachricht
+  `PRESENCE_BATCH {p: {<id>: Zeiger | null}}` (ersetzt `PRESENCE {from, p}`). Der Client sendet seinen Zeiger auch nur
+  noch 10-mal pro Sekunde. Tabs, die beim Update offen waren, sehen bis zum Neuladen keine fremden Zeiger.
+- **Spielstände werden erst beim Betreten geladen** (`Store.load` statt `load_all`), dadurch können sich mehrere
+  Prozesse eine Datei teilen (`GAMES_WORKERS`, siehe `games-server/start.py`).
+
 ## 2.10.0 – 2026-12-21
 
 Rechteckige Tische – alle sitzen gerade an einer Tischseite, niemand mehr an einer Ecke.

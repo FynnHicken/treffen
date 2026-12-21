@@ -46,7 +46,7 @@ add() { STEPS+=("$1|$2|$3"); }
 ENGINE_TOUCHED=0
 has '^packages/(tabletop|tabletop-server)/' && ENGINE_TOUCHED=1
 if (( ENGINE_TOUCHED == 1 )); then
-  for t in test_tabletop_ws test_seating test_variants test_free test_table; do add "engine:$t" py "packages/tabletop-server/tests/$t.py"; done
+  for t in test_tabletop_ws test_outbox test_seating test_variants test_free test_table; do add "engine:$t" py "packages/tabletop-server/tests/$t.py"; done
 fi
 CONF=0
 for g in $(ls -d games/*/server/main.py 2>/dev/null | cut -d/ -f2); do

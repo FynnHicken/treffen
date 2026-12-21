@@ -152,7 +152,16 @@ def main():
     con.execute("INSERT OR REPLACE INTO rooms (room_id, updated_at, state) VALUES ('KAPUTT', ?, '{nicht json')", (time.time(),))
     con.commit()
     s = Server()
-    ok("KAPUTT" not in s.app.state.rooms and "M5" in s.app.state.rooms, "Unlesbarer Eintrag übersprungen, Rest geladen")
+
+    async def besuch():
+        ok(not s.app.state.rooms, "Räume werden erst beim Betreten geladen")
+        k, m = await C("KAPUTT", "kim").open(), await C("M5", "anna").open()
+        await asyncio.sleep(0.4)
+        ok(k.snap and k.snap["state"]["status"] == "lobby", "Unlesbarer Spielstand: Raum fängt neu an")
+        ok(m.snap and m.snap["state"]["status"] == "playing", "Die anderen Räume laufen weiter")
+        for c in (k, m):
+            await c.ws.close()
+    asyncio.run(besuch())
     s.stop()
 
     print()

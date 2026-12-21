@@ -5,8 +5,8 @@ pickle (ein Spielstand kann so nie Code ausführen):
 - `mark_dirty(room_id)` bei jedem Broadcast; `flush()` schreibt geänderte Räume alle FLUSH_INTERVAL_SEC
   Sekunden und beim Herunterfahren.
 - Gespeichert werden nur Räume mit laufendem oder beendetem Spiel – Lobbys sind schnell neu erstellt.
-- Zu alte, unpassende oder kaputte Einträge werden beim Laden übersprungen und gelöscht, statt den Start
-  zu verhindern.
+- Geladen wird ein Raum erst, wenn ihn jemand betritt (`load`). Zu alte, unpassende oder kaputte Einträge werden
+  dabei gelöscht, der Raum fängt dann neu an.
 
 Pfad: `TABLETOP_DB` (z. B. data/mensch.sqlite3); leer = Speichern aus.
 """
@@ -85,21 +85,32 @@ class Store:
             except Exception as e:
                 print(f"[Persistenz] Raum {room_id} nicht gelöscht: {e!r}")
 
-    def load_all(self, restore: Callable[[dict], object]) -> Dict[str, object]:
-        """{room_id: Raum}; `restore(data)` baut den Raum (wirft bei unpassenden Daten)."""
+    def load(self, room_id: str, restore: Callable[[dict], object]) -> Optional[object]:
+        """Gespeicherter Raum oder None; `restore(data)` baut ihn (wirft bei unpassenden Daten).
+
+        Erst beim Betreten statt alles beim Start: So teilen sich mehrere Prozesse eine Datei, und jeder hält nur
+        seine eigenen Räume (games-server mit GAMES_WORKERS)."""
         conn = self._connect()
         if conn is None:
-            return {}
-        result = {}
-        cutoff = time.time() - MAX_AGE_SEC
-        for room_id, updated_at, blob in conn.execute("SELECT room_id, updated_at, state FROM rooms").fetchall():
+            return None
+        try:
+            row = conn.execute("SELECT state FROM rooms WHERE room_id = ? AND updated_at >= ?",
+                               (room_id, time.time() - MAX_AGE_SEC)).fetchone()
+            if row is None:
+                return None
+            room = restore(json.loads(row[0]))
+            print(f"[Persistenz] Raum {room_id} wiederhergestellt")
+            return room
+        except Exception as e:
+            print(f"[Persistenz] Raum {room_id} nicht lesbar, fängt neu an: {e!r}")
+            self.forget(room_id)
+            return None
+
+    def purge_old(self) -> None:
+        """Beim Start: Spielstände wegräumen, die niemand mehr holt."""
+        conn = self._connect()
+        if conn is not None:
             try:
-                if updated_at < cutoff:
-                    raise ValueError("zu alt")
-                result[room_id] = restore(json.loads(blob))
+                conn.execute("DELETE FROM rooms WHERE updated_at < ?", (time.time() - MAX_AGE_SEC,))
             except Exception as e:
-                print(f"[Persistenz] Raum {room_id} übersprungen: {e!r}")
-                conn.execute("DELETE FROM rooms WHERE room_id = ?", (room_id,))
-        if result:
-            print(f"[Persistenz] {len(result)} Spiel(e) wiederhergestellt: {', '.join(sorted(result))}")
-        return result
+                print(f"[Persistenz] Aufräumen fehlgeschlagen: {e!r}")

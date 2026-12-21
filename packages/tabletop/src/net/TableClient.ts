@@ -33,7 +33,7 @@ export class TableClient {
     private presenceTimer: ReturnType<typeof setTimeout> | null = null;
 
     /** Präsenz höchstens so oft senden (Server lässt 30/s zu) */
-    static PRESENCE_INTERVAL_MS = 66;
+    static PRESENCE_INTERVAL_MS = 100;    // so oft verschickt der Server Zeiger (PRESENCE_TICK_SEC)
 
     constructor(opts: { namespace: string; room: string; name: string }) {
         this.identity = loadIdentity(opts.namespace);
@@ -242,8 +242,10 @@ export class TableClient {
                 for (const fn of this.eventListeners) fn(msg.event);
                 this.setState(applyEvent(this.state, msg.event));
                 break;
-            case 'PRESENCE':
-                for (const fn of this.presenceListeners) fn(msg.from, msg.p);
+            case 'PRESENCE_BATCH':          // Zeiger aller, die sich bewegt haben – auch der eigene
+                for (const [from, p] of Object.entries(msg.p as Record<string, PresenceData | null>)) {
+                    if (from !== this.you) for (const fn of this.presenceListeners) fn(from, p);
+                }
                 break;
             case 'REACTION':
                 for (const fn of this.reactionListeners) fn(msg.from, msg.emoji);

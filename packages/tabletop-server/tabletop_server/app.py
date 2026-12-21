@@ -4,7 +4,9 @@
     app = create_app(GameDef("mensch", "Mensch ärgere dich nicht", ["#f2c230", ...]), client_dist=Path(...))
 
 Lehren aus Monopoly, hier von Anfang an eingebaut:
-- Senden an alle Clients parallel mit Timeout – ein langsames Handy bremst nicht den ganzen Raum.
+- Jede Verbindung hat einen eigenen Postausgang (outbox.py) – ein langsames Handy bremst nicht den ganzen Raum.
+- Zeiger gehen gebündelt raus: höchstens PRESENCE_TICK_SEC-mal eine Nachricht je Mitglied, egal wie viele sich bewegen.
+- Spielstände werden erst geladen, wenn jemand den Raum betritt – mehrere Prozesse können sich eine Datei teilen.
 - Ereignisse mit laufender Nummer statt bei jeder Änderung den vollen Zustand.
 - Erste Nachricht AUTH {secret}, Spieler-ID daran gebunden; bot_-IDs gesperrt; Host per Hub-Ticket.
 """
@@ -23,14 +25,15 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import auth
+from .outbox import Outbox, close_quietly
 from .persistence import FLUSH_INTERVAL_SEC, Store
 from .rooms import GameDef, Room
 
 SAFE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
-SEND_TIMEOUT_SEC = 3.0
 STALE_MEMBER_SEC = 90.0          # so lange bleibt ein getrennter Platz reserviert
 EMPTY_ROOM_TTL_SEC = 30 * 60
 PRESENCE_MAX_PER_SEC = 30
+PRESENCE_TICK_SEC = 0.1          # Zeiger eines Raums sammeln und zusammen verschicken
 REACTIONS = ("👍", "👏", "😂", "😮", "😅", "🤔", "🔥", "❤️", "😬", "🎉")    # Engine 2.7: Reaktionen am Platz
 REACT_MIN_GAP_SEC = 1.2
 AWAY_GRACE_SEC = float(os.environ.get("TABLETOP_AWAY_GRACE_SEC", "20"))  # danach spielt der Computer
@@ -47,46 +50,57 @@ def create_app(game: GameDef, client_dist: Optional[Path] = None, db_path: Optio
     app = FastAPI(title=f"Treffen-Spieltisch: {game.title}")
     store = Store(os.environ.get("TABLETOP_DB", "") if db_path is None else db_path)
     rooms: Dict[str, Room] = {}
-    sockets: Dict[str, Dict[str, WebSocket]] = {}   # room -> member -> ws
+    outboxes: Dict[str, Dict[str, Outbox]] = {}     # room -> member -> Postausgang der Verbindung
+    pointers: Dict[str, Dict[str, Optional[dict]]] = {}   # room -> member -> Zeiger seit dem letzten Versand
     locks: Dict[str, asyncio.Lock] = {}
     drivers: Dict[str, asyncio.Task] = {}
-    app.state.rooms, app.state.sockets, app.state.store = rooms, sockets, store
+    app.state.rooms, app.state.store = rooms, store
 
     def lock(room_id: str) -> asyncio.Lock:
         return locks.setdefault(room_id, asyncio.Lock())
 
-    async def send(ws: WebSocket, msg: dict) -> bool:
-        try:
-            await asyncio.wait_for(ws.send_text(json.dumps(msg)), SEND_TIMEOUT_SEC)
-            return True
-        except Exception:
-            return False
+    def send(room_id: str, member_id: str, msg: dict):
+        box = outboxes.get(room_id, {}).get(member_id)
+        if box is not None:
+            box.put(json.dumps(msg))
 
-    async def broadcast(room_id: str, msgs, exclude: Optional[str] = None):
+    def broadcast(room_id: str, msgs, exclude: Optional[str] = None):
+        """Legt die Nachrichten bei allen im Raum in den Postausgang (ohne await, Reihenfolge bleibt)."""
         if not msgs:
             return
-        if any(m.get("type") == "EVENT" for m in msgs):        # Zeiger (PRESENCE) ändern nichts Speicherwertes
+        if any(m.get("type") == "EVENT" for m in msgs):        # Reaktionen ändern nichts Speicherwertes
             store.mark_dirty(room_id)
-        targets = [(mid, ws) for mid, ws in sockets.get(room_id, {}).items() if mid != exclude]
+        targets = outboxes.get(room_id)
         if not targets:
             return
         room = rooms.get(room_id)
         personal = room is not None and any("views" in (m.get("event") or {}) or "secret" in (m.get("event") or {})
                                             for m in msgs)
         shared = None if personal else [json.dumps(m) for m in msgs]
-
-        async def deliver(mid, ws):
+        for mid, box in targets.items():
+            if mid == exclude:
+                continue
             # Spiele mit Geheimwissen: jedes Mitglied bekommt nur seine eigene Ansicht
-            payloads = shared or [json.dumps(room.personalize(m, mid)) for m in msgs]
-            try:
-                for p in payloads:
-                    await asyncio.wait_for(ws.send_text(p), SEND_TIMEOUT_SEC)
-            except Exception:
-                try:
-                    await ws.close(code=1011)   # zu langsam/kaputt → Client verbindet neu und holt SNAPSHOT
-                except Exception:
-                    pass
-        await asyncio.gather(*(deliver(mid, ws) for mid, ws in targets))
+            for payload in shared or [json.dumps(room.personalize(m, mid)) for m in msgs]:
+                box.put(payload)
+
+    def move_pointer(room_id: str, member_id: str, p: Optional[dict]):
+        """Zeiger vormerken; None = Zeiger verschwindet. Der erste seit dem letzten Versand stellt den Wecker."""
+        waiting = pointers.get(room_id)
+        if waiting is None:
+            waiting = pointers[room_id] = {}
+            asyncio.get_running_loop().call_later(PRESENCE_TICK_SEC, flush_pointers, room_id)
+        waiting[member_id] = p
+
+    def flush_pointers(room_id: str):
+        moved = pointers.pop(room_id, None)
+        if not moved:
+            return
+        payload = json.dumps({"type": "PRESENCE_BATCH", "p": moved})
+        for mid, box in outboxes.get(room_id, {}).items():
+            if box.busy or (len(moved) == 1 and mid in moved):
+                continue                    # es staut sich, oder es wäre nur der eigene Zeiger
+            box.put(payload)
 
     def auto_member(room: Room):
         """Mitglied am Zug, falls der Computer für es spielt (Bot oder lange getrennt), sonst None (reihum, Room)."""
@@ -107,7 +121,7 @@ def create_app(game: GameDef, client_dist: Optional[Path] = None, db_path: Optio
             while True:
                 await asyncio.sleep(delay)
                 room = rooms.get(room_id)
-                if not room or not sockets.get(room_id):
+                if not room or not outboxes.get(room_id):
                     return                                  # niemand schaut zu → pausieren
                 async with lock(room_id):
                     m = auto_member(room)
@@ -137,7 +151,7 @@ def create_app(game: GameDef, client_dist: Optional[Path] = None, db_path: Optio
                         delay = BOT_ROLL_DELAY + BOT_STEP_DELAY * len(path)
                         if not events:
                             return
-                await broadcast(room_id, events)
+                broadcast(room_id, events)
         except asyncio.CancelledError:
             pass
         except Exception as e:
@@ -152,15 +166,16 @@ def create_app(game: GameDef, client_dist: Optional[Path] = None, db_path: Optio
                     # Während des Spiels behalten Getrennte ihren Platz (der Computer vertritt sie)
                     events = room.remove_stale(STALE_MEMBER_SEC) if room.status != "playing" else []
                 if events:
-                    await broadcast(room_id, events)
+                    broadcast(room_id, events)
                 kick_driver(room_id)
-                if sockets.get(room_id):
+                if outboxes.get(room_id):
                     room.empty_since = None
                 elif room.empty_since is None:
                     room.empty_since = now
                 elif now - room.empty_since >= EMPTY_ROOM_TTL_SEC:
                     rooms.pop(room_id, None)
-                    sockets.pop(room_id, None)
+                    outboxes.pop(room_id, None)
+                    drivers.pop(room_id, None)
                     locks.pop(room_id, None)
                     store.forget(room_id)
 
@@ -174,7 +189,7 @@ def create_app(game: GameDef, client_dist: Optional[Path] = None, db_path: Optio
                 async with lock(room_id):
                     events = room.check_clock()
                 if events:
-                    await broadcast(room_id, events)
+                    broadcast(room_id, events)
 
     async def persist_loop():
         while True:
@@ -183,7 +198,7 @@ def create_app(game: GameDef, client_dist: Optional[Path] = None, db_path: Optio
 
     @app.on_event("startup")
     async def _start():
-        rooms.update(store.load_all(lambda data: Room.from_saved(data, game)))
+        store.purge_old()
         asyncio.create_task(housekeeping())
         asyncio.create_task(persist_loop())
         asyncio.create_task(clock_loop())
@@ -205,7 +220,7 @@ def create_app(game: GameDef, client_dist: Optional[Path] = None, db_path: Optio
         return {"rooms": [
             {"room": r.id, "members": sum(1 for m in r.members.values() if m.connected),
              "seats": r.seats, "variant": r.variant_id, "taken": sum(1 for m in r.members.values() if m.seat is not None)}
-            for r in rooms.values() if sockets.get(r.id)
+            for r in rooms.values() if outboxes.get(r.id)
         ]}
 
     @app.websocket("/ws/{room_id}/{member_id}")
@@ -226,21 +241,22 @@ def create_app(game: GameDef, client_dist: Optional[Path] = None, db_path: Optio
         if not auth.valid_client_secret(secret):
             await websocket.close(code=1008)
             return
-        room = rooms.get(room_id) or rooms.setdefault(room_id, Room(room_id, game))
+        room = rooms.get(room_id)
+        if room is None:
+            room = rooms[room_id] = store.load(room_id, lambda data: Room.from_saved(data, game)) or Room(room_id, game)
         digest = auth.hash_secret(secret)
         if room.secrets.get(member_id, digest) != digest:
-            await send(websocket, {"type": "ERROR", "code": "ID_IN_USE", "message": "Diese ID gehört einem anderen Browser."})
+            await websocket.send_text(json.dumps({"type": "ERROR", "code": "ID_IN_USE",
+                                                  "message": "Diese ID gehört einem anderen Browser."}))
             await websocket.close(code=4003)
             return
         room.secrets[member_id] = digest
 
-        old = sockets.setdefault(room_id, {}).get(member_id)
-        sockets[room_id][member_id] = websocket
-        if old is not None and old is not websocket:
-            try:
-                await old.close(code=4000)   # zweiter Tab/Reconnect ersetzt den alten
-            except Exception:
-                pass
+        old = outboxes.setdefault(room_id, {}).get(member_id)
+        box = outboxes[room_id][member_id] = Outbox(websocket)
+        if old is not None:
+            old.stop()
+            await close_quietly(old.ws, 4000)   # zweiter Tab/Reconnect ersetzt den alten
 
         presence_budget, presence_t = PRESENCE_MAX_PER_SEC, time.monotonic()
         react_t = 0.0
@@ -261,7 +277,7 @@ def create_app(game: GameDef, client_dist: Optional[Path] = None, db_path: Optio
                     emoji = data.get("emoji")
                     if joined and emoji in REACTIONS and now - react_t >= REACT_MIN_GAP_SEC:
                         react_t = now
-                        await broadcast(room_id, [{"type": "REACTION", "from": member_id, "emoji": emoji}])
+                        broadcast(room_id, [{"type": "REACTION", "from": member_id, "emoji": emoji}])
                     continue
 
                 if action == "PRESENCE":
@@ -275,7 +291,7 @@ def create_app(game: GameDef, client_dist: Optional[Path] = None, db_path: Optio
                     presence_budget -= 1
                     p = clean_presence(data.get("p"))
                     if p is not None:
-                        await broadcast(room_id, [{"type": "PRESENCE", "from": member_id, "p": p}], exclude=member_id)
+                        move_pointer(room_id, member_id, p)
                     continue
 
                 async with lock(room_id):
@@ -290,43 +306,43 @@ def create_app(game: GameDef, client_dist: Optional[Path] = None, db_path: Optio
                             wants_host = False
                         events = room.join(member_id, data.get("name"), wants_host, hub_pid)
                         joined = True
-                        await send(websocket, room.snapshot_for(member_id))
-                        await broadcast(room_id, events, exclude=member_id)
+                        send(room_id, member_id, room.snapshot_for(member_id))
+                        broadcast(room_id, events, exclude=member_id)
                     elif not joined:
                         continue
                     elif action == "SYNC":
-                        await send(websocket, room.snapshot_for(member_id))
+                        send(room_id, member_id, room.snapshot_for(member_id))
                     elif action == "SIT":
-                        await broadcast(room_id, room.sit(member_id, data.get("seat")))
+                        broadcast(room_id, room.sit(member_id, data.get("seat")))
                     elif action == "STAND":
-                        await broadcast(room_id, room.stand_up(member_id))
+                        broadcast(room_id, room.stand_up(member_id))
                     elif action == "ROLL":
-                        await broadcast(room_id, room.roll(member_id, data.get("power")))
+                        broadcast(room_id, room.roll(member_id, data.get("power")))
                     elif action == "START":
-                        await broadcast(room_id, room.start(member_id))
+                        broadcast(room_id, room.start(member_id))
                     elif action == "SET_SETTINGS":
-                        await broadcast(room_id, room.set_settings(member_id, data.get("settings")))
+                        broadcast(room_id, room.set_settings(member_id, data.get("settings")))
                     elif action == "NEW_ROUND":
-                        await broadcast(room_id, room.new_round(member_id))
+                        broadcast(room_id, room.new_round(member_id))
                     elif action == "ADD_BOT":
-                        await broadcast(room_id, room.add_bot(member_id, data.get("seat")))
+                        broadcast(room_id, room.add_bot(member_id, data.get("seat")))
                     elif action == "REMOVE_BOT":
-                        await broadcast(room_id, room.remove_bot(member_id, data.get("seat")))
+                        broadcast(room_id, room.remove_bot(member_id, data.get("seat")))
                     elif action == "UNDO":
-                        await broadcast(room_id, room.undo_request(member_id))
+                        broadcast(room_id, room.undo_request(member_id))
                     elif action == "UNDO_ANSWER":
-                        await broadcast(room_id, room.undo_answer(member_id, data.get("yes")))
+                        broadcast(room_id, room.undo_answer(member_id, data.get("yes")))
                     elif action == "ACT":
-                        await broadcast(room_id, room.act(member_id, data.get("act")))
+                        broadcast(room_id, room.act(member_id, data.get("act")))
                     elif action == "GRAB":
-                        await broadcast(room_id, room.grab(member_id, data.get("piece")))
+                        broadcast(room_id, room.grab(member_id, data.get("piece")))
                     elif action == "RELEASE":
-                        await broadcast(room_id, room.release(member_id, data.get("piece")))
+                        broadcast(room_id, room.release(member_id, data.get("piece")))
                     elif action == "DROP":
                         events = room.drop(member_id, data.get("piece"), data.get("field"))
-                        await broadcast(room_id, events)
+                        broadcast(room_id, events)
                         if events and events[-1]["event"]["type"] == "PIECE_RELEASED":
-                            await send(websocket, {"type": "ERROR", "code": "DROP_REJECTED",
+                            send(room_id, member_id, {"type": "ERROR", "code": "DROP_REJECTED",
                                                    "piece": data.get("piece"), "message": "Dort kann die Figur nicht hin."})
                 kick_driver(room_id)
         except WebSocketDisconnect:
@@ -334,12 +350,13 @@ def create_app(game: GameDef, client_dist: Optional[Path] = None, db_path: Optio
         except Exception as e:
             print(f"[{room_id}] Fehler bei {member_id}: {e!r}")
         finally:
-            if sockets.get(room_id, {}).get(member_id) is websocket:
-                del sockets[room_id][member_id]
+            box.stop()
+            if outboxes.get(room_id, {}).get(member_id) is box:
+                del outboxes[room_id][member_id]
                 async with lock(room_id):
                     events = room.disconnected(member_id)
-                await broadcast(room_id, events)
-                await broadcast(room_id, [{"type": "PRESENCE", "from": member_id, "p": None}])
+                broadcast(room_id, events)
+                move_pointer(room_id, member_id, None)
 
     if client_dist is not None:
         index = client_dist / "index.html"
