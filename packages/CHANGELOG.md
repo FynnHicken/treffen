@@ -25,11 +25,13 @@ Engine – es gibt keine „alten Stände“ einzelner Spiele, solange die CI gr
 
 ---
 
-## 2.9.1 – 2026-12-19
+## 2.9.1 – 2026-12-21
 
 - **Fix:** Folgt einem Zug sofort ein zweiter Zug derselben Figur (Rolltreppe/Aal, Leiter, Sprungfeld), hängt die
   Animation ihn jetzt hinten an. Vorher brach der zweite Zug das Feld-für-Feld-Laufen ab, die Figur hüpfte danach den
   Rest des ersten Wegs nach und wieder zurück. Der angehängte Sprung dauert je nach Weite etwas länger.
+  Steht der Tab im Hintergrund oder ist eine Figur mehr als 16 Schritte im Rückstand, springt sie direkt ans Ziel,
+  statt alles nachzuspielen.
 
 ## 2.9.0 – 2026-12-21
 

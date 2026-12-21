@@ -9,11 +9,13 @@ import { BOARD_THICKNESS, createBoard } from './board';
 startTable({
     id: 'aale',
     title: 'Aale und Rolltreppen',
+    tableSize: 16,      // etwas größer: so bleiben die Namensschilder der schrägen Plätze neben dem breiten Brett frei
     hint: 'Becher greifen & schütteln = würfeln · Figur antippen = losschwimmen · Ziehen: drehen · Zwei Finger: zoomen',
     texts: { start: 'Losschwimmen', newRound: 'Neue Runde' },
     board: (layout, ctx) => ({
         object: createBoard(layout, ctx.anisotropy, ctx.hiRes),
         surfaceY: BOARD_THICKNESS,
+        focusRadius: 6.9,
         obstacles: boardObstacles(layout, BOARD_THICKNESS),
     }),
 });

@@ -1,6 +1,6 @@
 # Aale und Rolltreppen
 
-Leiterspiel unter Wasser am Treffen-Spieltisch (Engine 2.8, Regel-API 2), für 2–6 Spieler und Computer.
+Leiterspiel unter Wasser am Treffen-Spieltisch (Engine 2.9, Regel-API 2), für 2–6 Spieler und Computer.
 
 | Datei | Inhalt |
 |---|---|

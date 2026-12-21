@@ -45,6 +45,10 @@ Vorbild: Commit `e9c89e4` (Mau-Mau). `games/<spiel>/Dockerfile`, Dienst in `dock
 Titelbild `party-hub/assets/cover_<spiel>.jpg` (aus dem echten Tisch: `games/maumau/tests/ui/make_cover.py`),
 `KNOWN_GAME_IDS` in `party-server/server.js`, `start.sh`, Test `party-hub/tests/<spiel>_via_hub.py` + CI-Schritt.
 
+## Aale und Rolltreppen (Leiterspiel am Spieltisch, im Hub)
+`games/aale/` – `server/layout.py` (10×10-Brett, Lage der Rolltreppen und Aale), `server/rules.py`, Client `src/board.ts` (gemaltes Brett).
+Einzeln Port 8101, Komplett-Image intern 8093. Tests: `tests/test_rules.py`, `tests/ui/aale_smoke.py`, `party-hub/tests/aale_via_hub.py`.
+
 ## Monopoly am Spieltisch (neu, Prototyp, nicht im Hub)
 `games/monopoly2/` – eigenständig neu, vom bisherigen Monopoly kommen nur Bilder/Modelle (`/material`, nur gelesen).
 `server/rules.py` (Spielablauf im Dateikopf), `layout.py` (Plätze am Tisch), `board.py` (Felder, Mieten); Client `src/board.ts`

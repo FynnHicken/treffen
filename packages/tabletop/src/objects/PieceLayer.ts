@@ -38,6 +38,8 @@ interface Base { yaw: number; pitch: number; roll: number; scale?: number }
 interface Pose extends Base { pos: THREE.Vector3 }
 /** Schritt in der Warteschlange einer Figur; ohne dur/height ein kurzer Hüpfer von Feld zu Feld */
 interface Step extends Pose { dur?: number; height?: number }
+/** So viele Schritte darf eine Figur höchstens im Rückstand sein (ein ganzer Wurf mit zwei Würfeln + Sprung = 13) */
+const MAX_QUEUE = 16;
 const FLAT: Base = { yaw: 0, pitch: 0, roll: 0, scale: 1 };
 
 /** kleine, feste Unordnung je Karte (Stapel sehen sonst wie gedruckt aus) */
@@ -614,7 +616,10 @@ export class PieceLayer {
                 const dist = Math.hypot(target.pos.x - last.x, target.pos.z - last.z);
                 pts[0] = { ...target, dur: HOP_DURATION + Math.min(0.5, dist * 0.07), height: Math.max(0.15, Math.min(0.8, dist * 0.14)) };
             }
-            v.queue = [...(v.queue ?? []), ...pts];
+            // Tab im Hintergrund: dort stehen Animationen still, die Züge würden sich stauen und beim Zurückkommen alle
+            // nachgespielt. Dann (oder wenn der Rückstand zu groß wird) gleich ans Ziel stellen.
+            if (document.hidden || (v.queue?.length ?? 0) + pts.length > MAX_QUEUE) this.settle(v, target);
+            else v.queue = [...(v.queue ?? []), ...pts];
             return;
         }
         if (walk) {
@@ -624,6 +629,19 @@ export class PieceLayer {
             return;
         }
         this.flyTo(v, target, true);
+    }
+
+    /** Ohne Animation ans Ziel stellen und ausstehende Schritte vergessen. */
+    private settle(v: Vis, pose: Pose): void {
+        v.hop = undefined;
+        v.queue = undefined;
+        v.mode = 'rest';
+        v.pos.copy(pose.pos);
+        v.base = { yaw: pose.yaw, pitch: pose.pitch, roll: 0, scale: pose.scale ?? 1 };
+        v.tilt.set(0, 0);
+        this.place(v);
+        this.updateHints();
+        this.table.invalidate();
     }
 
     private onGrabbedByOther(id: string): void {
