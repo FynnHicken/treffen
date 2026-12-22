@@ -10,6 +10,7 @@ games/monopoly/images
 # Gebaute Clients und Spielstände (Monopoly hat unter static/ seine Bilder und Modelle)
 games/*/static
 !games/monopoly/static
+!games/guess-the-meme/static
 games/monopoly/static/dist
 games/*/data
 games/*/tests/ui/shots
