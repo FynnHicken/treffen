@@ -59,7 +59,7 @@ export interface TableAppOptions {
     /** Brett aus dem Layout (Standard: Holzbrett mit runden bzw. eckigen Feldern, siehe boards/generic.ts) */
     board?: (layout: Layout, ctx: BoardContext) => THREE.Object3D | BoardHandle;
     /** Modell einer Figur (Standard: nach `kind` – pawn, disc, stone, cube, …, siehe objects/pieces.ts; card → Karte) */
-    piece?: (id: string, spec: PieceSpec, layout: Layout) => THREE.Object3D;
+    piece?: (id: string, spec: PieceSpec, layout: Layout, show: string | null) => THREE.Object3D;
     /** Figuren-Oberfläche, wenn das Brett sie nicht meldet */
     surfaceY?: number;
     liftHeight?: number;

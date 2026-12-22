@@ -112,7 +112,7 @@ export class MoneyLayer {
     /** Liegt das Feld auf dem Brett oder auf dem Tisch daneben? */
     private floor(f: FieldSpec): number {
         const half = (this.state?.layout.board?.size ?? 0) / 2;
-        return Math.max(Math.abs(f.x), Math.abs(f.z)) < half ? this.opts.surfaceY() : 0.012;
+        return Math.max(Math.abs(f.x), Math.abs(f.z)) < half ? this.opts.surfaceY() + (f.y ?? 0) : 0.012;
     }
 
     private point(id: string, dx = 0, dz = 0): THREE.Vector3 {
@@ -136,7 +136,7 @@ export class MoneyLayer {
         const own = seat == null ? undefined : Object.keys(money).find(id => this.field(id)?.owner === seat);
         const of = own ? this.field(own) : undefined;
         this.sum.visible = !!of;
-        this.glow.visible = !!of && this.pays().some(p => p.from === own && p.exact !== undefined);
+        this.glow.visible = !!of && this.pays().some(p => p.from === own && (p.exact !== undefined || p.glow));
         if (own && of) {
             this.glow.position.copy(this.point(own)).setY(this.floor(of) + 0.004);
             this.glow.rotation.set(-Math.PI / 2, this.yaw(of), 0);

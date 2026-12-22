@@ -19,14 +19,15 @@ import * as THREE from 'three';
 import type { TableScene } from '../engine/TableScene';
 import type { TableClient } from '../net/TableClient';
 import type { FieldSpec, Layout, PieceSpec, TableState } from '../net/state';
-import { capture, cardLift, cardPlace, goal, knock, lift, reject, rideDown, rideUp, step, vibrate } from '../audio/sfx';
+import { capture, cardLift, cardPlace, goal, lift, place, reject, rideDown, rideUp, step, vibrate } from '../audio/sfx';
 import { CARD_H } from './cards';
 
 export interface PieceLayerOptions {
     /** Höhe der Oberfläche, auf der Figuren stehen (z. B. Brettoberkante); Funktion = kann sich ändern (anderes Brett) */
     surfaceY: number | (() => number);
     /** 3D-Objekt für eine Figur (Ursprung = Mitte des Fußes) */
-    createMesh: (id: string, spec: PieceSpec, layout: Layout) => THREE.Object3D;
+    /** `show`: Vorderseite einer Karte (Schlüssel in layout.cards), wenn ich sie sehen darf */
+    createMesh: (id: string, spec: PieceSpec, layout: Layout, show: string | null) => THREE.Object3D;
     /** Wie hoch eine gehaltene Figur schwebt */
     liftHeight?: number;
     /** Züge mit eigenem Klang (Engine 2.12): `reason` des Zugs → Fahrt nach oben bzw. Rutsch nach unten */
@@ -201,15 +202,17 @@ export class PieceLayer {
     }
 
     private makeMesh(id: string, spec: PieceSpec, kind: string, layout: Layout): THREE.Object3D {
-        const obj = this.opts.createMesh(id, { ...spec, kind }, layout);
+        const obj = this.opts.createMesh(id, { ...spec, kind }, layout, this.client.state?.pieces[id]?.show ?? null);
         if (kind !== 'card') {
             // Großzügige, unsichtbare Trefferfläche (für Finger); Karten sind selbst groß genug
-            const r = Math.min(0.34, this.spacing * 0.42);
+            // Kleine Gegenstände (Häuser) melden ihre eigene: obj.userData.hit = { r, h } (Engine 2.15)
+            const own = obj.userData.hit as { r: number; h: number } | undefined;
+            const r = own?.r ?? Math.min(0.34, this.spacing * 0.42), h = own?.h ?? 0.85;
             const hit = new THREE.Mesh(
-                new THREE.CylinderGeometry(r, r, 0.85, 12),
+                new THREE.CylinderGeometry(r, r, h, 12),
                 new THREE.MeshBasicMaterial({ visible: false })
             );
-            hit.position.y = 0.42;
+            hit.position.y = h / 2;
             obj.add(hit);
         }
         obj.userData.pieceId = id;
@@ -232,7 +235,7 @@ export class PieceLayer {
             if (v.mode === 'hop' && v.hop) v.hop.b0 = { ...v.hop.b0, roll: Math.PI };
             else if (v.mode === 'rest') this.flyTo(v, { pos: v.pos.clone(), ...v.base }, false, { height: 0.25, dur: 0.35, roll: Math.PI });
         } else {
-            knock(0.4, 1.3);
+            place(0.45, 1.2);
         }
         this.place(v);
         this.group.add(v.obj);
@@ -242,7 +245,7 @@ export class PieceLayer {
 
     fieldPos(fieldId: string): THREE.Vector3 {
         const f: FieldSpec | undefined = this.layout?.fields[fieldId];
-        return new THREE.Vector3(f?.x ?? 0, this.surfaceY, f?.z ?? 0);
+        return new THREE.Vector3(f?.x ?? 0, this.surfaceY + (f?.y ?? 0), f?.z ?? 0);
     }
 
     /** Ruhelage eines Gegenstands – auf einem Feld bzw. in seiner Zone (Stapel, Hand, Auslage). */
@@ -255,7 +258,11 @@ export class PieceLayer {
             // Mehrere Figuren auf einem Feld: kleines Raster, in Blickrichtung des Felds gedreht
             const here = Object.entries(s.pieces).filter(([pid, p]) => p.field === fid || pid === id).map(([pid]) => pid).sort();
             const n = here.length, i = here.indexOf(id), yaw = -THREE.MathUtils.degToRad(f.angle ?? 0);
-            if (n > 1) {
+            if (f.spots?.length) {
+                const [dx, dz] = f.spots[i % f.spots.length];
+                pos.x += Math.cos(yaw) * dx + Math.sin(yaw) * dz;
+                pos.z += -Math.sin(yaw) * dx + Math.cos(yaw) * dz;
+            } else if (n > 1) {
                 const rows = Math.ceil(n / 2), gap = Math.min(0.36, this.spacing * 0.45);
                 const dx = (i % 2 - 0.5) * gap, dz = (Math.floor(i / 2) - (rows - 1) / 2) * gap * 1.15;
                 pos.x += Math.cos(yaw) * dx + Math.sin(yaw) * dz;
@@ -278,15 +285,15 @@ export class PieceLayer {
         const i = mates.findIndex(m => m.pid === id), n = mates.length;
         if (f.zone === 'stack') {
             pos.y += i * 0.012;
-            return { pos, yaw: jitter(id) - 0.04, pitch: 0, roll: 0 };
+            return { pos, yaw: jitter(id) - 0.04 - THREE.MathUtils.degToRad(f.angle ?? 0), pitch: 0, roll: 0, scale: f.scale };
         }
         const yaw = -THREE.MathUtils.degToRad(f.angle ?? 0);
         const tx = Math.cos(yaw), tz = -Math.sin(yaw);          // entlang der Tischkante
         const ox = Math.sin(yaw), oz = Math.cos(yaw);           // zum Besitzer hin
         if (f.zone === 'row') {
-            const off = (i - (n - 1) / 2) * 0.7;
+            const off = (i - (n - 1) / 2) * 0.7 * (f.scale ?? 1);
             pos.x += tx * off; pos.z += tz * off;
-            return { pos, yaw, pitch: 0, roll: 0 };
+            return { pos, yaw, pitch: 0, roll: 0, scale: f.scale };
         }
         // Hand: aufgefächert; die eigene kippt zum Spieler, spielbare Karten rücken etwas vor
         const step = Math.min(0.42, 3.4 / Math.max(1, n));
@@ -374,7 +381,7 @@ export class PieceLayer {
         const s = this.lastState, me = this.client.me;
         const movable = new Set<string>();
         if (s?.status === 'playing' && me && this.client.myTurn) {
-            for (const m of s.play?.moves ?? []) movable.add(m.piece);
+            for (const m of s.play?.moves ?? []) if (!m.quiet) movable.add(m.piece);
         }
         for (const [id, r] of this.hintRings) {
             if (!movable.has(id)) { this.table.scene.remove(r); this.hintRings.delete(id); }
@@ -777,7 +784,7 @@ export class PieceLayer {
                             if (v.kind === 'card') {
                                 cardPlace();
                             } else if (h.landSound === 'home') {
-                                knock(0.32, 1.1);
+                                place(0.4, 1.06);
                             } else if (next?.ride) {
                                 step(v.stepIdx ?? 0, true);          // angekommen – jetzt geht die Fahrt los
                             } else if (next) {
@@ -788,7 +795,7 @@ export class PieceLayer {
                             } else if (v.stepIdx !== undefined) {
                                 step(v.stepIdx, true);
                             } else {
-                                knock(0.55, 1);
+                                place(0.65, 1);
                             }
                         }
                         if (next) {

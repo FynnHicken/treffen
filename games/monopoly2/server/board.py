@@ -1,4 +1,5 @@
 """Spielplan: 40 Felder im Uhrzeigersinn ab Los. Preise und Mieten wie auf Brett und Besitzrechtkarten."""
+from typing import Optional
 
 # (Name, Art, Preis, Gruppe, Mieten ohne Haus / 1–4 Häuser / Hotel)
 _S = "street"
@@ -36,11 +37,35 @@ def group_of(i: int):
     return [j for j in DEEDS if GROUP[j] == GROUP[i]]
 
 
-def rent(i: int, owner: dict, roll: int) -> int:
-    """Miete (noch ohne Häuser). owner: Feld → Platz."""
+STREETS = [i for i in DEEDS if KIND[i] == "street"]
+MAX_HOUSES, MAX_HOTELS = 32, 12
+HOTEL = 5                                        # so viel zählt ein Hotel in `houses`
+BAIL = 50
+
+
+def house_cost(i: int) -> int:
+    return (50, 100, 150, 200)[i // 10]
+
+
+def mortgage(i: int) -> int:
+    return PRICE[i] // 2
+
+
+def redeem(i: int) -> int:
+    """Hypothek auslösen: Betrag plus 10 % Zinsen (aufgerundet)."""
+    return mortgage(i) + interest(i)
+
+
+def interest(i: int) -> int:
+    return -(-mortgage(i) // 10)
+
+
+def rent(i: int, owner: dict, roll: int, houses: Optional[dict] = None, near: bool = False) -> int:
+    """Miete. owner: Feld → Platz, houses: Feld → Häuser (5 = Hotel), near: Karte „zum nächsten Bahnhof/Werk“."""
     mine = [j for j in group_of(i) if owner.get(str(j)) == owner[str(i)]]
     if KIND[i] == "rail":
-        return 25 * 2 ** (len(mine) - 1)
+        return 25 * 2 ** (len(mine) - 1) * (2 if near else 1)
     if KIND[i] == "util":
-        return roll * (10 if len(mine) == 2 else 4)
-    return RENTS[i][0] * (2 if len(mine) == len(group_of(i)) else 1)
+        return roll * (10 if near or len(mine) == 2 else 4)
+    n = (houses or {}).get(str(i), 0)
+    return RENTS[i][n] if n else RENTS[i][0] * (2 if len(mine) == len(group_of(i)) else 1)

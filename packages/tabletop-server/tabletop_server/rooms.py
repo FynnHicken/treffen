@@ -416,6 +416,9 @@ class Room:
             st = {**st, "to_move": list(self.rules.to_move(self))}
         if isinstance(st, dict) and self.clock and self.status in ("playing", "finished"):
             st = {**st, "clock": self.clock_view()}
+        due = self.deadline() if isinstance(st, dict) else None
+        if due is not None:
+            st = {**st, "timer": {"left": round(max(0.0, due - time.time()), 1)}}
         if isinstance(st, dict) and self.status == "playing" and self.settings().get("undo"):
             st = {**st, "undoable": sorted({h["seat"] for h in self.history}), "undo_ask": self._undo_public()}
         if isinstance(st, dict) and getattr(self.rules, "action_buttons", False) and "acts" not in st:
@@ -879,6 +882,19 @@ class Room:
             self.status = "finished"
             evs = []
         evs.append({"type": "NOTE", "text": "⏱ {p%d}: Zeit abgelaufen" % out, "you": {str(out): "⏱ Deine Zeit ist abgelaufen"}})
+        return [self.next_event(e) for e in evs] + [self._play_event()]
+
+    # ---------- Zeit läuft ab (Engine 2.15) ----------
+    def deadline(self) -> Optional[float]:
+        """Wann etwas von selbst passiert (Regeln: deadline), z. B. der Hammer einer Versteigerung."""
+        hook = getattr(self.rules, "deadline", None)
+        return hook(self) if hook and self.status == "playing" and self.game is not None and not self.free else None
+
+    def check_deadline(self, now: Optional[float] = None) -> List[dict]:
+        due = self.deadline()
+        if due is None or (time.time() if now is None else now) < due:
+            return []
+        evs = self.rules.on_deadline(self) or []
         return [self.next_event(e) for e in evs] + [self._play_event()]
 
     # ---------- Zug zurücknehmen (Engine 2.6) ----------

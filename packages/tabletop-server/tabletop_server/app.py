@@ -180,16 +180,19 @@ def create_app(game: GameDef, client_dist: Optional[Path] = None, db_path: Optio
                     store.forget(room_id)
 
     async def clock_loop():
-        """Schachuhr: abgelaufene Zeit beenden die Partie (Engine 2.6)."""
+        """Schachuhr: abgelaufene Zeit beenden die Partie (Engine 2.6). Fristen der Regeln (Engine 2.15): Hammer fällt."""
         while True:
             await asyncio.sleep(0.25)
             for room_id, room in list(rooms.items()):
-                if not room.clock or room.status != "playing":
+                if room.status != "playing" or not (room.clock or room.deadline() is not None):
                     continue
                 async with lock(room_id):
-                    events = room.check_clock()
+                    # Fristen ruhen, solange niemand am Tisch sitzt (die Computer machen dann auch Pause)
+                    events = (room.check_clock() if room.clock else []) \
+                        or (room.check_deadline() if outboxes.get(room_id) else [])
                 if events:
                     broadcast(room_id, events)
+                    kick_driver(room_id)
 
     async def persist_loop():
         while True:

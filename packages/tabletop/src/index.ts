@@ -19,7 +19,7 @@ export { PieceLayer } from './objects/PieceLayer';
 export type { PieceLayerOptions } from './objects/PieceLayer';
 export { createPawn, pawnGeometry, lacqueredWood } from './objects/pawn';
 export {
-    knock, lift, step, rattle, pour, rideUp, rideDown, dieBounce, rolledHigh, capture, goal, turnChime, reject, win,
+    knock, lift, place, step, rattle, pour, rideUp, rideDown, dieBounce, rolledHigh, capture, goal, turnChime, reject, win,
     cardLift, cardPlace, vibrate, setMuted, isMuted, unlockAudioOnGesture
 } from './audio/sfx';
 // Engine 2.13: Würfelklänge je Material und Unterlage, zufällig variiert

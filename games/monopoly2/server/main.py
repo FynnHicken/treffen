@@ -1,4 +1,4 @@
-"""Monopoly am Spieltisch (neu, Prototyp).  Start: python games/monopoly2/server/main.py  (Port 8099, Client vorher bauen)"""
+"""Monopoly am Spieltisch (neu).  Start: python games/monopoly2/server/main.py  (Port 8099, Client vorher bauen)"""
 import os
 import sys
 from pathlib import Path
@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from layout import COLORS, LAYOUT, TABLE  # noqa: E402
 from rules import MonopolyRules  # noqa: E402
 
-GAME_VERSION = "0.1.0"
+GAME_VERSION = "0.2.0"
 GAME = GameDef("monopoly2", "Monopoly", COLORS, layout=LAYOUT, rules=MonopolyRules(), version=GAME_VERSION, free_play=False, table=TABLE,
                lobby="Setzt euch hin oder holt Computer an freie Plätze – dann starten.")
 CLIENT_DIST = Path(os.environ.get("MONOPOLY2_CLIENT_DIST", Path(__file__).resolve().parents[1] / "static"))

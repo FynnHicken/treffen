@@ -1,4 +1,4 @@
-/** Urkunden (Bild auf Karton) und Spielfiguren (Metallmodelle auf farbigem Sockel). */
+/** Urkunden (Bild auf Karton, belastet: rote Hypothekenseite), Ereigniskarten, Häuser und Hotels, Figuren auf farbigem Sockel. */
 import * as THREE from 'three';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { CARD_H, CARD_T, type Layout, type PieceSpec } from '@treffen/tabletop';
@@ -33,14 +33,121 @@ const cardGeo = new THREE.BoxGeometry(W, CARD_T, CARD_H);
 const edge = new THREE.MeshStandardMaterial({ color: 0xf3efe4, roughness: 0.8 });
 let back: THREE.Material | null = null;
 
-function deed(sq: number): THREE.Object3D {
+function deed(sq: number, show: string | null, catalog: Record<string, CardText>): THREE.Object3D {
     back ??= new THREE.MeshStandardMaterial({ map: texture('cards/hypothek_rueckseite.png'), roughness: 0.6 });
-    const front = new THREE.MeshStandardMaterial({ map: texture(`cards/${DEED[sq]}.png`), roughness: 0.6 });
+    const front = show?.startsWith('m') ? mortgaged(show, catalog[show])
+        : new THREE.MeshStandardMaterial({ map: texture(`cards/${DEED[sq]}.png`), roughness: 0.6 });
     const m = new THREE.Mesh(cardGeo, [edge, edge, front, back, edge, edge]);
     m.position.y = CARD_T / 2;
     m.castShadow = m.receiveShadow = true;
     const g = new THREE.Group();
     g.add(m);
+    return g;
+}
+
+// ---------- gezeichnete Karten: Hypothek, Ereignis, Gemeinschaft ----------
+interface CardText { title: string; text?: string; icon?: string; deck?: 'chance' | 'chest'; got?: number; back?: number }
+const FONT = 'system-ui, sans-serif', EMOJI = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", system-ui';
+const DECKS = { chance: { color: '#c2571a', sign: '?', name: 'Ereignis' }, chest: { color: '#1f6f8b', sign: '!', name: 'Gemeinschaft' } };
+const drawn = new Map<string, THREE.Material>();
+
+function painted(key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): THREE.Material {
+    let mat = drawn.get(key);
+    if (!mat) {
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        draw(c.getContext('2d')!);
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 8;
+        mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 });
+        drawn.set(key, mat);
+    }
+    return mat;
+}
+
+/** Text umbrechen und mittig um (x, y) setzen; wird kleiner, bis er in `maxH` passt */
+function block(g: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, maxH: number, size: number, weight = 600): void {
+    for (; size > 14; size -= 2) {
+        g.font = `${weight} ${size}px ${FONT}`;
+        const lines: string[] = [''];
+        for (const word of text.split(' ')) {
+            const next = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${word}` : word;
+            if (g.measureText(next).width > maxW && lines[lines.length - 1]) lines.push(word); else lines[lines.length - 1] = next;
+        }
+        const lh = size * 1.28;
+        if (lines.length * lh > maxH || lines.some(l => g.measureText(l).width > maxW)) continue;
+        lines.forEach((l, i) => g.fillText(l, x, y + (i - (lines.length - 1) / 2) * lh));
+        return;
+    }
+}
+
+function mortgaged(key: string, c: CardText): THREE.Material {
+    return painted(key, 360, 560, g => {
+        g.fillStyle = '#a32118'; g.fillRect(0, 0, 360, 560);
+        g.lineWidth = 8; g.strokeStyle = '#f6ddc8'; g.strokeRect(20, 20, 320, 520);
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff3e4';
+        block(g, 'HYPOTHEK', 180, 92, 290, 80, 52, 800);
+        block(g, c.title, 180, 200, 290, 110, 42, 700);
+        g.globalAlpha = 0.85;
+        block(g, 'Keine Miete, bis sie ausgelöst ist', 180, 312, 280, 90, 28, 500);
+        g.globalAlpha = 1;
+        block(g, `Bekommen: ${c.got} M`, 180, 418, 290, 44, 30, 600);
+        block(g, `Auslösen: ${c.back} M`, 180, 472, 290, 50, 36, 800);
+    });
+}
+
+/** Quer liegende Karte (Stapel in der Brettmitte) */
+export const EVENT_W = 1.5, EVENT_D = 1.0;
+const eventGeo = new THREE.BoxGeometry(EVENT_W, CARD_T, EVENT_D);
+
+function eventCard(deck: 'chance' | 'chest', key: string | null, c: CardText | undefined): THREE.Object3D {
+    const d = DECKS[deck];
+    const reverse = painted(`${deck}-back`, 768, 512, g => {
+        g.fillStyle = d.color; g.fillRect(0, 0, 768, 512);
+        g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = 14;
+        for (let k = -512; k < 768; k += 56) { g.beginPath(); g.moveTo(k, 512); g.lineTo(k + 512, 0); g.stroke(); }
+        g.beginPath(); g.arc(384, 236, 132, 0, Math.PI * 2); g.fillStyle = '#fdf6e6'; g.fill();
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = d.color;
+        g.font = `800 190px ${FONT}`; g.fillText(d.sign, 384, 246);
+        g.fillStyle = '#fdf6e6'; g.font = `800 52px ${FONT}`; g.fillText(d.name.toUpperCase(), 384, 440);
+    });
+    const front = !c || !key ? reverse : painted(key, 960, 640, g => {
+        g.fillStyle = '#fdf6e6'; g.fillRect(0, 0, 960, 640);
+        g.fillStyle = d.color; g.fillRect(0, 0, 960, 112);
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fdf6e6';
+        g.font = `800 56px ${FONT}`; g.fillText(d.name, 480, 60);
+        g.font = `150px ${EMOJI}`; g.fillStyle = '#2b1c10'; g.fillText(c.icon ?? '', 142, 382);
+        block(g, c.text ?? '', 592, 376, 660, 470, 76, 650);
+        g.lineWidth = 10; g.strokeStyle = d.color; g.strokeRect(5, 5, 950, 630);
+    });
+    const m = new THREE.Mesh(eventGeo, [edge, edge, front, reverse, edge, edge]);
+    m.position.y = CARD_T / 2;
+    m.castShadow = m.receiveShadow = true;
+    const g = new THREE.Group();
+    g.add(m);
+    return g;
+}
+
+// ---------- Häuser und Hotels ----------
+function hut(w: number, d: number, wall: number, roof: number): THREE.BufferGeometry {
+    const s = new THREE.Shape([new THREE.Vector2(-d / 2, 0), new THREE.Vector2(d / 2, 0), new THREE.Vector2(d / 2, wall),
+        new THREE.Vector2(0, wall + roof), new THREE.Vector2(-d / 2, wall)]);
+    const geo = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2 });
+    geo.translate(0, 0.006, -w / 2);
+    geo.rotateY(Math.PI / 2);
+    return geo;
+}
+const houseGeo = hut(0.12, 0.14, 0.085, 0.07), hotelGeo = hut(0.21, 0.17, 0.15, 0.08);
+const houseMat = new THREE.MeshStandardMaterial({ color: 0x2f9e55, roughness: 0.38 });
+const hotelMat = new THREE.MeshStandardMaterial({ color: 0xc22f27, roughness: 0.38 });
+
+function building(hotel: boolean): THREE.Object3D {
+    const m = new THREE.Mesh(hotel ? hotelGeo : houseGeo, hotel ? hotelMat : houseMat);
+    m.castShadow = m.receiveShadow = true;
+    const g = new THREE.Group();
+    g.add(m);
+    g.userData.hit = { r: 0.17, h: 0.3 };
     return g;
 }
 
@@ -85,6 +192,9 @@ function token(name: string, color: string): THREE.Object3D {
     return g;
 }
 
-export function createPiece(id: string, spec: PieceSpec, _layout: Layout): THREE.Object3D {
-    return spec.kind === 'card' ? deed(Number(id.slice(4))) : token((spec as PieceSpec & { model: string }).model, spec.color ?? '#999');
+export function createPiece(id: string, spec: PieceSpec, layout: Layout, show: string | null = null): THREE.Object3D {
+    const catalog = (layout as Layout & { cards: Record<string, CardText> }).cards;
+    if (spec.kind === 'house' || spec.kind === 'hotel') return building(spec.kind === 'hotel');
+    if (id.startsWith('chance') || id.startsWith('chest')) return eventCard(id.startsWith('chance') ? 'chance' : 'chest', show, show ? catalog[show] : undefined);
+    return spec.kind === 'card' ? deed(Number(id.slice(4)), show, catalog) : token((spec as PieceSpec & { model: string }).model, spec.color ?? '#999');
 }

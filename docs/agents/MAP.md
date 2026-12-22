@@ -55,7 +55,7 @@ Einzeln Port 8101, Komplett-Image intern 8093. Tests: `tests/test_rules.py`, `te
 
 ## Monopoly am Spieltisch (neu, Prototyp, nicht im Hub)
 `games/monopoly2/` – eigenständig neu, vom bisherigen Monopoly kommen nur Bilder/Modelle (`/material`, nur gelesen).
-`server/rules.py` (Spielablauf im Dateikopf), `layout.py` (Plätze am Tisch), `board.py` (Felder, Mieten); Client `src/board.ts`
+`server/rules.py` (Spielablauf im Dateikopf), `bots.py` (Computer), `karten.py` (Ereignisse), `layout.py` (Plätze am Tisch), `board.py` (Felder, Mieten); Client `src/board.ts`
 (Brett, Handelsmatte), `src/pieces.ts`. Stand und Fahrplan: `games/monopoly2/README.md`. Port 8099.
 
 ## Monopoly 3D
