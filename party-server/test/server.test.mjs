@@ -100,12 +100,12 @@ test('Nur der Host kann ein Spiel starten', async () => {
     const a = await client('R3', 'alice');
     const b = await client('R3', 'bob');
     await a.waitFor(rosterWith(2));
-    b.send({ type: 'LAUNCH_GAME', gameId: 'uno' });
+    b.send({ type: 'LAUNCH_GAME', gameId: 'monopoly' });
     await sleep(200);
     assert.ok(!a.msgs.some(m => m.type === 'LAUNCH_GAME'), 'Gast-Start wird ignoriert');
-    a.send({ type: 'LAUNCH_GAME', gameId: 'uno' });
+    a.send({ type: 'LAUNCH_GAME', gameId: 'monopoly' });
     const m = await b.waitFor(m => m.type === 'LAUNCH_GAME');
-    assert.equal(m.gameId, 'uno');
+    assert.equal(m.gameId, 'monopoly');
     a.close(); b.close();
 });
 
@@ -183,11 +183,11 @@ test('Gestartete Spiele landen im Verlauf, unbekannte Spiele werden ignoriert', 
     a.send({ type: 'LAUNCH_GAME', gameId: 'gibtsnicht' });
     await sleep(150);
     assert.ok(!b.msgs.some(m => m.type === 'LAUNCH_GAME'), 'unbekanntes Spiel startet nicht');
-    a.send({ type: 'LAUNCH_GAME', gameId: 'uno', lobbyId: '<script>' });
+    a.send({ type: 'LAUNCH_GAME', gameId: 'monopoly' });
     const l = await b.waitFor(m => m.type === 'LAUNCH_GAME');
-    assert.equal(l.lobbyId, null, 'ungültige Lobby-ID wird verworfen');
+    assert.equal(l.gameId, 'monopoly');
     const r = await b.waitFor(m => m.type === 'ROSTER_SYNC' && m.history && m.history.length === 1);
-    assert.equal(r.history[0].gameId, 'uno');
+    assert.equal(r.history[0].gameId, 'monopoly');
     assert.ok(Math.abs(r.history[0].startedAt - Date.now()) < 5000, 'Startzeit stimmt');
     a.close(); b.close();
 });
@@ -224,27 +224,24 @@ test('Avatar als SVG: Farbe + gemaltes Gesicht, unbekannte Spieler 404, ETag', a
     ws.close();
 });
 
-test('Payload-Validierung: GAME_SETTINGS_UPDATE, OPEN_GAME_MODAL, SLOT_* und maxPayload', async () => {
+test('Payload-Validierung: OPEN_GAME_MODAL, SLOT_* und maxPayload', async () => {
     const a = await client('R10', 'alice', 'secret-a', 'Alice');
     const b = await client('R10', 'bob', 'secret-b', 'Bob');
     await Promise.all([a.waitFor(rosterWith(2)), b.waitFor(rosterWith(2))]);
     b.clear();
 
     // Unbekanntes Spiel & Prototype-Pollution-Schlüssel werden ignoriert
-    a.send({ type: 'GAME_SETTINGS_UPDATE', gameId: '__proto__', settings: { polluted: true } });
-    a.send({ type: 'GAME_SETTINGS_UPDATE', gameId: 'gibtsnicht', settings: { x: 1 } });
-    a.send({ type: 'GAME_SETTINGS_UPDATE', gameId: 'skribbol', settings: { big: 'x'.repeat(5000) } });
-    a.send({ type: 'OPEN_GAME_MODAL', gameId: 'gibtsnicht', lobbyId: 'abc' });
+    a.send({ type: 'OPEN_GAME_MODAL', gameId: '__proto__' });
+    a.send({ type: 'OPEN_GAME_MODAL', gameId: 'gibtsnicht' });
     a.send({ type: 'SLOT_MODAL_SYNC', action: 'evil' });
     a.send({ type: 'SLOT_SPIN_START', winningGameId: 'gibtsnicht' });
     await sleep(150);
     assert.equal(b.msgs.length, 0, 'ungültige Nachrichten werden nicht weitergeleitet');
 
     // Gültiges OPEN_GAME_MODAL übernimmt Namen vom Server, nicht aus der Nachricht
-    a.send({ type: 'OPEN_GAME_MODAL', gameId: 'skribbol', lobbyId: '<bad>', initiatedBy: 'FakeName' });
+    a.send({ type: 'OPEN_GAME_MODAL', gameId: 'monopoly', initiatedBy: 'FakeName' });
     const modal = await b.waitFor(m => m.type === 'OPEN_GAME_MODAL');
-    assert.equal(modal.gameId, 'skribbol');
-    assert.equal(modal.lobbyId, null);
+    assert.equal(modal.gameId, 'monopoly');
     assert.equal(modal.initiatedBy, 'Alice');
 
     // Übergroßer WebSocket-Frame (> 64 KiB) wird abgelehnt (Code 1009)

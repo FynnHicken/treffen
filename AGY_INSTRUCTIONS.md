@@ -13,9 +13,6 @@ PartyHub ist eine integrierte Spieleabend-Plattform, die mehrere Open-Source Mul
 | :--- | :--- | :--- | :--- |
 | **party-server** | Node.js / WebSocket | `3001` | Live-Synchronisation der Lobby (Räume, Host, Abstimmung) |
 | **partyhub** | HTML5 / JS / Nginx | `8000` (HTTP), `3443` (HTTPS, nur mit Zertifikat) | Hauptportal, Spieler-Lobby, Couch-Präsenz, synchroner Start |
-| **skribbl** | Go (Scribble.rs) | `8080` | Zeichnen & Raten (komplett auf Deutsch übersetzt) |
-| **uno** | Node.js (SunoS) | `8086` | 8-Spieler UNO mit Raum-Synchronisation |
-| **codenames** | Python 3.13 / Flask | `5005` | Geheimdienst-Worträtsel mit Team-Auswahl |
 | **gtp-client** | React / Vite / Tailwind | `8088` | Guess The Price - Frontend (EUR-Preise) |
 | **gtp-server** | Express / Prisma (SQLite) / WS | `3005` | Guess The Price - Backend & WebSocket Engine, Produktkatalog wird bei jedem Start neu geseedet |
 | **monopoly** | Python / FastAPI / Three.js | `8090` | Monopoly 3D |
@@ -96,7 +93,7 @@ Leite im Router lediglich **zwei Ports** an die lokale IP-Adresse deines Mac min
 - **Port 80 (HTTP)** → Mac mini Port 80
 - **Port 443 (HTTPS)** → Mac mini Port 443
 
-*(Hinweis: Durch den Caddy Reverse Proxy müssen die internen Spiele-Ports 8000, 8080, 8086 etc. **nicht** im Router freigegeben werden!)*
+*(Hinweis: Durch den Caddy Reverse Proxy müssen die internen Spiele-Ports 8000, 8088, 8095 etc. **nicht** im Router freigegeben werden!)*
 
 ### Schritt B: Start mit Caddy Reverse Proxy & automatischem SSL
 Setze deine No-IP Domain und starte das Caddy-Overlay:
@@ -124,9 +121,9 @@ docker compose ps
 podman compose ps
 
 # Logs eines bestimmten Spiels ansehen
-docker compose logs -f skribbl
+docker compose logs -f games-server
 docker compose logs -f gtp-server
-docker compose logs -f codenames
+docker compose logs -f monopoly
 
 # PartyHub komplett stoppen
 ./stop.sh

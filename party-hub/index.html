@@ -11,9 +11,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Treffen">
     <link rel="apple-touch-icon" href="assets/logo.jpg">
-    <link rel="stylesheet" href="styles.css?v=3">
+    <link rel="stylesheet" href="styles.css?v=4">
     <link rel="stylesheet" href="themes.css?v=3">
-    <link rel="stylesheet" href="hub.css?v=6">
+    <link rel="stylesheet" href="hub.css?v=7">
     <link rel="stylesheet" href="fonts/fonts.css?v=1">
 </head>
 <body>
@@ -126,7 +126,7 @@
             <!-- Slot Result Display -->
             <div class="slot-result-banner" id="slotResultBanner" style="display: none;">
                 <span class="slot-jackpot-icon">🎉 JACKPOT 🎉</span>
-                <div class="slot-winner-title" id="slotWinnerTitle">UNO!</div>
+                <div class="slot-winner-title" id="slotWinnerTitle"></div>
                 <div class="slot-winner-countdown" id="slotWinnerCountdown">Spiel startet in 3...</div>
             </div>
 
@@ -158,75 +158,12 @@
             <div class="modal-header">
                 <span class="modal-game-icon" id="modalIcon">🎨</span>
                 <div>
-                    <h2 id="modalTitle">Skribbol</h2>
+                    <h2 id="modalTitle">Spiel</h2>
                     <span class="modal-meta" id="modalMeta">👥 2–12 Spieler</span>
                 </div>
             </div>
 
             <div class="modal-content">
-                <!-- Skribbl Game Settings (Real-time Synced between Host & Guests) -->
-                <div class="game-settings-box" id="skribblSettingsSection" style="display: none;">
-                    <div class="settings-box-header">
-                        <div class="settings-title-row">
-                            <span class="settings-header-icon">⚙️</span>
-                            <strong>Skribbl Regeln & Modus</strong>
-                        </div>
-                        <span class="settings-role-badge" id="skribblSettingsBadge">👑 Host bestimmt Regeln</span>
-                    </div>
-
-                    <div class="settings-grid">
-                        <div class="settings-field">
-                            <label for="skribbl-opt-mode">Spielmodus:</label>
-                            <select id="skribbl-opt-mode" class="setting-input" onchange="handleSkribblSettingChange()">
-                                <option value="classic">🎨 Klassisch (Standard)</option>
-                                <option value="blind_drawer">🙈 Blindes Zeichnen (Unsichtbar)</option>
-                                <option value="guesser_suggestions">💡 Vorschläge der Rater</option>
-                                <option value="speed_drawing">⚡ Schnellzeichnen</option>
-                            </select>
-                        </div>
-
-                        <div class="settings-field">
-                            <label for="skribbl-opt-language">Sprache:</label>
-                            <select id="skribbl-opt-language" class="setting-input" onchange="handleSkribblSettingChange()">
-                                <option value="german" selected>Deutsch</option>
-                                <option value="english">English</option>
-                                <option value="french">Français</option>
-                                <option value="spanish">Español</option>
-                                <option value="italian">Italiano</option>
-                            </select>
-                        </div>
-
-                        <div class="settings-field">
-                            <label for="skribbl-opt-rounds">Runden:</label>
-                            <select id="skribbl-opt-rounds" class="setting-input" onchange="handleSkribblSettingChange()">
-                                <option value="2">2 Runden (Schnell)</option>
-                                <option value="3" selected>3 Runden (Standard)</option>
-                                <option value="4">4 Runden</option>
-                                <option value="5">5 Runden</option>
-                                <option value="6">6 Runden</option>
-                                <option value="8">8 Runden</option>
-                            </select>
-                        </div>
-
-                        <div class="settings-field">
-                            <label for="skribbl-opt-drawing-time">Zeichenzeit:</label>
-                            <select id="skribbl-opt-drawing-time" class="setting-input" onchange="handleSkribblSettingChange()">
-                                <option value="60">60 Sekunden</option>
-                                <option value="75">75 Sekunden</option>
-                                <option value="80" selected>80 Sekunden (Standard)</option>
-                                <option value="90">90 Sekunden</option>
-                                <option value="100">100 Sekunden</option>
-                                <option value="120">120 Sekunden</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="settings-field full-width" style="margin-top: 8px;">
-                        <label for="skribbl-opt-custom-words">Eigene Wörter (optional, mit Komma trennen):</label>
-                        <input type="text" id="skribbl-opt-custom-words" class="setting-input" placeholder="z. B. Urlaub, Pizza, Spotify..." oninput="handleSkribblSettingChange()">
-                    </div>
-                </div>
-
                 <!-- Ready Check Section -->
                 <div class="ready-check-box">
                     <div class="ready-banner">
@@ -668,20 +605,19 @@
     <script src="vendor/qrcode.js?v=1.4.4"></script>
     <script src="avatar.js?v=5"></script>
     <!-- Reihenfolge zählt: die Dateien teilen sich ihre Namen (keine Module), state.js zuerst -->
-    <script src="js/state.js?v=1"></script>
-    <script src="js/welcome.js?v=1"></script>
-    <script src="js/session.js?v=1"></script>
-    <script src="js/settings.js?v=1"></script>
-    <script src="js/skribbl-settings.js?v=1"></script>
-    <script src="js/profile.js?v=1"></script>
-    <script src="js/messages.js?v=1"></script>
-    <script src="js/start.js?v=1"></script>
-    <script src="js/launch.js?v=1"></script>
-    <script src="js/voting.js?v=1"></script>
-    <script src="js/slot-machine.js?v=1"></script>
-    <script src="js/share.js?v=1"></script>
-    <script src="js/fullscreen.js?v=1"></script>
-    <script src="js/account.js?v=1"></script>
-    <script src="tiles.js?v=skalierung-1"></script>
+    <script src="js/state.js?v=2"></script>
+    <script src="js/welcome.js?v=2"></script>
+    <script src="js/session.js?v=2"></script>
+    <script src="js/settings.js?v=2"></script>
+    <script src="js/profile.js?v=2"></script>
+    <script src="js/messages.js?v=2"></script>
+    <script src="js/start.js?v=2"></script>
+    <script src="js/launch.js?v=2"></script>
+    <script src="js/voting.js?v=2"></script>
+    <script src="js/slot-machine.js?v=2"></script>
+    <script src="js/share.js?v=2"></script>
+    <script src="js/fullscreen.js?v=2"></script>
+    <script src="js/account.js?v=2"></script>
+    <script src="tiles.js?v=2"></script>
 </body>
 </html>

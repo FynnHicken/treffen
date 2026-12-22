@@ -1,5 +1,0 @@
-*.pyc
-*~
-.idea
-__pycache__
-codenames/static/img/codes/classic/**/*.webp

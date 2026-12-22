@@ -20,9 +20,7 @@ const SOLO_ROOM_TTL_MS = 300000; // 5 minutes for unused rooms with <= 1 player
 const MAX_WS_PAYLOAD = 64 * 1024; // 64 KiB – reicht für 32-KB-Avatar + JSON, verhindert 100-MiB-DoS
 const MAX_ROOMS = Number(process.env.TREFFEN_MAX_ROOMS) || 500;
 const MAX_PLAYERS_PER_ROOM = 32;
-const MAX_GAME_SETTINGS_BYTES = 4096;
 const WS_PING_INTERVAL_MS = 30000;
-const LOBBY_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 // Spiel-Tickets: signierter Nachweis für Spiele (z. B. Monopoly), wer im Hub-Raum Host ist.
 // Gleicher Schlüssel muss im Spiel gesetzt sein (siehe games/monopoly/server/auth.py, packages/tabletop-server).
@@ -93,7 +91,6 @@ class Room {
         this.activeModalGameId = null;
         this.activeGame = null;
         this.history = []; // gestartete Spiele dieses Raums: { gameId, startedAt } (neueste zuletzt)
-        this.gameSettings = Object.create(null);
         this.hostId = null;
         this.creatorId = null;
         this.hostTransferred = false;
@@ -365,7 +362,6 @@ class Room {
             activeModalGameId: this.activeModalGameId,
             activeGame: this.activeGame,
             history: this.history,
-            gameSettings: this.gameSettings,
             hubSettings: this.hubSettings,
             expiresAt: this.expiresAt,
             remainingMs: this.expiresAt ? Math.max(0, this.expiresAt - now) : null,
@@ -973,16 +969,11 @@ wss.on('connection', (ws, req) => {
                         break;
                     }
                     if (!isKnownGame(data.gameId)) break;
-                    const lobbyId = (typeof data.lobbyId === 'string' && LOBBY_ID_RE.test(data.lobbyId)) ? data.lobbyId : null;
                     room.activeModalGameId = data.gameId;
-                    if (lobbyId) {
-                        room.activeLobbyId = lobbyId;
-                    }
                     const sender = room.players.get(senderId);
                     room.broadcast({
                         type: 'OPEN_GAME_MODAL',
                         gameId: data.gameId,
-                        lobbyId,
                         initiatedBy: sender ? sender.name : 'Host'
                     }, ws);
                     break;
@@ -994,26 +985,6 @@ wss.on('connection', (ws, req) => {
                     }
                     room.activeModalGameId = null;
                     room.broadcast({ type: 'CLOSE_GAME_MODAL' }, ws);
-                    break;
-                }
-
-                case 'GAME_SETTINGS_UPDATE': {
-                    if (!room.isSenderHost(ws)) {
-                        console.warn(`[Room ${room.code}] Non-host tried to update game settings.`);
-                        break;
-                    }
-                    if (!isKnownGame(data.gameId)) break;
-                    if (!data.settings || typeof data.settings !== 'object' || Array.isArray(data.settings)) break;
-                    const serialized = JSON.stringify(data.settings);
-                    if (serialized.length > MAX_GAME_SETTINGS_BYTES) break;
-                    const safeSettings = JSON.parse(serialized);
-                    if (!room.gameSettings) room.gameSettings = Object.create(null);
-                    room.gameSettings[data.gameId] = safeSettings;
-                    room.broadcast({
-                        type: 'GAME_SETTINGS_SYNC',
-                        gameId: data.gameId,
-                        settings: safeSettings
-                    }, ws);
                     break;
                 }
 
@@ -1051,15 +1022,13 @@ wss.on('connection', (ws, req) => {
                         break;
                     }
                     if (!isKnownGame(data.gameId)) break;
-                    const lobbyId = (typeof data.lobbyId === "string" && LOBBY_ID_RE.test(data.lobbyId)) ? data.lobbyId : null;
-                    room.activeGame = { gameId: data.gameId, lobbyId };
+                    room.activeGame = { gameId: data.gameId };
                     room.history.push({ gameId: data.gameId, startedAt: Date.now() });
                     if (room.history.length > HISTORY_LIMIT) room.history.splice(0, room.history.length - HISTORY_LIMIT);
                     room.activeModalGameId = null;
                     room.broadcast({
                         type: 'LAUNCH_GAME',
-                        gameId: data.gameId,
-                        lobbyId
+                        gameId: data.gameId
                     });
                     room.broadcastRoster();
                     break;

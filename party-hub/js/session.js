@@ -232,9 +232,6 @@ window.transferHostTo = function(targetPlayerId, targetName) {
     updateHostPermissionsUI();
     if (partyState.activeModalGameId) {
         renderModalReadiness();
-        if (partyState.activeModalGameId === "skribbol") {
-            applySkribblSettingsUI();
-        }
     }
 
     showToast(`👑 Du hast die Party-Leitung an ${displayName} übergeben.`);
