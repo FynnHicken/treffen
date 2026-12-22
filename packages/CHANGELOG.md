@@ -27,9 +27,9 @@ Engine – es gibt keine „alten Stände“ einzelner Spiele, solange die CI gr
 
 ## 2.13.0 – 2026-12-22
 
-- **Neuer Würfelklang** (`audio/dice.ts`, weiterhin ohne Audiodateien): heller Klick des Würfels plus Antwort des Materials –
-  Tisch, Brett, anderer Würfel oder Lederbecher. Harte Stöße klingen heller, leichte dumpfer, dazu etwas Raumhall und
-  Stereo nach Bildposition.
+- **Neuer Würfelklang** (`audio/dice.ts`, weiterhin ohne Audiodateien): kurzer, trockener Stoß massiver Plastikwürfel und
+  die gedämpfte Antwort des Materials – Hartholztisch, Brett, anderer Würfel oder Lederbecher. Harte Stöße klingen heller,
+  leichte dumpfer, dazu etwas Raum und Stereo nach Bildposition. Alle Klangwerte stehen in `DICE_SOUND`.
 - **Jedes Kullern klackt:** Stöße kommen aus der Physik (Änderung von Flug und Drehung) statt nur vom ersten Kontakt.
 - Der Becher rasselt weiter, wenn die volle Kraft erreicht ist, und auch, wenn jemand anderes von Hand schüttelt.
 - Neu exportiert: `diceHit`, `diceRattle`. Augenzahlen und Bahnen der Würfe ändern sich nicht.
