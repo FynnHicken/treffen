@@ -401,11 +401,10 @@ export class DiceLayer {
         if (!s || !me || me.seat === null || s.status !== 'playing' || !s.play?.free) return null;
         let bestSeat: number | null = null;
         let bestDist = 3.4;
-        const edge = this.table.tableSize / 2 - 1.15;
         for (const m of s.members) {
             if (m.seat === null || m.seat === me.seat) continue;
             const cupPos = this.cupPosition(m.seat);
-            const seatPos = this.table.seatDirection(m.seat).multiplyScalar(edge);
+            const seatPos = this.table.seatPosition(m.seat, 1.15);
             const d = Math.min(at.distanceTo(cupPos), at.distanceTo(seatPos));
             if (d < bestDist) {
                 bestDist = d;
