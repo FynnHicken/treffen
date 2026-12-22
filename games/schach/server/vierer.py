@@ -267,6 +267,9 @@ class VierRules(GameRules):
         events += self._advance(room, seat)
         return events
 
+    def captured_to(self, room, piece: str, seat: int) -> Optional[str]:
+        return self._tray_slot(room, seat)
+
     def _tray_slot(self, room, seat: int) -> str:
         taken = {p["field"] for p in room.pieces.values()}
         for corner in [seat] + [c for c in range(4) if c != seat]:

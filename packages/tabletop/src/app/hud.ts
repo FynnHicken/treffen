@@ -5,6 +5,7 @@
  * {who} {p2} {s2} werden zu HTML (Avatar + Name).
  */
 import { escapeHtml } from '@treffen/boardgame-kit';
+import { turnChime, win } from '../audio/sfx';
 import { avatarImgHtml } from '../ui/avatar';
 import type { TableClient } from '../net/TableClient';
 import type { PlayState, TableState } from '../net/state';
@@ -56,9 +57,11 @@ export interface Hud {
     toast(text: string, html?: boolean): void;
 }
 
-/** Baut die Standard-Anzeige. `status` kann die Statuszeile eines Spiels ersetzen (null = Standard). */
+/** Baut die Standard-Anzeige. `status` kann die Statuszeile eines Spiels ersetzen (null = Standard).
+ *  `moving`: Würfel oder Figuren sind noch unterwegs – so lange warten „Du bist dran“ und Fanfare (Engine 2.14). */
 export function setupHud(client: TableClient, texts: HudTexts,
-    status?: (s: TableState, ctx: HudContext) => string | null, clockLeft?: (seat: number) => number | null): Hud {
+    status?: (s: TableState, ctx: HudContext) => string | null, clockLeft?: (seat: number) => number | null,
+    moving?: () => boolean): Hud {
     const ctx = hudContext(client);
     const el = (id: string) => document.getElementById(id)!;
     const statusEl = el('status'), startBtn = el('start-btn') as HTMLButtonElement, over = el('gameover');
@@ -214,6 +217,20 @@ export function setupHud(client: TableClient, texts: HudTexts,
     }
     setInterval(tickClock, 250);
 
+    // Signale erst, wenn die Figur steht und die Würfel liegen – sonst klingeln sie mitten in den Zug davor.
+    // Im Hintergrund-Tab stehen Animationen still: dort sofort melden.
+    let waiting: ReturnType<typeof setInterval> | undefined;
+    const whenStill = (signal: () => void) => {
+        clearInterval(waiting);
+        if (document.hidden || !moving?.()) { signal(); return; }
+        const since = performance.now();
+        waiting = setInterval(() => {
+            if (moving() && !document.hidden && performance.now() - since < 6000) return;
+            clearInterval(waiting);
+            signal();
+        }, 60);
+    };
+
     // Spürbar statt Text
     let alerted = false;
     client.onEvent(ev => {
@@ -227,10 +244,22 @@ export function setupHud(client: TableClient, texts: HudTexts,
             const p = ev.play;
             const nowMine = movers(p).includes(seat);
             const wasMine = s.status === 'playing' && movers(s.play).includes(seat);
-            if (nowMine && !wasMine) navigator.vibrate?.([10, 60, 10]);          // du bist dran
+            if (nowMine && !wasMine) {
+                whenStill(() => {
+                    const now = client.state;
+                    if (now?.status !== 'playing' || !movers(now.play).includes(seat)) return;     // schon wieder vorbei
+                    turnChime();
+                    navigator.vibrate?.([10, 60, 10]);      // du bist dran
+                });
+            }
             const alert = !!p.alerts?.[String(seat)];
             if (alert && !alerted) navigator.vibrate?.([30, 50, 30]);            // z. B. Schach
             alerted = alert;
+        }
+        if (ev.type === 'GAME_UPDATED' && ev.status === 'finished' && s.status !== 'finished') {
+            // Fanfare nur für Gewinner und Zuschauer – nicht für alle, die gerade verloren haben
+            const winners = ev.play?.result?.winners;
+            if (seat == null || !Array.isArray(winners) || winners.includes(seat)) whenStill(win);
         }
     });
     client.onError(err => {

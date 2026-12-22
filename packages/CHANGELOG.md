@@ -25,6 +25,27 @@ Engine – es gibt keine „alten Stände“ einzelner Spiele, solange die CI gr
 
 ---
 
+## 2.14.0 – 2026-12-22
+
+Aus Fynns PR #22: Töne und Signale passen zu dem, was man sieht, und das freie Spiel kann schlagen und den Becher weitergeben.
+Spiele müssen nichts ändern.
+
+- **Erst ankommen, dann schlagen:** Geschlagene Figuren fliegen erst raus, wenn die schlagende Figur da ist. „Du bist dran“
+  und die Fanfare warten, bis Würfel und Figuren ruhig liegen.
+- **Neue Töne:** Schritte beim Laufen, Rauswurf, Zielhaus, „Du bist dran“, abgelehnter Zug, Sieg; Karten und Geldscheine
+  klingen nach Papier. Spiele wählen dazu `startTable({ rides, cheer })`: Klang für Fahrten (Aale) und Zweiklang nach
+  einem guten Wurf (Mensch: bei einer 6).
+- **Ton-Knopf** 🔊 unten links neben 😊 und 📜, auch im Hub sichtbar. Der Browser merkt sich die Wahl für alle Tisch-Spiele.
+- **Ton nach der ersten Berührung:** auch wenn sie dem Becher gilt, und am Handy wieder nach einer Unterbrechung (Anruf,
+  Sperrbildschirm). Gesperrte Töne stauen sich nicht mehr auf.
+- **Freies Spiel:** Figuren anderer Plätze lassen sich schlagen. Sie gehen zurück ins Häuschen oder, bei Schach und Dame, in
+  die Ablage neben dem Brett (neuer Haken `captured_to` in den Regeln). Den Becher zieht man zu einem Mitspieler, um ihn
+  weiterzugeben; auf Feldern mit `share` stehen Figuren nebeneinander.
+- **`move_piece(…, walk=True)`:** Die Figur läuft bei allen Feld für Feld, auch wenn ein Mensch sie gerade hält (Monopoly, Aale).
+- Der Becher wandert schneller zum nächsten Platz und rasselt erst, wenn die Würfel wirklich drin sind.
+- Neu exportiert: `step`, `cardLift`, `cardPlace`, `rideUp`, `rideDown`, `rolledHigh`, `capture`, `goal`, `turnChime`,
+  `reject`, `win`, `isMuted`.
+
 ## 2.13.0 – 2026-12-22
 
 - **Neuer Würfelklang** (`audio/dice.ts`, weiterhin ohne Audiodateien): kurzer, trockener Stoß massiver Plastikwürfel und

@@ -83,6 +83,19 @@ r.grab("w", "w0")
 r.drop("w", "w0", "e5")
 ok(r.status == "finished" and r.game["result"]["winners"] == [0], "Schwarz ohne Steine → Weiß gewinnt")
 
+print("== Freies Spiel ==")
+r = Room("F", GAME)
+r.join("w", "W", False)
+r.join("b", "B", False)
+r.set_settings("w", {"free": True})
+r.start("w")
+for i, victim in enumerate([p for p in r.pieces if r.layout["pieces"][p]["seat"] == 1][:2]):
+    to = r.pieces[victim]["field"]
+    r.grab("w", "w0")
+    r.drop("w", "w0", to)
+    ok(r.free and r.pieces["w0"]["field"] == to and r.pieces[victim]["field"] == f"tray-0-{i}",
+       f"Geschlagener Stein {i + 1} liegt in der Ablage von Weiß")
+
 print("== Pflicht-Prüfung ==")
 try:
     check_game(GAME, games=int(sys.argv[1]) if len(sys.argv) > 1 else 10)

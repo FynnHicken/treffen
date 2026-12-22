@@ -99,6 +99,7 @@ export interface SettingSpec {
 /** Spielstand der Regeln (spielspezifisch; diese Felder nutzt der Tisch selbst) */
 export interface PlayState {
     turn: number | null;
+    cup_seat?: number | null;
     phase: 'roll' | 'move' | 'over' | string;
     rolls_left?: number;
     dice?: number | null;
@@ -197,6 +198,8 @@ export type TableEvent =
     | {
         type: 'PIECE_MOVED'; piece: string; from: string; to: string; by: string; path?: string[]; capture?: string | null;
         reason?: string; order?: number; up?: boolean; show?: string | null;
+        /** Figur läuft den Weg Feld für Feld, auch wenn sie gerade gehalten wird (Engine 2.14) */
+        walk?: boolean;
     }
     | { type: 'PIECE_FLIPPED'; piece: string; up: boolean; show?: string | null }
     | { type: 'STACK_SHUFFLED'; field: string; order: Record<string, number> }

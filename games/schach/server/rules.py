@@ -110,6 +110,12 @@ class SchachRules(GameRules):
         """Erlaubte Züge am Tisch (Umwandlung nur zur Dame – ohne Rückfrage)."""
         return [m for m in self.position(room).legal_moves() if m.promo in (None, "Q")]
 
+    def captured_to(self, room, piece: str, seat: int) -> Optional[str]:
+        """Nächster freier Platz in der Ablage neben dem Brett (nach Farbe der Figur)"""
+        color = piece[0]
+        taken = {p["field"] for p in room.pieces.values()}
+        return next((f"x-{color}-{i}" for i in range(16) if f"x-{color}-{i}" not in taken), None)
+
     # ---------- Ablauf ----------
     def setup(self, room) -> List[dict]:
         events = []
@@ -158,9 +164,7 @@ class SchachRules(GameRules):
         victim_sq = (dst - 8 if pos.white else dst + 8) if move.flag == "ep" else dst
         victim = bmap.get(victim_sq)
         if victim:
-            vcolor = victim[0]
-            taken = {p["field"] for p in room.pieces.values()}
-            slot = next(f"x-{vcolor}-{i}" for i in range(16) if f"x-{vcolor}-{i}" not in taken)
+            slot = self.captured_to(room, victim, seat)
             room.pieces[victim] = {**room.pieces[victim], "field": slot, "held_by": None}
             events.append({"type": "PIECE_MOVED", "piece": victim, "from": sq_name(victim_sq), "to": slot,
                            "by": "rules", "path": [slot], "reason": "captured"})

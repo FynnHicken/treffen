@@ -5,6 +5,7 @@
  *    Flüchtig (wie die Zeiger), nicht gespeichert, gedrosselt.
  *  - 📜 öffnet den Verlauf: Hinweise der Regeln (NOTE), Würfe, Züge auf Brettfeldern („e2 → e4“), Start und Ende.
  *    Regeln können jedem Ereignis einen eigenen Verlaufstext geben: `"log": "{p0} schlägt auf e5"`.
+ *  - 🔊 schaltet den Ton aus und an (Engine 2.14); der Browser merkt sich das für alle Spiele am Tisch.
  */
 import * as THREE from 'three';
 import { escapeHtml } from '@treffen/boardgame-kit';
@@ -13,9 +14,11 @@ import type { TableClient } from '../net/TableClient';
 import type { TableEvent, TableState } from '../net/state';
 import type { HudContext } from './hud';
 import { avatarImgHtml } from '../ui/avatar';
+import { isMuted, setMuted } from '../audio/sfx';
 
 export const REACTIONS = ['👍', '👏', '😂', '😮', '😅', '🤔', '🔥', '❤️', '😬', '🎉'];
 const LOG_MAX = 60;
+const MUTE_KEY = 'tisch.muted';
 
 export interface Talk {
     /** Verlaufseinträge (neueste zuletzt), für Tests */
@@ -31,12 +34,23 @@ export function setupTalk(table: TableScene, client: TableClient, ctx: HudContex
         <div class="talk-btns">
             <button class="talk-btn" data-open="bar" title="Reaktion zeigen" aria-label="Reaktion zeigen">😊</button>
             <button class="talk-btn" data-open="log" title="Verlauf" aria-label="Verlauf">📜</button>
+            <button class="talk-btn" data-open="sound"></button>
         </div>`;
     document.body.appendChild(wrap);
     const bar = wrap.querySelector('.talk-bar') as HTMLElement;
     const logEl = wrap.querySelector('.talk-log') as HTMLElement;
     const list = logEl.querySelector('ol')!;
     const reactBtn = wrap.querySelector('[data-open="bar"]') as HTMLButtonElement;
+    const soundBtn = wrap.querySelector('[data-open="sound"]') as HTMLButtonElement;
+    const mute = (off: boolean) => {
+        setMuted(off);
+        soundBtn.textContent = off ? '🔇' : '🔊';
+        soundBtn.title = off ? 'Ton einschalten' : 'Ton ausschalten';
+        soundBtn.setAttribute('aria-label', soundBtn.title);
+    };
+    let off = false;
+    try { off = localStorage.getItem(MUTE_KEY) === '1'; } catch { /* egal */ }
+    mute(off);
 
     wrap.addEventListener('click', ev => {
         const b = (ev.target as HTMLElement).closest('button');
@@ -51,6 +65,9 @@ export function setupTalk(table: TableScene, client: TableClient, ctx: HudContex
         } else if (b.dataset.open === 'log') {
             logEl.hidden = !logEl.hidden;
             bar.hidden = true;
+        } else if (b.dataset.open === 'sound') {
+            mute(!isMuted());
+            try { localStorage.setItem(MUTE_KEY, isMuted() ? '1' : '0'); } catch { /* egal */ }
         }
     });
     client.onState(() => { reactBtn.hidden = !client.me; });

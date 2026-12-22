@@ -213,6 +213,7 @@ class Room:
         self.pieces: Dict[str, dict] = {}
         self._reset_pieces()
         self.last_roll: Optional[dict] = None
+        self.free_cup_seat: Optional[int] = None
         self._rng = random.SystemRandom()       # Würfel: nicht vorhersagbar
         # Spielablauf (nur mit Regeln): lobby → playing → finished
         self.status = "lobby"
@@ -289,9 +290,10 @@ class Room:
         return ev
 
     def move_piece(self, pid: str, to: str, up: Optional[bool] = None, reason: Optional[str] = None,
-                   by: str = "rules", path: Optional[list] = None) -> List[dict]:
+                   by: str = "rules", path: Optional[list] = None, walk: bool = False) -> List[dict]:
         """Gegenstand auf ein Feld legen (für Regeln) → [PIECE_MOVED]. Auf einer Zone kommt er obenauf; `up`
-        (offen/verdeckt) folgt der Zone, wenn nicht angegeben. Die Vorderseite sieht nur, wer darf."""
+        (offen/verdeckt) folgt der Zone, wenn nicht angegeben. Die Vorderseite sieht nur, wer darf.
+        `walk`: Die Figur läuft `path` bei allen Feld für Feld, auch wenn ein Mensch sie gerade hält (Engine 2.14)."""
         p = self.pieces[pid]
         frm = p["field"]
         f = self.layout.get("fields", {}).get(to) or {}
@@ -309,6 +311,8 @@ class Room:
                 ev[k] = p[k]
         if reason:
             ev["reason"] = reason
+        if walk:
+            ev["walk"] = True
         return [self._reveal(ev, pid)]
 
     def flip_piece(self, pid: str, up: bool) -> List[dict]:
@@ -558,7 +562,10 @@ class Room:
         throw = {"power": round(power, 3), "seed": self._rng.getrandbits(31), "seat": m.seat}
         self.last_roll = {"by": member_id, "values": values, "throw": throw, "at": now}
         events = [self.next_event({"type": "DICE_ROLLED", "by": member_id, "values": values, "throw": throw})]
-        if self.rules and self.status == "playing" and not self.free:
+        if self.free:
+            self.free_cup_seat = m.seat
+            events.append(self._play_event())
+        elif self.rules and self.status == "playing":
             evs = self.rules.apply(self, m.seat, {"type": "roll", "values": values}) or []
             events += [self.next_event(e) for e in evs]
             events.append(self._play_event())
@@ -641,29 +648,60 @@ class Room:
         return bool(self.rules) and self.status == "playing" and bool(self.game_def.free_play) \
             and self.game_settings.get("free") is True
 
+    def _free_cup_seat(self, seats: List[int]) -> Optional[int]:
+        if not seats:
+            return None
+        if self.free_cup_seat in seats:
+            return self.free_cup_seat
+        host_m = self.members.get(self.host_id) if self.host_id else None
+        if host_m and host_m.seat in seats:
+            return host_m.seat
+        return seats[0]
+
     def _free_state(self, seat: Optional[int]) -> dict:
         seats = sorted(m.seat for m in self.members.values() if m.seat is not None)
+        cup_seat = self._free_cup_seat(seats)
         stacks = [fid for fid, f in self.layout.get("fields", {}).items()
                   if f.get("zone") == "stack" and sum(1 for p in self.pieces.values() if p["field"] == fid) >= 2]
         acts = [{"type": "shuffle", "field": fid,
                  "label": "🔀 " + (self.layout["fields"][fid].get("label") or ("Stapel mischen" if len(stacks) == 1 else f"Mischen: {fid}"))}
                 for fid in stacks]
-        return {"free": True, "phase": "free", "turn": None, "to_move": [],
-                "say": {"all": "Freies Spiel – alle am Tisch dürfen alles bewegen."},
+        say = "Freies Spiel – alle dürfen alles bewegen und schlagen."
+        if self.layout.get("dice") and len(seats) > 1:
+            say += " Becher weitergeben: zu jemandem ziehen."
+        return {"free": True, "phase": "free", "turn": None, "to_move": [], "cup_seat": cup_seat, "say": {"all": say},
                 "acts": {str(s): acts for s in seats if acts and (seat is None or s == seat)}}
 
     def _free_drop(self, member_id: str, piece_id: str, field_id) -> List[dict]:
-        fields = self.layout.get("fields", {})
+        fields, specs = self.layout.get("fields", {}), self.layout.get("pieces", {})
         p = self.pieces[piece_id]
         f = fields.get(field_id) if isinstance(field_id, str) else None
         if f is None or (field_id == p["field"] and not f.get("zone")):
             return self.release(member_id, piece_id)
-        if not f.get("zone") and any(o["field"] == field_id for oid, o in self.pieces.items() if oid != piece_id):
-            return self.release(member_id, piece_id)
-        return [self.next_event(e) for e in self.move_piece(piece_id, field_id, by=member_id)] + [self._play_event()]
+        slot = None
+        # Zonen und Felder mit `share` tragen mehrere; sonst wird geschlagen, wer dort steht (nur Figuren anderer Plätze)
+        victim = None if f.get("zone") or f.get("share") else \
+            next((oid for oid, o in self.pieces.items() if oid != piece_id and o["field"] == field_id), None)
+        if victim:
+            seat, other = (specs.get(x, {}).get("seat") for x in (piece_id, victim))
+            slot = None if seat is None or other is None or seat == other or self.pieces[victim]["held_by"] else \
+                self.rules.captured_to(self, victim, seat)
+            if slot is None or slot not in fields:
+                return self.release(member_id, piece_id)
+        # Erst der Zug, dann das Opfer (wie in den Regeln der Spiele) – so wartet es am Bildschirm, bis die Figur da ist
+        evs = self.move_piece(piece_id, field_id, by=member_id)
+        if victim:
+            evs += self.move_piece(victim, slot, reason="captured", by=member_id)
+        return [self.next_event(e) for e in evs] + [self._play_event()]
 
     def _free_act(self, member_id: str, act: dict) -> List[dict]:
         t = act.get("type")
+        if t == "pass_cup":
+            seat = act.get("seat")
+            if type(seat) is not int or seat not in [m.seat for m in self.members.values() if m.seat is not None]:
+                return []
+            self.free_cup_seat = seat
+            return [self._play_event()]
         if t == "flip":
             pid = act.get("piece")
             p = self.pieces.get(pid) if isinstance(pid, str) else None

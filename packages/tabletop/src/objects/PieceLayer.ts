@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import type { TableScene } from '../engine/TableScene';
 import type { TableClient } from '../net/TableClient';
 import type { FieldSpec, Layout, PieceSpec, TableState } from '../net/state';
-import { knock, lift, vibrate } from '../audio/sfx';
+import { capture, cardLift, cardPlace, goal, knock, lift, reject, rideDown, rideUp, step, vibrate } from '../audio/sfx';
 import { CARD_H } from './cards';
 
 export interface PieceLayerOptions {
@@ -29,7 +29,12 @@ export interface PieceLayerOptions {
     createMesh: (id: string, spec: PieceSpec, layout: Layout) => THREE.Object3D;
     /** Wie hoch eine gehaltene Figur schwebt */
     liftHeight?: number;
+    /** Züge mit eigenem Klang (Engine 2.14): `reason` des Zugs → Fahrt nach oben bzw. Rutsch nach unten */
+    rides?: Record<string, 'up' | 'down'>;
 }
+
+/** Klang beim Aufsetzen statt des normalen Klacks: Zielhaus bzw. zurück auf dem eigenen Feld (leise) */
+type LandSound = 'goal' | 'home';
 
 type Mode = 'rest' | 'drag' | 'held' | 'hop' | 'selected';
 
@@ -37,7 +42,7 @@ type Mode = 'rest' | 'drag' | 'held' | 'hop' | 'selected';
 interface Base { yaw: number; pitch: number; roll: number; scale?: number }
 interface Pose extends Base { pos: THREE.Vector3 }
 /** Schritt in der Warteschlange einer Figur; ohne dur/height ein kurzer Hüpfer von Feld zu Feld */
-interface Step extends Pose { dur?: number; height?: number }
+interface Step extends Pose { dur?: number; height?: number; ride?: 'up' | 'down' }
 /** So viele Schritte darf eine Figur höchstens im Rückstand sein (ein ganzer Wurf mit zwei Würfeln + Sprung = 13) */
 const MAX_QUEUE = 16;
 const FLAT: Base = { yaw: 0, pitch: 0, roll: 0, scale: 1 };
@@ -59,13 +64,18 @@ interface Vis {
     mode: Mode;
     pos: THREE.Vector3;         // aktuelle Position (Fuß)
     goal: THREE.Vector3;        // Ziel beim Folgen (drag/held)
-    hop?: { from: THREE.Vector3; to: THREE.Vector3; t: number; dur: number; height: number; sound: boolean; b0: Base; b1: Base };
+    hop?: { from: THREE.Vector3; to: THREE.Vector3; t: number; dur: number; height: number; sound: boolean; b0: Base; b1: Base; landSound?: LandSound };
     /** weitere Felder, über die die Figur Feld für Feld hüpft */
     queue?: Step[];
+    stepIdx?: number;
     /** hochgehoben zum Lesen: dorthin drehen/vergrößern */
     read?: Base;
     pendingField?: string;      // eigener Drop, auf Bestätigung wartend
     tilt: THREE.Vector2;
+    /** geschlagen, bleibt aber stehen, bis die schlagende Figur angekommen ist */
+    waiting?: () => void;
+    /** geschlagene Figuren, die auf die Ankunft dieser Figur warten */
+    victims?: Vis[];
 }
 
 /** gleicher Winkel, aber auf dem kürzesten Weg von `from` aus */
@@ -74,6 +84,15 @@ function nearTurn(yaw: number, from: number): number {
 }
 
 const HOP_DURATION = 0.32;
+
+/** Dauer einer Fahrt (Rolltreppe, Aal) in Sekunden – lang genug, dass man sie hört */
+function rideTime(dist: number): number {
+    return 0.6 + Math.min(0.5, dist * 0.07);
+}
+
+function playRide(ride: 'up' | 'down', dur: number): void {
+    if (ride === 'up') rideUp(dur); else rideDown(dur);
+}
 
 export class PieceLayer {
     private vis = new Map<string, Vis>();
@@ -91,6 +110,8 @@ export class PieceLayer {
     /** Karte, die ich mir nur ansehe (Engine 2.8) */
     private reading: Vis | null = null;
     private animating = false;
+    /** zuletzt gezogene Figur – sie schlägt, wenn gleich danach eine andere rausfliegt */
+    private lastMover: Vis | null = null;
     private layout: Layout | null = null;
     private lastState: TableState | null = null;
     private readonly lift: number;
@@ -114,7 +135,7 @@ export class PieceLayer {
 
         client.onState(s => { this.syncState(s); this.updateHints(); });
         client.onEvent(ev => {
-            if (ev.type === 'PIECE_MOVED') this.onMoved(ev.piece, ev.to, ev.by, ev.path, ev.reason, ev.order);
+            if (ev.type === 'PIECE_MOVED') this.onMoved(ev.piece, ev.to, ev.by, ev.path, ev.reason, ev.order, ev.walk ? ev.from : undefined);
             else if (ev.type === 'PIECE_GRABBED' && ev.by !== client.you) this.onGrabbedByOther(ev.piece);
             else if (ev.type === 'PIECE_RELEASED') this.onReleased(ev.piece);
         });
@@ -144,7 +165,7 @@ export class PieceLayer {
             let v = this.vis.get(id);
             const kind = ps.kind || s.layout.pieces[id]?.kind;
             if (v && kind && (kind !== v.kind || (ps.show ?? '') !== v.show)) v = this.rebuildPiece(v, kind, ps.show ?? '');
-            if (!v || v === this.dragging || v === this.selected || v === this.reading || v.mode === 'hop' || v.pendingField) continue;
+            if (!v || v === this.dragging || v === this.selected || v === this.reading || v.mode === 'hop' || v.pendingField || v.waiting) continue;
             if (ps.held_by && ps.held_by !== this.client.you) {
                 if (v.mode !== 'held') this.onGrabbedByOther(id);
             } else if (v.mode !== 'rest') {
@@ -306,16 +327,24 @@ export class PieceLayer {
         return s.play?.free ? true : spec.seat === me.seat;       // freies Spiel: alles anfassen
     }
 
-    /** Erlaubte Ziele (mit Regeln) bzw. alle freien Felder (freier Tisch) */
+    /** Erlaubte Ziele (mit Regeln) bzw. alle freien Felder (+ Gegner im freien Spiel) */
     private candidates(id: string): string[] {
         const s = this.lastState;
         if (!s) return [];
         const legal = this.client.legalTargets(id);
         if (legal !== null) return legal;
-        const occupied = new Set(Object.entries(s.pieces).filter(([pid]) => pid !== id).map(([, ps]) => ps.field));
-        // Zonen (Stapel, Hand, Auslage) nehmen immer noch etwas auf
-        return Object.entries(s.layout.fields).filter(([f, spec]) => spec.zone ? f !== s.pieces[id]?.field || spec.zone !== 'stack'
-            : !occupied.has(f)).map(([f]) => f);
+        const mySeat = s.layout.pieces[id]?.seat;
+        const occupantSeat = new Map<string, number | null | undefined>();
+        for (const [pid, ps] of Object.entries(s.pieces)) {
+            if (pid !== id) occupantSeat.set(ps.field, s.layout.pieces[pid]?.seat);
+        }
+        // Zonen (Stapel, Hand, Auslage) nehmen immer noch etwas auf; im freien Spiel darf man gegnerische Figuren schlagen
+        return Object.entries(s.layout.fields).filter(([f, spec]) => {
+            if (spec.zone) return f !== s.pieces[id]?.field || spec.zone !== 'stack';
+            if (!occupantSeat.has(f)) return true;
+            if (s.play?.free && spec.share) return true;                     // dort stehen mehrere nebeneinander
+            return !!s.play?.free && mySeat != null && occupantSeat.get(f) !== mySeat;
+        }).map(([f]) => f);
     }
 
     private ring(color: number, inner: number, outer: number, opacity: number): THREE.Mesh {
@@ -414,11 +443,13 @@ export class PieceLayer {
         const hint = this.hintRings.get(id);
         if (hint) hint.visible = false;
         v.mode = 'drag';
+        v.waiting = undefined;                   // gerade geschlagen und schon wieder in der Hand
+        this.releaseVictims(v);
         if (!this.dragWasSelected) v.base = { ...v.base, pitch: 0, scale: 1 };   // gekippte Handkarte liegt beim Ziehen flach
         v.read = undefined;
         v.goal.copy(v.pos).setY(this.surfaceY + this.lift);
         this.client.grab(id);
-        lift();
+        if (v.kind === 'card') cardLift(); else lift();
         vibrate(8);
         this.kick();
 
@@ -494,7 +525,7 @@ export class PieceLayer {
         v.read = { yaw: this.table.controls.getAzimuthalAngle(), pitch: this.table.controls.getPolarAngle(), roll: 0,
             scale: view * (portrait ? 0.3 : 0.46) / CARD_H };
         v.base = { ...v.base, yaw: nearTurn(v.base.yaw, v.read.yaw) };
-        lift();
+        cardLift();
         this.kick();
     }
 
@@ -516,12 +547,13 @@ export class PieceLayer {
         v.read = undefined;
         if (this.client.moveOf(v.id, field)?.walk) {       // läuft los, sobald der Server den Weg schickt
             this.client.drop(v.id, field);
-            this.flyTo(v, this.restPose(v.id), false);
+            this.flyTo(v, this.restPose(v.id), true, { landSound: 'home' });
+            vibrate(14);
             return;
         }
         v.pendingField = field;
         this.client.drop(v.id, field);
-        this.flyTo(v, this.restPose(v.id, this.lastState ?? undefined, field, 1e6), true);
+        this.flyTo(v, this.restPose(v.id, this.lastState ?? undefined, field, 1e6), true, { landSound: this.landSound(field) });
         vibrate(14);
         this.table.invalidate();
     }
@@ -582,12 +614,15 @@ export class PieceLayer {
     }
 
     // ---------- Server-Ereignisse ----------
-    private onMoved(id: string, to: string, by: string, path?: string[], reason?: string, order?: number): void {
+    /** `walkFrom`: Die Figur läuft den Weg auf jeden Fall ab diesem Feld – auch wenn ein Mitspieler sie gerade hält. */
+    private onMoved(id: string, to: string, by: string, path?: string[], reason?: string, order?: number, walkFrom?: string): void {
         const v = this.vis.get(id);
         if (!v) return;
         if (v === this.selected) { this.selected = null; this.showTargets([]); }
         if (v === this.reading) this.reading = null;
         v.read = undefined;
+        v.waiting = undefined;
+        if (reason !== 'captured') this.lastMover = v;
         if (by === this.client.you && v.pendingField === to) {
             v.pendingField = undefined;          // bestätigt – Animation läuft schon
             return;
@@ -596,14 +631,26 @@ export class PieceLayer {
         const target = this.restPose(id, this.lastState ?? undefined, to, order ?? 1e6);
         if (reason === 'captured') {
             // Geschlagen: hoher Bogen zurück ins Häuschen
-            this.flyTo(v, target, true, { height: 1.4, dur: 0.75 });
+            const fly = () => {
+                capture();
+                this.flyTo(v, target, true, { height: 1.4, dur: 0.75 });
+            };
+            // … aber erst, wenn die schlagende Figur da ist (sie läuft evtl. noch Feld für Feld)
+            const striker = this.lastMover;
+            if (striker && striker !== v && striker.mode === 'hop' && !document.hidden) {
+                v.waiting = fly;
+                (striker.victims ??= []).push(v);
+            } else fly();
             return;
         }
+        const landSound = this.landSound(to);
         if (this.layout?.fields[to]?.zone) {
-            this.flyTo(v, target, true, { height: 0.5 });
+            this.flyTo(v, target, true, { height: 0.5, landSound });
             return;
         }
-        const walk = !!path && path.length > 1 && v.mode !== 'held';
+        const walk = !!path && path.length > 1 && (v.mode !== 'held' || !!walkFrom);
+        const ride = reason ? this.opts.rides?.[reason] : undefined;
+        if (walk && v.mode === 'held') this.flyTo(v, this.fieldPos(walkFrom!), true, { landSound: 'home' });     // erst zurück, dann laufen
         const pts: Step[] = walk ? path!.map((f, i) => i === path!.length - 1 ? target : { pos: this.fieldPos(f), ...FLAT,
             yaw: this.layout?.fields[f]?.share ? -THREE.MathUtils.degToRad(this.layout.fields[f].angle ?? 0) : 0 }) : [target];
         // Läuft die Figur noch (z. B. Feld für Feld, dann Rolltreppe/Aal/Leiter direkt hinterher): anhängen statt
@@ -612,8 +659,9 @@ export class PieceLayer {
             const last = v.queue?.length ? v.queue[v.queue.length - 1].pos : v.hop.to;
             if (!walk) {
                 const dist = Math.hypot(target.pos.x - last.x, target.pos.z - last.z);
-                pts[0] = { ...target, dur: HOP_DURATION + Math.min(0.5, dist * 0.07), height: Math.max(0.15, Math.min(0.8, dist * 0.14)) };
-            }
+                pts[0] = { ...target, ride, dur: ride ? rideTime(dist) : HOP_DURATION + Math.min(0.5, dist * 0.07),
+                    height: Math.max(0.15, Math.min(0.8, dist * 0.14)) };
+            } else v.stepIdx ??= 0;
             // Tab im Hintergrund: dort stehen Animationen still, die Züge würden sich stauen und beim Zurückkommen alle
             // nachgespielt. Dann (oder wenn der Rückstand zu groß wird) gleich ans Ziel stellen.
             if (document.hidden || (v.queue?.length ?? 0) + pts.length > MAX_QUEUE) this.settle(v, target);
@@ -622,22 +670,42 @@ export class PieceLayer {
         }
         if (walk) {
             // Feld für Feld hüpfen (Züge anderer, Computer)
-            this.flyTo(v, pts[0], true, { height: 0.3, dur: 0.2 });
+            this.flyTo(v, pts[0], true, { height: 0.3, dur: 0.2, landSound });
             v.queue = pts.slice(1);
+            v.stepIdx = 0;
             return;
         }
-        this.flyTo(v, target, true);
+        const dur = ride && rideTime(Math.hypot(target.pos.x - v.pos.x, target.pos.z - v.pos.z));
+        this.flyTo(v, target, true, { landSound, dur });
+        if (ride && dur) playRide(ride, dur);
+    }
+
+    private landSound(field: string): LandSound | undefined {
+        return this.layout?.fields[field]?.kind === 'goal' ? 'goal' : undefined;
+    }
+
+    /** Figur ist angekommen: jetzt fliegen die Figuren raus, die sie geschlagen hat. */
+    private releaseVictims(v: Vis): void {
+        const victims = v.victims;
+        v.victims = undefined;
+        for (const w of victims ?? []) {
+            const fly = w.waiting;
+            w.waiting = undefined;
+            fly?.();
+        }
     }
 
     /** Ohne Animation ans Ziel stellen und ausstehende Schritte vergessen. */
     private settle(v: Vis, pose: Pose): void {
         v.hop = undefined;
         v.queue = undefined;
+        v.stepIdx = undefined;
         v.mode = 'rest';
         v.pos.copy(pose.pos);
         v.base = { yaw: pose.yaw, pitch: pose.pitch, roll: 0, scale: pose.scale ?? 1 };
         v.tilt.set(0, 0);
         this.place(v);
+        this.releaseVictims(v);
         this.updateHints();
         this.table.invalidate();
     }
@@ -646,6 +714,8 @@ export class PieceLayer {
         const v = this.vis.get(id);
         if (!v || v === this.dragging) return;
         v.mode = 'held';
+        v.waiting = undefined;
+        this.releaseVictims(v);
         v.goal.copy(v.pos).setY(this.surfaceY + this.lift);
         this.kick();
     }
@@ -663,23 +733,26 @@ export class PieceLayer {
         if (!v) return;
         v.pendingField = undefined;
         if (this.lastState?.pieces[id]) this.flyTo(v, this.restPose(id), false);
+        reject();
         vibrate([20, 40, 20]);
     }
 
     // ---------- Animation ----------
-    private flyTo(v: Vis, target: THREE.Vector3 | Pose, sound: boolean, opt?: { height?: number; dur?: number; roll?: number }): void {
+    private flyTo(v: Vis, target: THREE.Vector3 | Pose, sound: boolean, opt?: { height?: number; dur?: number; roll?: number; landSound?: LandSound }): void {
         const to = target instanceof THREE.Vector3 ? target : target.pos;
         const b1: Base = target instanceof THREE.Vector3 ? { ...FLAT }
             : { yaw: nearTurn(target.yaw, v.base.yaw), pitch: target.pitch, roll: 0, scale: target.scale ?? 1 };
         const dist = Math.hypot(to.x - v.pos.x, to.z - v.pos.z);
         v.queue = undefined;                     // neuer Flug ersetzt einen alten Weg
+        v.stepIdx = undefined;
         v.mode = 'hop';
         v.hop = {
             b0: { ...v.base, roll: opt?.roll ?? v.base.roll }, b1,
             from: v.pos.clone(), to: to.clone(), t: 0,
             dur: opt?.dur ?? HOP_DURATION + Math.min(0.35, dist * 0.04),
             height: opt?.height ?? Math.max(0.15, Math.min(0.6, dist * 0.12)) + Math.max(0, v.pos.y - this.surfaceY) * 0.4,
-            sound
+            sound,
+            landSound: opt?.landSound,
         };
         this.kick();
     }
@@ -708,15 +781,35 @@ export class PieceLayer {
                     v.tilt.multiplyScalar(Math.max(0, 1 - dt * 10));
                     if (h.t >= 1) {
                         const next = v.queue?.shift();
-                        if (h.sound) knock(next || v.queue ? 0.35 : 0.55, next ? 1.1 : 1);
+                        if (h.sound) {
+                            if (v.kind === 'card') {
+                                cardPlace();
+                            } else if (h.landSound === 'home') {
+                                knock(0.32, 1.1);
+                            } else if (next?.ride) {
+                                step(v.stepIdx ?? 0, true);          // angekommen – jetzt geht die Fahrt los
+                            } else if (next) {
+                                step(v.stepIdx ?? 0, false);
+                                v.stepIdx = (v.stepIdx ?? 0) + 1;
+                            } else if (h.landSound === 'goal') {
+                                goal();
+                            } else if (v.stepIdx !== undefined) {
+                                step(v.stepIdx, true);
+                            } else {
+                                knock(0.55, 1);
+                            }
+                        }
                         if (next) {
                             v.hop = { from: v.pos.clone(), to: next.pos.clone(), t: 0, dur: next.dur ?? 0.2, height: next.height ?? 0.3, sound: true, b0: { ...v.base },
-                                b1: { yaw: nearTurn(next.yaw, v.base.yaw), pitch: next.pitch, roll: 0, scale: next.scale ?? 1 } };
+                                b1: { yaw: nearTurn(next.yaw, v.base.yaw), pitch: next.pitch, roll: 0, scale: next.scale ?? 1 }, landSound: h.landSound === 'home' ? undefined : h.landSound };
+                            if (next.ride) playRide(next.ride, v.hop.dur);
                         } else {
                             v.mode = 'rest';
                             v.hop = undefined;
                             v.queue = undefined;
+                            v.stepIdx = undefined;
                             v.tilt.set(0, 0);
+                            this.releaseVictims(v);
                             this.updateHints();
                             // Zone hat sich unterwegs geändert (Hand neu aufgefächert) → nachrücken
                             if (this.lastState?.pieces[v.id] && !v.pendingField) {
@@ -765,7 +858,12 @@ export class PieceLayer {
     }
 
     isResting(): boolean {
-        return [...this.vis.values()].every(v => v.mode === 'rest');
+        return [...this.vis.values()].every(v => v.mode === 'rest' && !v.waiting);
+    }
+
+    /** Eine Figur ist noch zu ihrem Feld unterwegs */
+    isTravelling(): boolean {
+        return [...this.vis.values()].some(v => v.mode === 'hop' || !!v.waiting);
     }
 
     modeOf(id: string): Mode | undefined {

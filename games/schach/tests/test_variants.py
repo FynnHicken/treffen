@@ -153,6 +153,17 @@ def main():
     ok(all(r.pieces[p]["field"].startswith("x-") for p in r.pieces if p.startswith("b-")), "Blaue Figuren verlassen das Brett")
     ok(r.game["points"][0] >= 0 and not r.status == "finished", "Spiel läuft mit drei weiter")
 
+    print("== Freies Spiel: Geschlagene kommen in die Ablage, nicht zurück aufs Brett ==")
+    for variant, piece, victim, slot in (("klassisch", "w-Q-d1", "b-P-d7", "x-b-0"), ("team", "w-Q-d1", "b-P-d7", "x-b-0"),
+                                         ("tandem", "A-w-Q-d1", "A-b-P-d7", "r-B-b-0"), ("vierer", "r-Q-g1", "b-K-a7", "x-0-0")):
+        r = room(variant, humans=2, settings={"free": True})
+        home = r.pieces[victim]["field"]
+        ev = move(r, 0, piece, home)
+        ok(r.free and r.pieces[piece]["field"] == home and r.pieces[victim]["field"] == slot
+           and any(e.get("reason") == "captured" for e in ev), f"{variant}: {victim} → {slot}")
+        fields = [p["field"] for p in r.pieces.values()]
+        ok(len(fields) == len(set(fields)), f"{variant}: nie zwei Figuren auf einem Feld")
+
     print("== Computer-Partien je Variante (Pflicht-Prüfung) ==")
     check_game(GAME, games=4, variants=["team", "tandem", "vierer"])
     check_game(GAME, games=2, variants=["vierer"], settings={"mode": "ffa"})

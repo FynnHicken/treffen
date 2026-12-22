@@ -148,11 +148,10 @@ window.changeTreffenUpdateChannel = async function(channelId) {
 window.applyTreffenUpdate = async function() {
     const applyBtn = document.getElementById("hubApplyUpdateBtn");
     const statusEl = document.getElementById("hubUpdaterStatus");
-    const targetName = _treffenUpdateState?.runtime === "fly" ? "Fly.io" : "Unraid";
     if (applyBtn) applyBtn.disabled = true;
     if (statusEl) {
         statusEl.className = "hub-updater-status is-update";
-        statusEl.textContent = `⏳ Starte ${targetName}-Update…`;
+        statusEl.textContent = "⏳ Starte Update…";
     }
     try {
         const channelId = _treffenUpdateState?.channel?.id || "";
@@ -166,7 +165,7 @@ window.applyTreffenUpdate = async function() {
         });
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
-        showToast(`🚀 Update auf ${targetName} gestartet!`);
+        showToast("🚀 Update gestartet!");
         if (statusEl) statusEl.textContent = `⏳ ${data.message}`;
         if (applyBtn) applyBtn.style.display = "none";
     } catch (err) {

@@ -235,7 +235,7 @@ class MonopolyRules(GameRules):
         g = room.game
         old, new = g["pos"][str(seat)], g["target"]
         steps = (new - old) % 40
-        ev = room.move_piece(f"token{seat}", f"s{new}", path=[f"s{(old + k) % 40}" for k in range(1, steps + 1)])
+        ev = room.move_piece(f"token{seat}", f"s{new}", path=[f"s{(old + k) % 40}" for k in range(1, steps + 1)], walk=True)
         g["pos"][str(seat)], g["target"] = new, None
         if new < old:
             g["cash"][str(seat)] += SALARY

@@ -190,12 +190,18 @@ class TandemRules(GameRules):
         self._refresh(room)
         return events
 
+    def captured_to(self, room, piece: str, seat: int) -> Optional[str]:
+        return self._reserve_slot(room, OTHER[room.layout["fields"][room.pieces[piece]["field"]]["board"]], piece)
+
+    def _reserve_slot(self, room, b: str, piece: str) -> Optional[str]:
+        """Nächster freier Platz im Vorrat auf Brett b (nach Farbe der Figur)"""
+        c = self._color(piece)
+        taken = {p["field"] for p in room.pieces.values()}
+        return next((f"r-{b}-{c}-{i}" for i in range(RESERVE_SLOTS) if f"r-{b}-{c}-{i}" not in taken), None)
+
     def _to_partner(self, room, b: str, victim: str, frm: str) -> List[dict]:
         """Geschlagene Figur in den Vorrat des Partners (anderes Brett, Farbe der Figur). Umgewandelte → Bauer."""
-        c = self._color(victim)
-        ob = OTHER[b]
-        taken = {p["field"] for p in room.pieces.values()}
-        slot = next((f"r-{ob}-{c}-{i}" for i in range(RESERVE_SLOTS) if f"r-{ob}-{c}-{i}" not in taken), None)
+        slot = self._reserve_slot(room, OTHER[b], victim)
         events = []
         if room.pieces[victim].get("kind"):
             events.append({"type": "PIECE_CHANGED", "piece": victim, "kind": room.layout["pieces"][victim]["kind"],

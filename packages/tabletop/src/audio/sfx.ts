@@ -1,12 +1,15 @@
 /**
- * Tisch-Geräusche, synthetisch erzeugt (keine fremden Audiodateien): Holz auf Holz, Aufnehmen.
- * Browser erlauben Ton erst nach einer Geste – `unlock()` hängt sich an den ersten Tipp/Klick.
+ * Tisch-Geräusche, synthetisch erzeugt (keine fremden Audiodateien): Holz auf Holz, Papier, Schritte, Rauswurf,
+ * Zielhaus, Fahrten und Signale. Würfel und Becher: dice.ts.
+ * Browser erlauben Ton erst nach einer Geste – `unlockAudioOnGesture()` hängt sich an jeden Tipp/Klick.
  */
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
 let muted = false;
+/** Letzte Berührung (Browser geben Ton nur kurz danach frei) */
+let lastGesture = -Infinity;
 
-/** Gemeinsamer AudioContext (null = stumm oder nicht unterstützt) */
+/** Gemeinsamer AudioContext (null = stumm, noch gesperrt oder nicht unterstützt) */
 export function audio(): AudioContext | null {
     if (muted) return null;
     if (!ctx) {
@@ -14,7 +17,11 @@ export function audio(): AudioContext | null {
         if (!AC) return null;
         ctx = new AC();
     }
-    if (ctx.state === 'suspended') void ctx.resume();
+    if (ctx.state !== 'running') {              // 'suspended' oder am iPhone 'interrupted' (Anruf, Sperrbildschirm)
+        void ctx.resume().catch(() => undefined);
+        // Noch gesperrt: Töne auslassen – sonst stauen sie sich und kommen beim Freischalten alle auf einmal
+        if (performance.now() - lastGesture > 1000) return null;
+    }
     return ctx;
 }
 
@@ -30,9 +37,42 @@ export function setMuted(v: boolean): void {
     muted = v;
 }
 
+export function isMuted(): boolean {
+    return muted;
+}
+
 export function unlockAudioOnGesture(target: EventTarget = window): void {
-    const once = () => { audio(); target.removeEventListener('pointerdown', once); };
-    target.addEventListener('pointerdown', once);
+    // Capture: Becher und Figuren halten pointerdown an, bevor es beim Fenster ankommt. Am Handy zählt erst das
+    // Loslassen als Geste. Bleibt angemeldet, weil das Handy den Ton nach einer Pause wieder sperren kann.
+    const unlock = () => { lastGesture = performance.now(); audio(); };
+    for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) {
+        target.addEventListener(type, unlock, { capture: true, passive: true });
+    }
+}
+
+/** Hilfsfunktion: weicher Marimba-/Holzklang-Ton zu Zeitpunkt `at`. */
+function tone(
+    c: AudioContext,
+    freq: number,
+    at: number,
+    dur: number,
+    vol: number,
+    type: OscillatorType = 'triangle',
+    endFreq?: number
+): void {
+    const osc = c.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, at);
+    if (endFreq && endFreq !== freq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), at + dur);
+    }
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.linearRampToValueAtTime(vol, at + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    osc.connect(g).connect(c.destination);
+    osc.start(at);
+    osc.stop(at + dur + 0.02);
 }
 
 /**
@@ -74,7 +114,146 @@ export function knock(volume = 0.6, pitch = 1): void {
 
 /** Leises Aufnehmen (Figur löst sich vom Brett). */
 export function lift(volume = 0.35): void {
-    knock(volume * 0.5, 1.6);
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 520, t, 0.06, volume * 0.25, 'sine', 760);
+    knock(volume * 0.35, 1.65);
+}
+
+/** Papier: kurzes, weiches Rauschen ohne Holzton. `freq` Mitte des Rauschens, `dur` Länge in Sekunden. */
+function paper(volume: number, freq: number, endFreq: number, dur: number): void {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    const v = 0.88 + Math.random() * 0.24;                // jede Karte etwas anders
+    const src = c.createBufferSource();
+    src.buffer = noiseBuffer(c);
+    const bp = c.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(freq * v, t);
+    bp.frequency.exponentialRampToValueAtTime(endFreq * v, t + dur);
+    bp.Q.value = 0.7;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(volume, t + dur * 0.2);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(bp).connect(g).connect(c.destination);
+    src.start(t, Math.random() * 0.1);
+    src.stop(t + dur + 0.02);
+}
+
+/** Karte oder Geldschein aufnehmen: leises Wischen nach oben. */
+export function cardLift(volume = 0.22): void {
+    paper(volume, 2200, 4200, 0.09);
+}
+
+/** Karte oder Geldschein ablegen: kurzer, weicher Papier-Klaps. */
+export function cardPlace(volume = 0.4): void {
+    paper(volume, 3000, 1100, 0.08);
+}
+
+/** Schritt-für-Schritt-Hüpfen mit leicht ansteigender Tonhöhe. */
+export function step(stepIndex = 0, isFinal = false): void {
+    const pitch = isFinal ? 0.96 : (0.98 + (stepIndex % 6) * 0.065);
+    knock(isFinal ? 0.58 : 0.34, pitch);
+}
+
+/** Fahrt nach oben (Rolltreppe, Leiter): Stufen klacken, der Ton steigt. `dur` = Dauer der Fahrt in Sekunden. */
+export function rideUp(dur = 0.8): void {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 95, t, dur, 0.14, 'triangle', 150);                 // Motor
+    const n = Math.max(4, Math.round(dur / 0.11));
+    for (let i = 0; i < n; i++) {
+        tone(c, 330 * Math.pow(2, i / n), t + i * dur / n, 0.09, 0.13, 'triangle');
+    }
+}
+
+/** Rutsch nach unten (Aal, Schlange): schlängelnder Ton fällt ab. `dur` = Dauer in Sekunden. */
+export function rideDown(dur = 0.8): void {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    const osc = c.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(620, t);
+    osc.frequency.exponentialRampToValueAtTime(150, t + dur);
+    const wobble = c.createOscillator();
+    wobble.frequency.value = 9;
+    const depth = c.createGain();
+    depth.gain.setValueAtTime(45, t);
+    depth.gain.linearRampToValueAtTime(12, t + dur);
+    wobble.connect(depth).connect(osc.frequency);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.2, t + 0.03);
+    g.gain.setValueAtTime(0.2, t + dur * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g).connect(c.destination);
+    osc.start(t);
+    wobble.start(t);
+    osc.stop(t + dur + 0.02);
+    wobble.stop(t + dur + 0.02);
+}
+
+/** Hoher Wurf (z. B. 6 gewürfelt): heller Zweiklang. */
+export function rolledHigh(): void {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 784, t, 0.11, 0.16, 'triangle');       // G5
+    tone(c, 1046.5, t + 0.075, 0.22, 0.18, 'triangle'); // C6
+}
+
+/** Figur geschlagen / rausgeworfen: knackiger Schlag + abfallender Rutschton. */
+export function capture(): void {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    knock(0.75, 0.78);
+    tone(c, 540, t + 0.02, 0.22, 0.22, 'triangle', 145);
+    tone(c, 220, t + 0.04, 0.18, 0.15, 'sine', 95);
+}
+
+/** Figur erreicht das Zielhaus: warmer Dreiklang. */
+export function goal(): void {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 523.25, t, 0.16, 0.16, 'triangle');       // C5
+    tone(c, 659.25, t + 0.07, 0.18, 0.16, 'triangle'); // E5
+    tone(c, 783.99, t + 0.14, 0.28, 0.18, 'triangle'); // G5
+}
+
+/** Sanftes Signal, wenn du am Zug bist. */
+export function turnChime(): void {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 440, t, 0.12, 0.11, 'sine');       // A4
+    tone(c, 587.33, t + 0.08, 0.18, 0.12, 'sine'); // D5
+}
+
+/** Unerlaubter Zug: gedämpftes tiefes „Mööp“/Klopfen. */
+export function reject(): void {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 185, t, 0.09, 0.18, 'triangle', 140);
+    tone(c, 145, t + 0.08, 0.13, 0.18, 'triangle', 105);
+}
+
+/** Spielende / Siegerehrung. */
+export function win(): void {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 523.25, t, 0.14, 0.16, 'triangle');        // C5
+    tone(c, 659.25, t + 0.09, 0.14, 0.16, 'triangle'); // E5
+    tone(c, 783.99, t + 0.18, 0.14, 0.17, 'triangle'); // G5
+    tone(c, 1046.5, t + 0.28, 0.42, 0.2, 'triangle');  // C6
 }
 
 export function vibrate(ms: number | number[]): void {

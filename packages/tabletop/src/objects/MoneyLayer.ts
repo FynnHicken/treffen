@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import type { TableScene } from '../engine/TableScene';
 import type { TableClient } from '../net/TableClient';
 import type { FieldSpec, Pay, TableState } from '../net/state';
-import { knock, lift, vibrate } from '../audio/sfx';
+import { cardLift, cardPlace, vibrate } from '../audio/sfx';
 
 export const NOTE_W = 0.92;
 export const NOTE_D = 0.46;
@@ -234,7 +234,7 @@ export class MoneyLayer {
         mesh.rotation.y = this.yaw(this.field(from)!);
         this.air.add(mesh);
         this.held = { mesh, from, note, goal: start.clone().setY(start.y + 0.45), target: null };
-        lift();
+        cardLift();
         vibrate(8);
         this.showTargets(pays);
         const x0 = ev.clientX, y0 = ev.clientY;
@@ -316,7 +316,7 @@ export class MoneyLayer {
                 if (f.t >= 1) {
                     this.air.remove(f.mesh);
                     this.flights.splice(this.flights.indexOf(f), 1);
-                    knock(0.1, 0.7);
+                    cardPlace(0.18);
                 }
             }
             const now = performance.now();

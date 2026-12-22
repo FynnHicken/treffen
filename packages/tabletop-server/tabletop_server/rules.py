@@ -116,6 +116,16 @@ class GameRules:
         acts = self.actions(room, seat)
         return next((a for a in acts if a.get("type") == "roll"), acts[0] if acts else None)
 
+    def captured_to(self, room, piece: str, seat: int) -> Optional[str]:
+        """Freies Spiel (Engine 2.14): Wohin kommt eine Figur, die `seat` schlägt? None = nicht schlagbar.
+        Standard: zurück auf ihr Startfeld (Häuschen); ist das besetzt, auf ein freies derselben Art und Farbe.
+        Spiele mit Ablage neben dem Brett (Schach, Dame) geben deren nächsten freien Platz zurück."""
+        fields, start = room.layout["fields"], room.layout["pieces"][piece]["field"]
+        taken = {p["field"] for p in room.pieces.values()}
+        look = {k: fields[start].get(k) for k in ("kind", "color")}
+        same = [f for f, spec in fields.items() if look["color"] and all(spec.get(k) == v for k, v in look.items())]
+        return next((f for f in [start, *same] if f not in taken or fields[f].get("share")), None)
+
     def can_touch(self, room, seat: int, piece: str) -> bool:
         """Darf dieser Platz die Figur gerade greifen? Standard: wenn es einen Zug mit ihr gibt."""
         return any(a.get("type") == "move" and a.get("piece") == piece for a in self.actions(room, seat))

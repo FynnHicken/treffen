@@ -183,6 +183,17 @@ def main():
     else:
         ok(True, f"100 Partien enden sauber (längste: {longest} Aktionen, Siege je Platz {wins})")
 
+    print("== Freies Spiel ==")
+    r = new_room()
+    r.set_settings("a", {"free": True})
+    r.start("a")
+    a, b = (next(p for p, s in LAYOUT["pieces"].items() if s["seat"] == seat) for seat in (0, r.members["b"].seat))
+    home = r.pieces[b]["field"]
+    for who, pid, to in (("b", b, "t7"), ("a", a, "t7")):
+        r.grab(who, pid)
+        r.drop(who, pid, to)
+    ok(r.free and r.pieces[a]["field"] == "t7" and r.pieces[b]["field"] == home, "Geschlagene Figur geht zurück ins Häuschen")
+
     big_boards()
 
     print()

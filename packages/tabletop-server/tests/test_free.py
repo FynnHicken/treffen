@@ -77,8 +77,22 @@ ok(r.grab("b", "p0"), "B darf A's Figur greifen")
 ok(any(m["event"]["type"] == "PIECE_MOVED" for m in r.drop("b", "p0", "f3")) and r.pieces["p0"]["field"] == "f3",
    "… und irgendwohin setzen")
 r.grab("a", "p1")
-ok(not any(m["event"]["type"] == "PIECE_MOVED" for m in r.drop("a", "p1", "f3")), "besetztes Feld (ohne Zone) geht nicht")
+ok(any(m["event"].get("reason") == "captured" for m in r.drop("a", "p1", "f3"))
+   and r.pieces["p1"]["field"] == "f3" and r.pieces["p0"]["field"] == "f0", "Gegner auf besetztem Feld wird geschlagen (zurück auf Start)")
+r.grab("a", "p1")
+ok(not any(m["event"]["type"] == "PIECE_MOVED" for m in r.drop("a", "p1", "f0")) and r.pieces["p1"]["held_by"] is None,
+   "steht das Opfer schon auf seinem Startfeld, bleibt alles stehen (nie zwei Figuren auf einem Feld)")
+r.layout["fields"]["f3"]["share"] = True
+r.grab("b", "p0")
+ok(any(m["event"]["type"] == "PIECE_MOVED" for m in r.drop("b", "p0", "f3"))
+   and r.pieces["p0"]["field"] == "f3" and r.pieces["p1"]["field"] == "f3", "Feld mit share: dazustellen statt schlagen")
+del r.layout["fields"]["f3"]["share"]
+r.pieces["p0"]["field"] = "f0"
 ok(r.roll("b", 0.5) and r.roll("a", 0.5), "alle dürfen würfeln, jederzeit")
+ok(r.play_state(None)["cup_seat"] == 0, "wer würfelt, hat den Becher")
+ok(r.act("a", {"type": "pass_cup", "seat": 1}) and r.play_state(None)["cup_seat"] == 1, "Becher weitergeben")
+ok(not any(r.act("a", {"type": "pass_cup", "seat": x}) for x in (5, True, "1", None)) and r.play_state(None)["cup_seat"] == 1,
+   "… nur an besetzte Plätze")
 k = pieces_on(r, "deck")[-1]
 r.grab("b", k)
 msgs = r.drop("b", k, "hand-1")

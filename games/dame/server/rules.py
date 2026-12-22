@@ -120,6 +120,11 @@ class DameRules(GameRules):
             return []
         return self._moves(room, seat)
 
+    def captured_to(self, room, piece: str, seat: int) -> Optional[str]:
+        """Nächster freier Platz in der Ablage dessen, der schlägt (ist sie voll: in der anderen)"""
+        taken = {p["field"] for p in room.pieces.values()}
+        return next((f for s in (seat, 1 - seat) for f in (f"tray-{s}-{i}" for i in range(12)) if f not in taken), None)
+
     def apply(self, room, seat: int, action: dict) -> Optional[List[dict]]:
         if action.get("type") != "move":
             return None
@@ -133,7 +138,7 @@ class DameRules(GameRules):
         room.pieces[pid]["field"] = m["to"]
         events = [{"type": "PIECE_MOVED", "piece": pid, "from": frm, "to": m["to"], "path": m["path"]}]
         for victim in m["captures"]:
-            slot = f"tray-{seat}-{g['captured'][seat]}"
+            slot = self.captured_to(room, victim, seat)
             g["captured"][seat] += 1
             vf = room.pieces[victim]["field"]
             room.pieces[victim]["field"] = slot

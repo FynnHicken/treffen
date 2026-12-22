@@ -16,7 +16,7 @@ Funktions-/Variablennamen – mit `grep -n` finden statt Dateien ganz zu lesen.
   `wss.on('connection')`. Updater `party-server/updater.js` (Fynns Bereich: Kanäle `stable` = FynnHicken/main,
   `upstream` = dieses Repo).
 - **Nginx** `party-hub/nginx.conf` + gemeinsame Routen `party-hub/nginx-locations.conf` – auch fürs Komplett-Image (dort setzt `Dockerfile.fly` 127.0.0.1 statt der Dienstnamen ein). Alles ohne eigene Regel geht an den Spieleserver (`@spiele`), der Prozess hängt vom Raumcode ab (`16-treffen-workers.sh`).
-- **Tests** `party-server/test/server.test.mjs`, Browser `party-hub/tests/browser_smoke.py`, `spielleiste.py` (Leiste über dem Spiel, Vollbild), `<spiel>_via_hub.py`.
+- **Tests** `party-server/test/server.test.mjs`, Browser `party-hub/tests/browser_smoke.py`, `spielleiste.py` (Leiste über dem Spiel, Vollbild), `freies_spiel.py` (schlagen, Becher weitergeben, Ton-Knopf), `<spiel>_via_hub.py`.
 
 ## Spieltisch-Engine (`packages/tabletop*`)
 - **Server** `packages/tabletop-server/tabletop_server/`: `app.py` (FastAPI, `create_app`), `rooms.py` (`GameDef`, `Variant`,

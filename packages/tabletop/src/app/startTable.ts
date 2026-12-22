@@ -74,6 +74,10 @@ export interface TableAppOptions {
     texts?: HudTexts;
     /** Statuszeile selbst bauen (HTML; null = Standard) – nur wenn `say` der Regeln nicht reicht */
     status?: (s: TableState, ctx: HudContext) => string | null;
+    /** Züge mit eigenem Klang (Engine 2.14): `reason` aus den Regeln → 'up' (Rolltreppe, Leiter) oder 'down' (Aal) */
+    rides?: Record<string, 'up' | 'down'>;
+    /** Heller Zweiklang nach diesem Wurf? Standard: nie. z. B. `values => values.includes(6)`, wenn man dann nochmal darf */
+    cheer?: (values: number[], s: TableState) => boolean;
     /** Weitere Einrichtung des Spiels (eigene Knöpfe, Ereignisse …) */
     setup?: (app: TableApp) => void;
 }
@@ -225,7 +229,7 @@ export async function startTable(o: TableAppOptions): Promise<TableApp> {
         table.setFocusRadius(board.focusRadius ?? defaultFocus);
         if (layout.dice) {
             const obstacles = board.obstacles ?? boardObstacles(layout, surfaceY);
-            if (!dice) dice = new DiceLayer(table, client, { obstacles });
+            if (!dice) dice = new DiceLayer(table, client, { obstacles, cheer: o.cheer });
             else dice.setObstacles(obstacles);
         }
         table.invalidate();
@@ -243,13 +247,15 @@ export async function startTable(o: TableAppOptions): Promise<TableApp> {
     const pieces = new PieceLayer(table, client, {
         surfaceY: () => surfaceY,
         liftHeight: o.liftHeight,
+        rides: o.rides,
         createMesh: o.piece ?? ((id, spec, layout) => spec.kind === 'card'
             ? createCard(client.state?.pieces[id]?.show ?? null, layout) : createPiece(spec, layout)),
     });
 
     new TapLayer(table, client, () => surfaceY);
     const clock = new ClockLayer(table, client);
-    const hud = setupHud(client, o.texts ?? {}, o.status, seat => clock.remaining(seat));
+    const hud = setupHud(client, o.texts ?? {}, o.status, seat => clock.remaining(seat),
+        () => pieces.isTravelling() || !!dice?.isRolling());
     const talk = setupTalk(table, client, hud.ctx);
     client.onState(s => {
         const p = s.status === 'playing' || s.status === 'finished' ? s.play : null;

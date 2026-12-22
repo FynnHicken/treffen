@@ -12,7 +12,7 @@ import type { TableScene } from '../engine/TableScene';
 import type { TableClient } from '../net/TableClient';
 import type { TableState } from '../net/state';
 import { seededRandom } from '../engine/materials';
-import { knock, vibrate } from '../audio/sfx';
+import { knock, rolledHigh, vibrate } from '../audio/sfx';
 import { diceHit, diceRattle, prepareDiceSounds, type DiceSurface } from '../audio/dice';
 import { createDie, normalForValue, topValue } from './dieMesh';
 import { createCup } from './cup';
@@ -26,6 +26,8 @@ export interface DiceLayerOptions {
     /** Hindernisse, an denen Würfel abprallen (das Brett) */
     obstacles?: Obstacle[];
     dieSize?: number;
+    /** Heller Zweiklang nach diesem Wurf? (z. B. wenn man nach einer 6 nochmal darf) */
+    cheer?: (values: number[], s: TableState) => boolean;
 }
 
 interface Frame { p: Float32Array; q: Float32Array; }       // je Würfel 3 bzw. 4 Werte
@@ -58,7 +60,17 @@ export class DiceLayer {
     private nextImpact = 0;
     private playing = false;
     private lastRollKey = '';
-    private holding: { power: number; last: THREE.Vector2; t: number; motion: (e: DeviceMotionEvent) => void } | null = null;
+    private holding: {
+        power: number; last: THREE.Vector2; motion: (e: DeviceMotionEvent) => void;
+        /** Freies Spiel: Der Becher wird gerade über den Tisch gezogen (statt geschüttelt), evtl. schon zu einem Platz */
+        dragPos: THREE.Vector3 | null; passTarget: number | null;
+    } | null = null;
+    /** Ring am Platz eines Mitspielers, zu dem der Becher im freien Spiel gerade gezogen wird */
+    private passRing: THREE.Mesh;
+    /** Freies Spiel: gerade genommen oder weitergereicht – gilt, bis der Server einen neuen Platz nennt (oder bis `until`) */
+    private handedTo: { seat: number; until: number } | null = null;
+    /** Freies Spiel: zuletzt vom Server genannter Platz des Bechers */
+    private serverCup: number | null = null;
     private shakingOthers = new Map<number, number>();      // Sitzplatz → Zeit des letzten Schüttel-Signals
     /** Würfel werden gerade vom Tisch in einen Becher eingesammelt */
     private gather: { seat: number; t: number; from: THREE.Vector3[]; fromQ: THREE.Quaternion[] } | null = null;
@@ -87,6 +99,13 @@ export class DiceLayer {
         this.cup = createCup();
         this.cup.visible = false;
         table.scene.add(this.cup);
+        this.passRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.55, 0.72, 32),
+            new THREE.MeshBasicMaterial({ color: 0xf0c97a, transparent: true, opacity: 0.8, side: THREE.DoubleSide })
+        );
+        this.passRing.rotation.x = -Math.PI / 2;
+        this.passRing.visible = false;
+        table.scene.add(this.passRing);
         client.onState(s => this.syncState(s));
         client.onEvent(ev => {
             if (ev.type === 'DICE_ROLLED') {
@@ -99,8 +118,7 @@ export class DiceLayer {
             const seat = this.client.state?.members.find(m => m.id === from)?.seat;
             if (seat != null) {
                 this.shakingOthers.set(seat, performance.now());
-                this.lobbyHolder = seat;
-                this.moveCupTo(seat);
+                this.handTo(seat);
                 this.gatherInto(seat);          // wer schüttelt, hat die Würfel vorher eingesammelt
                 this.animate();
             }
@@ -130,6 +148,8 @@ export class DiceLayer {
         const lr = s.last_roll;
         if (lr && this.lobbyHolder === null) this.lobbyHolder = lr.throw.seat;
         if (lr && !this.playing && this.lastRollKey !== rollKey(lr)) this.onRolled(lr.values, lr.throw, false);
+        const cup = s.play?.cup_seat ?? null;
+        if (cup !== this.serverCup) { this.serverCup = cup; this.handedTo = null; }
         // Becher: beim ersten Mal direkt hinstellen, danach wird er weitergereicht
         const holder = this.holderSeat();
         this.cup.visible = this.count > 0 && holder !== null;
@@ -151,11 +171,22 @@ export class DiceLayer {
         const s = this.client.state;
         if (!s) return null;
         const seated = s.members.filter(m => m.seat !== null).map(m => m.seat as number).sort((a, b) => a - b);
+        if (s.status === 'playing' && s.play?.cup_seat != null) {              // freies Spiel: Becher wird herumgereicht
+            const h = this.handedTo;
+            return h && performance.now() < h.until && seated.includes(h.seat) ? h.seat : s.play.cup_seat;
+        }
         if (s.status === 'playing' && s.play?.turn != null) return s.play.turn;
         if (s.status === 'finished' && this.cupSeat !== null) return this.cupSeat;
         if (this.lobbyHolder !== null && seated.includes(this.lobbyHolder)) return this.lobbyHolder;
         const host = s.members.find(m => m.id === s.host_id)?.seat;
         return host ?? seated[0] ?? null;
+    }
+
+    /** Jemand nimmt den Becher oder bekommt ihn gereicht – sofort zeigen, der Server bestätigt gleich */
+    private handTo(seat: number): void {
+        this.lobbyHolder = seat;
+        this.handedTo = { seat, until: performance.now() + 4000 };
+        this.moveCupTo(seat);
     }
 
     /** Becher zu einem Platz reichen (im Bogen um das Brett herum, in Spielrichtung). */
@@ -171,7 +202,7 @@ export class DiceLayer {
         let delta = angleOf(this.cupPosition(seat)) - from;
         while (delta <= -Math.PI) delta += Math.PI * 2;
         while (delta > Math.PI) delta -= Math.PI * 2;
-        this.travel = { from, delta, t: 0, dur: 0.45 + Math.abs(delta) / Math.PI * 0.5 };
+        this.travel = { from, delta, t: 0, dur: 0.28 + Math.abs(delta) / Math.PI * 0.27 };
         this.cupSeat = seat;
         this.animate();
     }
@@ -382,11 +413,25 @@ export class DiceLayer {
         if (!this.cup.visible || !this.table.pickObjects(ev.clientX, ev.clientY, [this.cup]).length) return;
         if (pass) { this.startPass(ev); return; }
         // In der Lobby darf jeder: der Becher kommt zu einem herüber
-        this.lobbyHolder = me.seat;
-        this.moveCupTo(me.seat);
+        const startSeat = this.cupSeat;
+        this.handTo(me.seat);
         ev.stopPropagation();
         ev.preventDefault();
-        this.startShake(ev);
+        this.startShake(ev, startSeat);
+    }
+
+    /** Freies Spiel: Wird der Becher gerade zum Platz eines anderen gezogen? Er muss näher dort sein als am eigenen
+     *  (`home`) – sonst gäbe man ihn an vollen Tischen schon beim Schütteln weiter. */
+    private findPassTarget(at: THREE.Vector3, home: THREE.Vector3): number | null {
+        const s = this.client.state, me = this.client.me;
+        if (!s || !me || me.seat === null) return null;
+        let best: number | null = null, bestDist = Math.min(3.4, at.distanceTo(home));
+        for (const m of s.members) {
+            if (m.seat === null || m.seat === me.seat) continue;
+            const d = Math.min(at.distanceTo(this.cupPosition(m.seat)), at.distanceTo(this.table.seatPosition(m.seat, 1.15)));
+            if (d < bestDist) { bestDist = d; best = m.seat; }
+        }
+        return best;
     }
 
     /** Becher nehmen und weitergeben: antippen oder vom eigenen Platz wegziehen */
@@ -423,10 +468,11 @@ export class DiceLayer {
         this.animate();
     }
 
-    private startShake(ev: PointerEvent): void {
+    /** `startSeat`: wo der Becher beim Greifen stand (im freien Spiel nimmt man ihn auch anderen weg) */
+    private startShake(ev: PointerEvent, startSeat: number | null): void {
         const motion = (e: DeviceMotionEvent) => {
             const a = e.acceleration ?? e.accelerationIncludingGravity;
-            if (!a || !this.holding) return;
+            if (!a || !this.holding || this.holding.dragPos) return;
             const mag = Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0);
             if (mag > 6) this.addShake(Math.min(0.08, (mag - 6) / 120));
         };
@@ -434,8 +480,12 @@ export class DiceLayer {
         const DME = (window as any).DeviceMotionEvent;
         if (DME?.requestPermission) DME.requestPermission().catch(() => undefined);
         window.addEventListener('devicemotion', motion);
-        this.gatherInto(this.client.me!.seat!);
-        this.holding = { power: 0.25, last: new THREE.Vector2(ev.clientX, ev.clientY), t: performance.now(), motion };
+        const mySeat = this.client.me!.seat!;
+        const start = new THREE.Vector2(ev.clientX, ev.clientY), home = this.cupPosition(mySeat);
+        const s = this.client.state;
+        const canPass = s?.status === 'playing' && !!s.play?.free && s.members.filter(m => m.seat !== null).length >= 2;
+        this.gatherInto(mySeat);
+        this.holding = { power: 0.25, last: start.clone(), motion, dragPos: null, passTarget: null };
         vibrate(6);
         const move = (e: PointerEvent) => {
             if (!this.holding) return;
@@ -444,21 +494,49 @@ export class DiceLayer {
             const p = new THREE.Vector2(e.clientX, e.clientY);
             const dist = p.distanceTo(this.holding.last);
             this.holding.last.copy(p);
-            this.holding.t = performance.now();
-            if (dist > 2) this.addShake(Math.min(0.06, dist / 1500));
             const at = this.table.pickPlane(e.clientX, e.clientY, 0);
-            if (at) this.client.sendPresence({ x: at.x, z: at.z, down: true, hold: 'cup' });
+            if (canPass && at && (startSeat === mySeat || p.distanceTo(start) > 48)) this.dragCup(at, home, startSeat, mySeat);
+            const dragging = !!this.holding.dragPos;
+            if (!dragging && dist > 2) this.addShake(Math.min(0.06, dist / 1500));
+            if (at) this.client.sendPresence({ x: at.x, z: at.z, down: true, ...(dragging ? {} : { hold: 'cup' }) });
+            this.animate();
         };
         const up = () => {
             window.removeEventListener('pointermove', move);
             window.removeEventListener('pointerup', up);
             window.removeEventListener('pointercancel', up);
-            this.throwDice();
+            this.passRing.visible = false;
+            const h = this.holding;
+            if (!h?.dragPos) { this.throwDice(); return; }
+            // Gezogen statt geschüttelt: beim Nachbarn losgelassen = weitergegeben, sonst zurück an den eigenen Platz
+            window.removeEventListener('devicemotion', h.motion);
+            this.holding = null;
+            if (h.passTarget !== null) {
+                this.cupBase.copy(this.cup.position).setY(0);
+                this.client.act({ type: 'pass_cup', seat: h.passTarget });
+                this.handTo(h.passTarget);
+                vibrate(10);
+            }
+            this.animate();
         };
         window.addEventListener('pointermove', move);
         window.addEventListener('pointerup', up);
         window.addEventListener('pointercancel', up);
         this.animate();
+    }
+
+    /** Freies Spiel: Becher über den Tisch ziehen; am Platz eines Mitspielers leuchtet dort ein Ring auf */
+    private dragCup(at: THREE.Vector3, home: THREE.Vector3, startSeat: number | null, mySeat: number): void {
+        const h = this.holding!;
+        const found = this.findPassTarget(at, home);
+        const target = startSeat !== mySeat && found === startSeat ? null : found;     // gerade erst dort weggenommen
+        const away = startSeat === mySeat && at.distanceTo(home) > (h.dragPos ? 1.6 : 2);
+        if (target !== null && target !== h.passTarget) vibrate(4);
+        h.dragPos = target !== null || away ? at.clone() : null;
+        h.passTarget = target;
+        if (h.dragPos) this.travel = null;
+        this.passRing.visible = target !== null;
+        if (target !== null) this.passRing.position.copy(this.cupPosition(target)).setY(0.03);
     }
 
     private addShake(amount: number): void {
@@ -478,10 +556,10 @@ export class DiceLayer {
         return THREE.MathUtils.clamp(p.clone().project(this.table.camera).x, -1, 1) * 0.6;
     }
 
-    /** Die Würfel im Becher rasseln lassen (höchstens alle 60–110 ms); false = gerade erst gerasselt */
+    /** Die Würfel im Becher rasseln lassen (höchstens alle 60–110 ms); false = gerade erst gerasselt oder Becher leer */
     private rattle(strength: number): boolean {
         const now = performance.now();
-        if (now < this.nextRattle) return false;
+        if (now < this.nextRattle || this.gather || this.inCup !== this.cupSeat) return false;
         this.nextRattle = now + 60 + Math.random() * 50;
         diceRattle(this.count, strength, this.panAt(this.cupBase));
         return true;
@@ -492,7 +570,10 @@ export class DiceLayer {
         const h = this.holding;
         if (h) window.removeEventListener('devicemotion', h.motion);
         this.holding = null;
-        if (h) this.lastHandShake = performance.now();
+        if (h) {
+            this.lastHandShake = performance.now();
+            if (this.cupSeat !== null) this.handTo(this.cupSeat);      // bleibt hier, bis der Wurf bestätigt ist
+        }
         this.client.roll(power ?? h?.power ?? 0.55);
         this.animate();
     }
@@ -545,6 +626,7 @@ export class DiceLayer {
                 if (i >= rec.frames.length - 1) {
                     this.applyFrame(rec.frames.length - 1, 0);
                     this.playTime = Infinity;
+                    if (this.client.state && this.opts.cheer?.(rec.values, this.client.state)) rolledHigh();
                 } else {
                     this.applyFrame(i, f - i);
                     busy = true;
@@ -606,9 +688,16 @@ export class DiceLayer {
             const base = this.cupBase;
             const seat = this.cupSeat;
             const mine = seat !== null && seat === this.client.me?.seat;
+            const drag = mine ? this.holding?.dragPos : null;
             const shaking = autoShake || (mine && this.holding) || (seat !== null && now - (this.shakingOthers.get(seat) ?? 0) < 400);
             cup.rotation.set(0, 0, 0);
-            if (shaking) {
+            if (drag) {
+                const k = Math.min(1, dt * 22);
+                cup.position.lerp(new THREE.Vector3(drag.x, 0.65, drag.z), k);
+                cup.rotation.set(0.08, 0, 0.08);
+                this.passRing.scale.setScalar(1 + Math.sin(now / 140) * 0.07);
+                busy = true;
+            } else if (shaking) {
                 if (!autoShake && !mine) this.rattle(0.28);         // jemand anderes schüttelt von Hand
                 const amp = mine && this.holding ? 0.04 + this.holding.power * 0.08 : 0.08;
                 cup.position.set(base.x + Math.sin(now / 37) * amp, 0.55 + lift + Math.sin(now / 53) * amp, base.z + Math.cos(now / 41) * amp);
@@ -642,6 +731,11 @@ export class DiceLayer {
 
     isResting(): boolean {
         return !this.playing;
+    }
+
+    /** Ein Wurf ist unterwegs (Becher kommt, wird geschüttelt oder Würfel rollen noch) */
+    isRolling(): boolean {
+        return !!this.queued || (!!this.recording && this.playTime !== Infinity);
     }
 
     /** Dauer des letzten Wurfs (Physik, Sekunden) und Endpositionen – zum Abstimmen/Testen */

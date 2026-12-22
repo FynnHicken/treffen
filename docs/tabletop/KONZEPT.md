@@ -334,7 +334,8 @@ LAYOUT = layout(fields, card_pieces(32, "deck"), shape="round", size=3.4, surfac
 Hausregel der Engine (Standard aus, `GameDef(free_play=False)` schaltet sie ab): Der Tisch baut auf wie immer, prüft
 danach aber keine Regeln mehr. Wer sitzt, darf jede Figur/Karte nehmen und ablegen (freie Felder, beliebige Zonen),
 jederzeit würfeln; Karte doppelt antippen = umdrehen; Stapel mischen per Knopf; der Host beendet die Runde. Computer
-spielen nicht mit. Gedacht für eigene Hausvarianten und Spiele, deren Regeln (noch) nicht programmiert sind.
+spielen nicht mit. Seit 2.14: Auf eine Figur eines anderen Platzes ziehen = schlagen (wohin sie kommt, sagt
+`captured_to` der Regeln; Standard: zurück auf ihr Startfeld), Becher zu einem Mitspieler ziehen = weitergeben. Gedacht für eigene Hausvarianten und Spiele, deren Regeln (noch) nicht programmiert sind.
 
 ### 12.10 Schachuhr und Zurücknehmen (Engine 2.6)
 

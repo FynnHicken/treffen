@@ -18,7 +18,10 @@ export { SettingsPanel } from './ui/SettingsPanel';
 export { PieceLayer } from './objects/PieceLayer';
 export type { PieceLayerOptions } from './objects/PieceLayer';
 export { createPawn, pawnGeometry, lacqueredWood } from './objects/pawn';
-export { knock, lift, vibrate, setMuted, unlockAudioOnGesture } from './audio/sfx';
+export {
+    knock, lift, step, cardLift, cardPlace, rideUp, rideDown, rolledHigh, capture, goal, turnChime, reject, win,
+    vibrate, setMuted, isMuted, unlockAudioOnGesture
+} from './audio/sfx';
 export { diceHit, diceRattle } from './audio/dice';
 export type { DiceSurface } from './audio/dice';
 export { DiceLayer } from './dice/DiceLayer';
