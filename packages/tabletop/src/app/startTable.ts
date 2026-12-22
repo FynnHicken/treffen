@@ -204,7 +204,9 @@ function setupSoundButtons(client: TableClient, gameDefault?: string): void {
         muteBtn.title = isMuted() ? 'Ton einschalten' : 'Ton ausschalten';
         muteBtn.setAttribute('aria-label', muteBtn.title);
         diceBtn.hidden = !hasDice || isMuted();
-        diceBtn.textContent = `${cur?.icon ?? '🎲'} ${cur?.label ?? ''}`;
+        diceBtn.innerHTML = `${escapeHtml(cur?.icon ?? '🎲')} <span class="label">${escapeHtml(cur?.label ?? '')}</span>`;
+        diceBtn.title = `Würfelklang: ${cur?.label ?? ''} – tippen zum Wechseln (wird gemerkt)`;
+        diceBtn.setAttribute('aria-label', diceBtn.title);
     };
     muteBtn.addEventListener('click', () => {
         setMuted(!isMuted());

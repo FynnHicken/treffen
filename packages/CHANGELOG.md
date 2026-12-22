@@ -25,6 +25,13 @@ Engine – es gibt keine „alten Stände“ einzelner Spiele, solange die CI gr
 
 ---
 
+## 2.14.0 – 2026-12-22
+
+- **Siegerkarte im Hub:** neuer Knopf zurück in die Lobby – beim Host „Spiel beenden – alle zur Lobby“, bei den anderen
+  „Zur Lobby“ (nur für einen selbst). Der Client schickt dem Hub dafür `TREFFEN_ZUR_LOBBY` (`postMessage`). Direkt
+  geöffnete Spiele zeigen den Knopf nicht.
+- **Ton-Knöpfe im Hub:** 🔊 und 🎲 waren dort mit Raumcode und Spielname ausgeblendet, jetzt stehen sie klein am rechten Rand.
+
 ## 2.13.0 – 2026-12-22
 
 Klang je Material: Würfel, Karten, Geldscheine – und ein Knopf für „Ton aus“.

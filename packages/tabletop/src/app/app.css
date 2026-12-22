@@ -188,8 +188,13 @@ input, textarea, select {
     pointer-events: none;
 }
 /* Im Hub stehen Spielname und Raumcode schon in der Leiste darüber */
-.im-hub .hud { display: none; }
-.im-hub .top-center { top: 12px; }
+.im-hub #room-btn, .im-hub .hud-title { display: none; }
+/* … übrig bleiben die Ton-Knöpfe: klein untereinander am rechten Rand, neben der Statuszeile */
+.im-hub .hud { left: auto; flex-direction: column; gap: 6px; }
+.im-hub .hud-sound { width: 40px; height: 40px; padding: 0; justify-content: center; font-size: 16px; }
+.im-hub .hud-sound .label { display: none; }
+.im-hub .hud-sound[hidden] { display: none; }
+.im-hub .top-center { top: 12px; max-width: calc(100vw - 116px); }
 .status {
     max-width: 100%;
     padding: 9px 16px;
@@ -251,6 +256,10 @@ input, textarea, select {
 .gameover-card button {
     width: 100%; padding: 12px; border: 0; border-radius: 12px;
     background: var(--accent); color: #2a1608; font-weight: 800; font-size: 16px; cursor: pointer;
+}
+.gameover-card button.quiet {
+    margin-top: 10px; background: transparent; color: var(--ink);
+    border: 1px solid rgba(255, 220, 170, 0.3); font-weight: 700;
 }
 
 .versions {
