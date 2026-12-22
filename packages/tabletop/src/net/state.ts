@@ -198,6 +198,8 @@ export type TableEvent =
     | {
         type: 'PIECE_MOVED'; piece: string; from: string; to: string; by: string; path?: string[]; capture?: string | null;
         reason?: string; order?: number; up?: boolean; show?: string | null;
+        /** Figur läuft den Weg Feld für Feld, auch wenn sie gerade gehalten wird (Engine 2.12) */
+        walk?: boolean;
     }
     | { type: 'PIECE_FLIPPED'; piece: string; up: boolean; show?: string | null }
     | { type: 'STACK_SHUFFLED'; field: string; order: Record<string, number> }

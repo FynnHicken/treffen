@@ -19,7 +19,7 @@ export { PieceLayer } from './objects/PieceLayer';
 export type { PieceLayerOptions } from './objects/PieceLayer';
 export { createPawn, pawnGeometry, lacqueredWood } from './objects/pawn';
 export {
-    knock, lift, step, rattle, dieBounce, rolledHigh, capture, goal, turnChime, reject, win,
+    knock, lift, step, rattle, pour, rideUp, rideDown, dieBounce, rolledHigh, capture, goal, turnChime, reject, win,
     vibrate, setMuted, unlockAudioOnGesture
 } from './audio/sfx';
 export { DiceLayer } from './dice/DiceLayer';

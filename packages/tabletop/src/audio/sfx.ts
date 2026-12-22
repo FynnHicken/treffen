@@ -6,6 +6,8 @@
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
 let muted = false;
+/** Letzte Berührung (Browser geben Ton nur kurz danach frei) */
+let lastGesture = -Infinity;
 
 function audio(): AudioContext | null {
     if (muted) return null;
@@ -14,7 +16,11 @@ function audio(): AudioContext | null {
         if (!AC) return null;
         ctx = new AC();
     }
-    if (ctx.state === 'suspended') void ctx.resume();
+    if (ctx.state !== 'running') {              // 'suspended' oder am iPhone 'interrupted' (Anruf, Sperrbildschirm)
+        void ctx.resume().catch(() => undefined);
+        // Noch gesperrt: Töne auslassen – sonst stauen sie sich und kommen beim Freischalten alle auf einmal
+        if (performance.now() - lastGesture > 1000) return null;
+    }
     return ctx;
 }
 
@@ -31,8 +37,12 @@ export function setMuted(v: boolean): void {
 }
 
 export function unlockAudioOnGesture(target: EventTarget = window): void {
-    const once = () => { audio(); target.removeEventListener('pointerdown', once); };
-    target.addEventListener('pointerdown', once);
+    // Capture: Becher und Figuren halten pointerdown an, bevor es beim Fenster ankommt. Am Handy zählt erst das
+    // Loslassen als Geste. Bleibt angemeldet, weil das Handy den Ton nach einer Pause wieder sperren kann.
+    const unlock = () => { lastGesture = performance.now(); audio(); };
+    for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) {
+        target.addEventListener(type, unlock, { capture: true, passive: true });
+    }
 }
 
 /** Hilfsfunktion: weicher Marimba-/Holzklang-Ton zu Zeitpunkt `at`. */
@@ -130,6 +140,66 @@ export function rattle(volume = 0.3): void {
     src.start(t);
     src.stop(t + 0.05);
     tone(c, 1150 * (0.9 + Math.random() * 0.25), t, 0.028, volume * 0.14, 'triangle', 750);
+}
+
+/** Würfel rutschen aus dem gekippten Becher: kurzes Rauschen, das heller wird. */
+export function pour(): void {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    const src = c.createBufferSource();
+    src.buffer = noiseBuffer(c);
+    const bp = c.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(700, t);
+    bp.frequency.exponentialRampToValueAtTime(2200, t + 0.14);
+    bp.Q.value = 0.9;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.22, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+    src.connect(bp).connect(g).connect(c.destination);
+    src.start(t);
+    src.stop(t + 0.2);
+}
+
+/** Fahrt nach oben (Rolltreppe, Leiter): Stufen klacken, der Ton steigt. `dur` = Dauer der Fahrt in Sekunden. */
+export function rideUp(dur = 0.8): void {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    tone(c, 95, t, dur, 0.14, 'triangle', 150);                 // Motor
+    const n = Math.max(4, Math.round(dur / 0.11));
+    for (let i = 0; i < n; i++) {
+        tone(c, 330 * Math.pow(2, i / n), t + i * dur / n, 0.09, 0.13, 'triangle');
+    }
+}
+
+/** Rutsch nach unten (Aal, Schlange): schlängelnder Ton fällt ab. `dur` = Dauer in Sekunden. */
+export function rideDown(dur = 0.8): void {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime;
+    const osc = c.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(620, t);
+    osc.frequency.exponentialRampToValueAtTime(150, t + dur);
+    const wobble = c.createOscillator();
+    wobble.frequency.value = 9;
+    const depth = c.createGain();
+    depth.gain.setValueAtTime(45, t);
+    depth.gain.linearRampToValueAtTime(12, t + dur);
+    wobble.connect(depth).connect(osc.frequency);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.2, t + 0.03);
+    g.gain.setValueAtTime(0.2, t + dur * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g).connect(c.destination);
+    osc.start(t);
+    wobble.start(t);
+    osc.stop(t + dur + 0.02);
+    wobble.stop(t + dur + 0.02);
 }
 
 /** Elfenbein-Würfel prallt auf das Holzbrett. */

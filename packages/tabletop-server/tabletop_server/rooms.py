@@ -290,9 +290,10 @@ class Room:
         return ev
 
     def move_piece(self, pid: str, to: str, up: Optional[bool] = None, reason: Optional[str] = None,
-                   by: str = "rules", path: Optional[list] = None) -> List[dict]:
+                   by: str = "rules", path: Optional[list] = None, walk: bool = False) -> List[dict]:
         """Gegenstand auf ein Feld legen (für Regeln) → [PIECE_MOVED]. Auf einer Zone kommt er obenauf; `up`
-        (offen/verdeckt) folgt der Zone, wenn nicht angegeben. Die Vorderseite sieht nur, wer darf."""
+        (offen/verdeckt) folgt der Zone, wenn nicht angegeben. Die Vorderseite sieht nur, wer darf.
+        `walk`: Die Figur läuft `path` bei allen Feld für Feld, auch wenn ein Mensch sie gerade hält (Engine 2.12)."""
         p = self.pieces[pid]
         frm = p["field"]
         f = self.layout.get("fields", {}).get(to) or {}
@@ -310,6 +311,8 @@ class Room:
                 ev[k] = p[k]
         if reason:
             ev["reason"] = reason
+        if walk:
+            ev["walk"] = True
         return [self._reveal(ev, pid)]
 
     def flip_piece(self, pid: str, up: bool) -> List[dict]:

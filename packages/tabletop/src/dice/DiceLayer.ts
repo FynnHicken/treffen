@@ -12,7 +12,7 @@ import type { TableScene } from '../engine/TableScene';
 import type { TableClient } from '../net/TableClient';
 import type { TableState } from '../net/state';
 import { seededRandom } from '../engine/materials';
-import { dieBounce, knock, rattle, rolledHigh, vibrate } from '../audio/sfx';
+import { dieBounce, knock, pour, rattle, rolledHigh, vibrate } from '../audio/sfx';
 import { createDie, normalForValue, topValue } from './dieMesh';
 import { createCup } from './cup';
 
@@ -59,7 +59,8 @@ export class DiceLayer {
     private holding: {
         power: number;
         last: THREE.Vector2;
-        t: number;
+        /** Wann zuletzt wirklich geschüttelt wurde (für das Klappern) */
+        shookAt: number;
         motion: (e: DeviceMotionEvent) => void;
         dragging: boolean;
         dragPos: THREE.Vector3 | null;
@@ -74,7 +75,8 @@ export class DiceLayer {
     private queued: { values: number[]; thr: { power: number; seed: number; seat: number }; shake: number } | null = null;
     /** Wann ich zuletzt selbst den Becher geschüttelt (und losgelassen) habe */
     private lastHandShake = -Infinity;
-    private lastRattle = 0;
+    /** Wann der Becher das nächste Mal klappert */
+    private nextRattle = 0;
     private lastValues: number[] = [];
     /** Ich trage den Becher gerade zum Nächsten (Engine 2.8) */
     private carry: { pos: THREE.Vector3; released: number } | null = null;
@@ -238,6 +240,7 @@ export class DiceLayer {
         this.nextImpact = 0;
         this.applyFrame(0, 0);
         this.tipCup();
+        pour();
         if (thr.seat === this.client.me?.seat) vibrate([12, 30, 18]);
         this.animate();
     }
@@ -471,7 +474,7 @@ export class DiceLayer {
         this.holding = {
             power: 0.25,
             last: startPx.clone(),
-            t: performance.now(),
+            shookAt: -Infinity,
             motion,
             dragging: false,
             dragPos: null,
@@ -506,7 +509,6 @@ export class DiceLayer {
             // ca. 1500 px Schütteln = volle Kraft (nur beim Schütteln, nicht beim Weitergeben)
             const dist = p.distanceTo(this.holding.last);
             this.holding.last.copy(p);
-            this.holding.t = performance.now();
             if (!this.holding.dragging && dist > 2) this.addShake(Math.min(0.06, dist / 1500));
             if (at) {
                 this.client.sendPresence(
@@ -551,13 +553,8 @@ export class DiceLayer {
 
     private addShake(amount: number): void {
         if (!this.holding) return;
-        const before = this.holding.power;
-        this.holding.power = Math.min(1, before + amount);
-        // Rasseln im Becher, nicht zu oft
-        if (Math.floor(before * 25) !== Math.floor(this.holding.power * 25)) {
-            rattle(0.2 + this.holding.power * 0.22);
-            vibrate(5);
-        }
+        this.holding.power = Math.min(1, this.holding.power + amount);
+        this.holding.shookAt = performance.now();
         this.animate();
     }
 
@@ -669,13 +666,8 @@ export class DiceLayer {
             if (q && !this.travel && !this.gather && this.cupSeat === q.thr.seat) {
                 if (this.dice.some(d => d.visible) && this.inCup !== q.thr.seat) this.gatherInto(q.thr.seat);
                 else if (q.shake > 0) {
-                    // kurz schütteln (Computer/Knopf), mit Rasseln
-                    q.shake -= dt;
+                    q.shake -= dt;                       // kurz schütteln (Computer/Knopf)
                     autoShake = true;
-                    if (now - this.lastRattle > 85 + Math.random() * 60) {
-                        this.lastRattle = now;
-                        rattle(0.24 + Math.random() * 0.14);
-                    }
                 } else { this.queued = null; this.startPlayback(q.values, q.thr); }
                 busy = true;
             }
@@ -700,6 +692,14 @@ export class DiceLayer {
                 const amp = mine && this.holding ? 0.04 + this.holding.power * 0.08 : 0.08;
                 cup.position.set(base.x + Math.sin(now / 37) * amp, 0.55 + lift + Math.sin(now / 53) * amp, base.z + Math.cos(now / 41) * amp);
                 cup.rotation.set(Math.sin(now / 45) * amp * 2, 0, Math.cos(now / 39) * amp * 2);
+                // Solange der Becher wackelt, klappert er – bei allen, und erst wenn die Würfel drin sind
+                if (this.inCup === seat && !this.gather && now >= this.nextRattle) {
+                    const h = mine ? this.holding : null;
+                    const idle = !!h && now - h.shookAt > 180;           // nur festgehalten: leise weiterklappern
+                    rattle(idle ? 0.12 : h ? 0.2 + h.power * 0.22 : 0.24 + Math.random() * 0.14);
+                    if (h && !idle) vibrate(5);
+                    this.nextRattle = now + (idle ? 150 : 75) + Math.random() * 60;
+                }
                 busy = true;
             } else if (this.tipT !== null && seat !== null) {
                 const t = (this.tipT += dt / 0.9);
@@ -729,6 +729,11 @@ export class DiceLayer {
 
     isResting(): boolean {
         return !this.playing;
+    }
+
+    /** Ein Wurf ist unterwegs (Becher kommt, wird geschüttelt oder Würfel rollen noch) */
+    isRolling(): boolean {
+        return !!this.queued || (!!this.recording && this.playTime !== Infinity);
     }
 
     /** Dauer des letzten Wurfs (Physik, Sekunden) und Endpositionen – zum Abstimmen/Testen */

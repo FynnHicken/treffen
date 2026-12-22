@@ -25,6 +25,22 @@ Engine – es gibt keine „alten Stände“ einzelner Spiele, solange die CI gr
 
 ---
 
+## 2.12.0 – 2026-12-22
+
+Geräusche passen zu dem, was man sieht – beim Würfeln und beim Ziehen. Bestehende Spiele laufen unverändert.
+
+- **Becher:** klappert, solange er wackelt (vorher Stille, sobald die volle Schüttelstärke erreicht war), auch wenn
+  Mitspieler schütteln, und erst, wenn die Würfel wirklich drin sind. Neu: kurzes Rauschen beim Auskippen (`pour`).
+- **Ziehen:** Bei Zügen mit `walk` klackt die Figur beim Loslassen auf ihr Feld und läuft dann hörbar los; das letzte
+  Feld vor Rolltreppe/Aal klingt wie eine Ankunft.
+- **Neu:** `startTable({ rides: { escalator: 'up', eel: 'down' } })` – Züge mit diesem `reason` bekommen einen eigenen
+  Klang (`rideUp`, `rideDown`) und dauern mindestens 0,6 s. Genutzt von Aale und Rolltreppen.
+- **Neu:** `room.move_piece(…, walk=True)` – die Figur läuft den Weg auch dann Feld für Feld, wenn ein Mitspieler sie
+  gerade hält (vorher flog sie bei den anderen direkt ans Ziel, mit einem einzigen Klack).
+- **„Du bist dran“ und Fanfare** warten, bis Würfel und Figuren stehen (höchstens 6 s, im Hintergrund-Tab sofort).
+- **Fix:** Der Ton wird auch freigeschaltet, wenn die erste Berührung Becher oder Figur trifft, am Handy beim Loslassen
+  und nach einer Unterbrechung erneut. Gesperrte Töne werden ausgelassen statt gesammelt nachgeholt.
+
 ## 2.11.0 – 2026-12-22
 
 Mehr Tische pro Prozessorkern (Messwerte: Issue #6). Spiele müssen nichts ändern.

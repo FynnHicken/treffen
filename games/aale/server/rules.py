@@ -101,7 +101,7 @@ class AaleRules(GameRules):
         g = room.game
         pid = f"p{seat}"
         to = g["target"]
-        ev = room.move_piece(pid, fid(to), path=m["path"])
+        ev = room.move_piece(pid, fid(to), path=m["path"], walk=True)
         last = {"from": g["pos"][str(seat)], "to": to}
         if to in ESCALATORS:
             top = ESCALATORS[to]
