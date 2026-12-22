@@ -58,6 +58,7 @@ async def main():
             await host.evaluate(f"{T}.client.setSettings({{variant: '{variant}'}})")
             ok(await until(guest, f"{T}.client.state.game.variant === '{variant}' && {T}.table.seats === 4"),
                f"{variant}: Handy sieht 4 Plätze")
+            await until(host, f"{T}.client.state.game.variant === '{variant}'")      # kommt evtl. später an als am Handy
             n = await host.evaluate(f"Object.values({T}.client.state.layout.fields).filter(f => f.kind === 'square').length")
             ok(n == fields, f"{variant}: {fields} Felder ({n})")
             for s in (2, 3):
