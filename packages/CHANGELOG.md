@@ -25,6 +25,23 @@ Engine – es gibt keine „alten Stände“ einzelner Spiele, solange die CI gr
 
 ---
 
+## 2.13.0 – 2026-12-22
+
+Klang je Material: Würfel, Karten, Geldscheine – und ein Knopf für „Ton aus“.
+
+- **Würfelklang:** Jeder Aufprall wird neu zusammengesetzt aus Material (`kunststoff` ist Standard, dazu `holz`, `stein`,
+  `metall`), Unterlage (Brett, Tisch, Kante, Würfel, Becher) und Zufall. Vorgabe je Spiel mit
+  `startTable({ diceSound: 'holz' })`, eigene Sets mit `registerDiceSound(id, {...})`.
+- **Knöpfe oben:** 🔊 schaltet allen Ton an/aus, 🎲 wechselt den Würfelklang mit Kostprobe (nur bei Spielen mit Würfeln).
+  Beides merkt sich der Browser, für alle Tisch-Spiele gemeinsam.
+- **Karten und Geldscheine** klingen nach Papier statt nach Holz (`cardLift`, `cardPlace`).
+- **Geschlagene Figuren** fliegen erst raus, wenn die schlagende Figur angekommen ist. Vorher knallte es, während sie noch lief.
+- **Zweiklang nach dem Wurf** nur noch, wenn das Spiel es will: `startTable({ cheer: (values, s) => … })`. Mensch: bei
+  jeder 6, Aale: bei einer 6 mit Hausregel „Bei 6 nochmal“, sonst nie.
+- **Monopoly am Tisch:** Mitspieler sehen und hören die Figur Feld für Feld laufen (`walk=True`).
+- Neu exportiert: `diceHit`, `diceRattle`, `diceSounds`, `getDiceSound`, `setDiceSound`, `registerDiceSound`, `isMuted`,
+  `cardLift`, `cardPlace`.
+
 ## 2.12.0 – 2026-12-22
 
 Geräusche passen zu dem, was man sieht – beim Würfeln und beim Ziehen. Bestehende Spiele laufen unverändert.

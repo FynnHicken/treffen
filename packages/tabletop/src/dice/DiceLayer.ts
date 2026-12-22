@@ -12,7 +12,7 @@ import type { TableScene } from '../engine/TableScene';
 import type { TableClient } from '../net/TableClient';
 import type { TableState } from '../net/state';
 import { seededRandom } from '../engine/materials';
-import { dieBounce, knock, pour, rattle, rolledHigh, vibrate } from '../audio/sfx';
+import { diceHit, diceRattle, knock, pour, rolledHigh, vibrate, type DiceSurface } from '../audio/sfx';
 import { createDie, normalForValue, topValue } from './dieMesh';
 import { createCup } from './cup';
 
@@ -25,10 +25,12 @@ export interface DiceLayerOptions {
     /** Hindernisse, an denen Würfel abprallen (das Brett) */
     obstacles?: Obstacle[];
     dieSize?: number;
+    /** Heller Zweiklang nach diesem Wurf? (z. B. wenn man nach einer 6 nochmal darf) */
+    cheer?: (values: number[], s: TableState) => boolean;
 }
 
 interface Frame { p: Float32Array; q: Float32Array; }       // je Würfel 3 bzw. 4 Werte
-interface Impact { frame: number; speed: number; }
+interface Impact { frame: number; speed: number; surface: DiceSurface; }
 interface Recording { frames: Frame[]; impacts: Impact[]; corrections: THREE.Quaternion[]; values: number[]; }
 
 const STEP = 1 / 240;
@@ -274,10 +276,12 @@ export class DiceLayer {
 
         const ground = new CANNON.Body({ mass: 0, material: tableMat, shape: new CANNON.Plane() });
         ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+        (ground as any).surface = 'table';
         world.addBody(ground);
         const hw = this.table.tableW / 2 - 0.12, hd = this.table.tableD / 2 - 0.12;
-        const wall = (x: number, z: number, w: number, d: number, h: number) => {
+        const wall = (x: number, z: number, w: number, d: number, h: number, surface: DiceSurface = 'rim') => {
             const b = new CANNON.Body({ mass: 0, material: tableMat, shape: new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)) });
+            (b as any).surface = surface;
             b.position.set(x, h / 2, z);
             world.addBody(b);
         };
@@ -291,9 +295,10 @@ export class DiceLayer {
             if (o.r) {
                 const b = new CANNON.Body({ mass: 0, material: tableMat, shape: new CANNON.Cylinder(o.r, o.r, h, 32) });
                 b.position.set(o.x, h / 2, o.z);
+                (b as any).surface = 'board';
                 world.addBody(b);
             } else {
-                wall(o.x, o.z, o.w, o.d, h);
+                wall(o.x, o.z, o.w, o.d, h, 'board');
             }
         }
 
@@ -318,7 +323,7 @@ export class DiceLayer {
             b.angularVelocity.set((rnd() - 0.5) * 30, (rnd() - 0.5) * 30, (rnd() - 0.5) * 30);
             b.addEventListener('collide', (e: any) => {
                 const s = Math.abs(e.contact?.getImpactVelocityAlongNormal?.() ?? 0);
-                if (s > 1.2) impacts.push({ frame: -1, speed: s });
+                if (s > 1.2) impacts.push({ frame: -1, speed: s, surface: (e.body?.surface as DiceSurface) ?? 'die' });
             });
             world.addBody(b);
             return b;
@@ -356,7 +361,7 @@ export class DiceLayer {
         for (const im of impacts) {
             const prev = thinned[thinned.length - 1];
             if (!prev || im.frame - prev.frame >= 5) thinned.push(im);
-            else prev.speed = Math.max(prev.speed, im.speed);
+            else if (im.speed > prev.speed) { prev.speed = im.speed; prev.surface = im.surface; }
         }
         return { frames, impacts: thinned, corrections, values };
     }
@@ -596,7 +601,7 @@ export class DiceLayer {
                 });
                 if (g.t >= 1) {
                     this.dice.forEach(d => { d.visible = false; d.scale.setScalar(1); });
-                    knock(0.22, 2.7);
+                    diceRattle(0.45);
                     this.inCup = g.seat;
                     this.gather = null;
                 }
@@ -609,12 +614,12 @@ export class DiceLayer {
                 const i = Math.floor(f);
                 while (this.nextImpact < rec.impacts.length && rec.impacts[this.nextImpact].frame <= i) {
                     const im = rec.impacts[this.nextImpact++];
-                    dieBounce(Math.min(0.75, 0.12 + im.speed / 12));
+                    diceHit(Math.min(1, 0.15 + im.speed / 9), im.surface);
                 }
                 if (i >= rec.frames.length - 1) {
                     this.applyFrame(rec.frames.length - 1, 0);
                     this.playTime = Infinity;
-                    if (this.lastValues.includes(6)) rolledHigh();
+                    if (this.client.state && this.opts.cheer?.(this.lastValues, this.client.state)) rolledHigh();
                 } else {
                     this.applyFrame(i, f - i);
                     busy = true;
@@ -696,7 +701,7 @@ export class DiceLayer {
                 if (this.inCup === seat && !this.gather && now >= this.nextRattle) {
                     const h = mine ? this.holding : null;
                     const idle = !!h && now - h.shookAt > 180;           // nur festgehalten: leise weiterklappern
-                    rattle(idle ? 0.12 : h ? 0.2 + h.power * 0.22 : 0.24 + Math.random() * 0.14);
+                    diceRattle(idle ? 0.18 : h ? 0.3 + h.power * 0.35 : 0.35 + Math.random() * 0.2);
                     if (h && !idle) vibrate(5);
                     this.nextRattle = now + (idle ? 150 : 75) + Math.random() * 60;
                 }

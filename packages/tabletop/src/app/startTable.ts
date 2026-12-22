@@ -24,7 +24,7 @@ import { MoneyLayer } from '../objects/MoneyLayer';
 import { TapLayer } from '../objects/TapLayer';
 import { ClockLayer } from '../objects/ClockLayer';
 import { DiceLayer, type Obstacle } from '../dice/DiceLayer';
-import { unlockAudioOnGesture } from '../audio/sfx';
+import { diceHit, diceRattle, diceSounds, getDiceSound, isMuted, setDiceSound, setMuted, unlockAudioOnGesture } from '../audio/sfx';
 import { ENGINE_VERSION } from '../version';
 import { setupHud, movers, type Hud, type HudContext, type HudTexts } from './hud';
 import { setupTalk, type Talk } from './talk';
@@ -76,6 +76,11 @@ export interface TableAppOptions {
     status?: (s: TableState, ctx: HudContext) => string | null;
     /** Züge mit eigenem Klang (Engine 2.12): `reason` aus den Regeln → 'up' (Rolltreppe, Leiter) oder 'down' (Aal) */
     rides?: Record<string, 'up' | 'down'>;
+    /** Würfelklang (Engine 2.13): 'kunststoff' (Standard), 'holz', 'stein', 'metall' oder eigenes Set
+     *  (`registerDiceSound`). Jeder Spieler kann es oben mit dem 🎲-Knopf ändern – seine Wahl wird gemerkt. */
+    diceSound?: string;
+    /** Heller Zweiklang nach diesem Wurf? Standard: nie. z. B. `values => values.includes(6)`, wenn man dann nochmal darf */
+    cheer?: (values: number[], s: TableState) => boolean;
     /** Weitere Einrichtung des Spiels (eigene Knöpfe, Ereignisse …) */
     setup?: (app: TableApp) => void;
 }
@@ -107,6 +112,8 @@ function shell(o: TableAppOptions): void {
         <button class="hud-room" id="room-btn" title="Link zum Raum kopieren">
             <span class="hud-dot" id="conn-dot"></span> Raum <strong id="room-code">——</strong> <span class="hud-copy">🔗</span>
         </button>
+        <button class="hud-room hud-sound" id="sound-btn"></button>
+        <button class="hud-room hud-sound" id="dice-sound-btn" title="Würfelklang wechseln (wird gemerkt)" hidden></button>
         <div class="hud-title">${t}</div>
     </header>
     <div class="top-center">
@@ -181,6 +188,42 @@ export function boardObstacles(layout: Layout, height: number): Obstacle[] {
         : [{ x: 0, z: 0, w, d, h: height }];
 }
 
+/** 🔊 schaltet allen Ton an/aus, 🎲 wechselt den Würfelklang (nur bei Spielen mit Würfeln). Beides wird gemerkt. */
+function setupSoundButtons(client: TableClient, gameDefault?: string): void {
+    if (gameDefault) setDiceSound(gameDefault);
+    const muteBtn = document.getElementById('sound-btn')!, diceBtn = document.getElementById('dice-sound-btn')!;
+    const MUTE_KEY = 'tisch.muted';
+    try { if (localStorage.getItem(MUTE_KEY) === '1') setMuted(true); } catch { /* egal */ }
+    let hasDice = false;
+    const show = () => {
+        const cur = diceSounds().find(d => d.id === getDiceSound());
+        muteBtn.textContent = isMuted() ? '🔇' : '🔊';
+        muteBtn.title = isMuted() ? 'Ton einschalten' : 'Ton ausschalten';
+        muteBtn.setAttribute('aria-label', muteBtn.title);
+        diceBtn.hidden = !hasDice || isMuted();
+        diceBtn.textContent = `${cur?.icon ?? '🎲'} ${cur?.label ?? ''}`;
+    };
+    muteBtn.addEventListener('click', () => {
+        setMuted(!isMuted());
+        try { localStorage.setItem(MUTE_KEY, isMuted() ? '1' : '0'); } catch { /* egal */ }
+        show();
+    });
+    diceBtn.addEventListener('click', () => {
+        const all = diceSounds();
+        setDiceSound(all[(all.findIndex(d => d.id === getDiceSound()) + 1) % all.length].id, true);
+        show();
+        diceRattle(0.5);                        // Kostprobe: kurz rasseln, dann auf Tisch und Brett
+        setTimeout(() => diceHit(0.8, 'table'), 160);
+        setTimeout(() => diceHit(0.45, 'board'), 300);
+    });
+    client.onState(s => {
+        if (hasDice === !!s.layout?.dice) return;
+        hasDice = !hasDice;
+        show();
+    });
+    show();
+}
+
 export async function startTable(o: TableAppOptions): Promise<TableApp> {
     shell(o);
     const params = new URLSearchParams(location.search);
@@ -204,6 +247,7 @@ export async function startTable(o: TableAppOptions): Promise<TableApp> {
     const labels = new SeatLabels(table, client);
     new SettingsPanel(client, document.querySelector('.top-center')!);
     unlockAudioOnGesture();
+    setupSoundButtons(client, o.diceSound);
 
     const hiRes = !isTouchDevice();
     const bctx: BoardContext = { table, anisotropy: table.renderer.capabilities.getMaxAnisotropy(), hiRes };
@@ -224,7 +268,7 @@ export async function startTable(o: TableAppOptions): Promise<TableApp> {
         table.setFocusRadius(board.focusRadius ?? defaultFocus);
         if (layout.dice) {
             const obstacles = board.obstacles ?? boardObstacles(layout, surfaceY);
-            if (!dice) dice = new DiceLayer(table, client, { obstacles });
+            if (!dice) dice = new DiceLayer(table, client, { obstacles, cheer: o.cheer });
             else dice.setObstacles(obstacles);
         }
         table.invalidate();

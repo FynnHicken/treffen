@@ -11,6 +11,7 @@ startTable({
     title: 'Aale und Rolltreppen',
     hint: 'Becher greifen & schütteln = würfeln · Figur antippen = losschwimmen · Ziehen: drehen · Zwei Finger: zoomen',
     rides: { escalator: 'up', eel: 'down' },
+    cheer: (values, s) => values.includes(6) && !!s.settings?.six_again,
     texts: { start: 'Losschwimmen', newRound: 'Neue Runde' },
     board: (layout, ctx) => ({
         object: createBoard(layout, ctx.anisotropy, ctx.hiRes),
