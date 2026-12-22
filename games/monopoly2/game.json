@@ -1,0 +1,13 @@
+{
+  "id": "monopoly2",
+  "server": "tabletop",
+  "title": "Monopoly am Tisch",
+  "icon": "🏠",
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "minutes": 30,
+  "spectators": true,
+  "order": 130,
+  "desc": "Prototyp: Monopoly wie am echten Tisch. Becher schütteln, mit Geldscheinen zahlen, Miete selbst einfordern, Karten zum Handeln hinschieben. Noch ohne Häuser, Ereigniskarten und Gefängnis. Am besten am Rechner, freie Plätze übernehmen Computer.",
+  "cover": "assets/cover_monopoly2.jpg"
+}

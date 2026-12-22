@@ -1,0 +1,13 @@
+{
+  "id": "maumau",
+  "server": "tabletop",
+  "title": "Mau-Mau",
+  "icon": "🂡",
+  "minPlayers": 1,
+  "maxPlayers": 6,
+  "minutes": 15,
+  "spectators": true,
+  "order": 120,
+  "desc": "Das Kartenspiel am 3D-Tisch: Karten aus der Hand auf die Ablage ziehen, Stapel antippen zum Ziehen. 7 = zwei ziehen, 8 = aussetzen, Bube wünscht eine Farbe. Freie Plätze übernehmen Computer.",
+  "cover": "assets/cover_maumau.jpg"
+}

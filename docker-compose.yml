@@ -14,11 +14,14 @@ services:
     environment:
       # Signiert Spiel-Tickets (Host-Nachweis). start.sh legt den Wert in .env an.
       - TREFFEN_TICKET_SECRET=${TREFFEN_TICKET_SECRET:-}
+      - TREFFEN_MAX_ROOMS=${TREFFEN_MAX_ROOMS:-500}
       # Optional: kommagetrennte Usernamen, die automatisch Admin-Rechte bekommen
       - TREFFEN_ADMIN_USERS=${TREFFEN_ADMIN_USERS:-}
       - TREFFEN_DATA_DIR=/app/data
       # Eigene Proxys vor dem Server (1 = Hub-Nginx; mit Caddy 2, siehe docker-compose.caddy.yml)
       - TREFFEN_PROXY_HOPS=${TREFFEN_PROXY_HOPS:-1}
+      # Spiel-IDs der Spieltisch-Spiele (games/*/game.json) vom gemeinsamen Spieleserver
+      - GAMES_CATALOG_URL=http://games-server:8095/api/games
     volumes:
       # Optionale Accounts, Avatare & Sessions – überstehen Neustart und Update
       - ./data/party-server:/app/data
@@ -39,6 +42,9 @@ services:
     ports:
       - "8000:80"
       - "3443:443"
+    environment:
+      # Muss zu games-server passen (gleiche Variable)
+      - GAMES_WORKERS=${GAMES_WORKERS:-1}
     volumes:
       - ./party-hub:/usr/share/nginx/html:ro
       - ./letsencrypt:/etc/letsencrypt:ro
@@ -156,7 +162,7 @@ services:
       - party-net
 
   # =========================================================================
-  # Gemeinsamer Spieleserver (Mensch, Schach, Mau-Mau, Monopoly am Tisch, Aale und Rolltreppen, Skribbol – 1 Container, 1 Port)
+  # Gemeinsamer Spieleserver für alle Spiele mit games/<spiel>/game.json
   # =========================================================================
   games-server:
     build:
@@ -165,6 +171,8 @@ services:
     container_name: games-server
     restart: unless-stopped
     environment:
+      # Prozesse (1–8): mehr nutzen mehr Prozessorkerne, je etwa 75 MB. Einer reicht für gut 100 Tische.
+      - GAMES_WORKERS=${GAMES_WORKERS:-1}
       - TREFFEN_TICKET_SECRET=${TREFFEN_TICKET_SECRET:-}
     volumes:
       # Laufende Partien (SQLite pro Spiel) – überstehen Neustart, Update und Neubau

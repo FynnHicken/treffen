@@ -2,8 +2,8 @@
 # Schnelle Prüfung vor dem PR:   ./scripts/check.sh [--all] [--list] [--base <ref>]
 #
 # Findet die geänderten Dateien (gegen origin/main + nicht committete Änderungen) und führt nur die
-# passenden schnellen Prüfungen aus – dieselben wie die CI (.github/workflows/tests.yml), ohne
-# Browser-Tests und Image-Builds (die macht die CI am PR).
+# passenden schnellen Prüfungen aus. Die CI ruft bei jedem Push und PR dasselbe Skript auf. Browser-Tests und
+# Image-Builds laufen nur im großen Lauf (GitHub → Actions → Tests → „Run workflow“).
 # Python und Node laufen in Containern (podman oder docker), auf dem Rechner muss nichts installiert sein.
 #
 # Ausgabe: eine Zeile pro Prüfung (PASS / FAIL / CI), bei FAIL die letzten Logzeilen, am Ende eine Zeile
@@ -13,18 +13,20 @@
 #   --list        nur zeigen, was geprüft würde
 #   --base <ref>  Vergleichsbasis (Standard: origin/main)
 #   --no-fetch    kein git fetch
+#   --jobs <n>    so viele Prüfungen gleichzeitig (Standard: 4)
 # Umgebung: CONFORMANCE_GAMES=2 für eine schnellere Pflicht-Prüfung (CI: 10)
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 ROOT="$PWD"
-BASE="origin/main" MODE="changed" LIST=0 FETCH=1
+BASE="origin/main" MODE="changed" LIST=0 FETCH=1 JOBS=4
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --all) MODE="all"; shift ;;
     --list) LIST=1; shift ;;
     --base) BASE="$2"; shift 2 ;;
     --no-fetch) FETCH=0; shift ;;
-    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --jobs) JOBS="$2"; shift 2 ;;
+    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
   esac
 done
@@ -44,7 +46,7 @@ add() { STEPS+=("$1|$2|$3"); }
 ENGINE_TOUCHED=0
 has '^packages/(tabletop|tabletop-server)/' && ENGINE_TOUCHED=1
 if (( ENGINE_TOUCHED == 1 )); then
-  for t in test_tabletop_ws test_variants test_free test_table; do add "engine:$t" py "packages/tabletop-server/tests/$t.py"; done
+  for t in test_tabletop_ws test_outbox test_persistence test_seating test_variants test_free test_table; do add "engine:$t" py "packages/tabletop-server/tests/$t.py"; done
 fi
 CONF=0
 for g in $(ls -d games/*/server/main.py 2>/dev/null | cut -d/ -f2); do
@@ -59,14 +61,19 @@ done
 
 has '^games/monopoly/' && add "monopoly:suite" sh "./games/monopoly/tests/run_tests.sh"
 has '^(games/monopoly/client/|packages/boardgame-kit/)' && add "monopoly:client-build" node "games/monopoly/client:npm ci --silent --no-audit --no-fund && npm run build --silent"
+has '^(games-server/|games/[^/]+/game\.json)' && add "games-server:spieleliste" py "games-server/tests/test_catalog.py"
 has '^party-server/' && add "hub:party-server" node "party-server:npm ci --silent --no-audit --no-fund && npm test --silent"
-has '^party-hub/.*\.js$' && add "hub:js-syntax" node ".:for f in party-hub/*.js; do node --check \"\$f\" || exit 1; done"
+has '^party-hub/.*\.js$' && add "hub:js-syntax" node ".:for f in party-hub/*.js party-hub/js/*.js; do node --check \"\$f\" || exit 1; done"
 if has '^(docker-compose[^/]*\.yml|party-hub/.*\.conf|Dockerfile|games/[^/]+/Dockerfile|fly_|Caddyfile)'; then
-  add "infra:compose-config" sh "\"$ENGINE\" compose -f docker-compose.yml config -q >/dev/null && \"$ENGINE\" compose -f docker-compose.yml -f docker-compose.caddy.yml config -q >/dev/null"
+if [[ -n "$ENGINE" ]] && ! "$ENGINE" compose version >/dev/null 2>&1; then
+    add "infra:compose-config" ci "hier ist kein compose installiert – prüft die CI bei jedem Push"
+  else
+    add "infra:compose-config" sh "\"$ENGINE\" compose -f docker-compose.yml config -q >/dev/null && \"$ENGINE\" compose -f docker-compose.yml -f docker-compose.caddy.yml config -q >/dev/null"
+  fi
 fi
 has '\.sh$' && add "infra:shell-syntax" sh 'for f in $(git ls-files "*.sh"); do bash -n "$f" || exit 1; done'
 for g in uno codenames skribbl guess-the-price; do
-  has "^games/$g/" && add "$g" ci "keine schnellen lokalen Tests – Browser-Test über den Hub in der CI"
+  has "^games/$g/" && add "$g" ci "keine schnellen lokalen Tests – Browser-Test über den Hub im großen CI-Lauf"
 done
 
 NOTE=""
@@ -98,21 +105,38 @@ py_image() {
 
 LOGS="$(mktemp -d "${TMPDIR:-/tmp}/treffen-check-XXXXXX")"
 pass=0 fail=0 ci=0 failed=()
+run_step() {   # name art argument → Log, Ergebnis und Dauer in $LOGS
+  local log="$LOGS/${1//[:\/]/_}" start rc; start=$(date +%s)
+  case "$2" in
+    py)   "$ENGINE" run --rm -v "$ROOT":/w:z -e TABLETOP_DB= -e TABLETOP_BOT_SPEED=5 -w /tmp "$PY_IMG" \
+            sh -c "python -I /w/$3" >"$log.log" 2>&1 ;;
+    # npm-Pakete bleiben im Volume treffen-check-npm; ein hängender Download bricht nach 60 s ab und wird wiederholt
+    node) "$ENGINE" run --rm -v "$ROOT":/w:z -v treffen-check-npm:/root/.npm -e npm_config_prefer_offline=true \
+            -e npm_config_fetch_timeout=60000 -w "/w/${3%%:*}" docker.io/library/node:22-alpine sh -c "${3#*:}" >"$log.log" 2>&1 ;;
+    sh)   bash -c "$3" >"$log.log" 2>&1 ;;
+  esac
+  rc=$?
+  echo "$rc $(( $(date +%s) - start ))" >"$log.rc"
+}
+# Python-Image vorab, damit parallele Prüfungen es nicht mehrfach bauen
+if printf '%s\n' "${STEPS[@]}" | grep -q '|py|'; then
+  py_image >"$LOGS/py-image.log" 2>&1 || { echo "FEHLER: Python-Image lässt sich nicht bauen:"; tail -n 30 "$LOGS/py-image.log"; exit 3; }
+fi
 for s in "${STEPS[@]}"; do
   IFS='|' read -r name kind arg <<<"$s"
-  log="$LOGS/${name//[:\/]/_}.log"
+  [[ "$kind" == ci ]] && continue
+  while (( $(jobs -rp | wc -l) >= JOBS )); do wait -n; done
+  run_step "$name" "$kind" "$arg" &
+done
+wait
+for s in "${STEPS[@]}"; do
+  IFS='|' read -r name kind arg <<<"$s"
   if [[ "$kind" == ci ]]; then echo "CI    $name ($arg)"; ci=$((ci + 1)); continue; fi
-  start=$(date +%s)
-  case "$kind" in
-    py)   py_image >"$log" 2>&1 && "$ENGINE" run --rm -v "$ROOT":/w:z -e TABLETOP_DB= -e TABLETOP_BOT_SPEED=5 -w /tmp "$PY_IMG" \
-            sh -c "python -I /w/$arg" >>"$log" 2>&1 ;;
-    node) "$ENGINE" run --rm -v "$ROOT":/w:z -w "/w/${arg%%:*}" docker.io/library/node:22-alpine sh -c "${arg#*:}" >"$log" 2>&1 ;;
-    sh)   bash -c "$arg" >"$log" 2>&1 ;;
-  esac
-  rc=$? dur=$(( $(date +%s) - start ))
+  log="$LOGS/${name//[:\/]/_}" rc=1 dur='?'
+  [[ -f "$log.rc" ]] && read -r rc dur <"$log.rc"
   if (( rc == 0 )); then echo "PASS  $name (${dur}s)"; pass=$((pass + 1))
   else
-    echo "FAIL  $name (${dur}s) – letzte 30 Zeilen:"; tail -n 30 "$log" | sed 's/^/      /'
+    echo "FAIL  $name (${dur}s) – letzte 30 Zeilen:"; tail -n 30 "$log.log" | sed 's/^/      /'
     fail=$((fail + 1)); failed+=("$name")
   fi
 done
@@ -120,6 +144,6 @@ done
 [[ "$BEHIND" != "0" ]] && echo "WARN: $BEHIND Commit(s) hinter $BASE – rebasen und erneut prüfen."
 if (( fail == 0 )); then
   rm -rf "$LOGS"
-  echo "CHECK treffen @ $SHA: OK ($pass bestanden$( ((ci)) && echo ", $ci nur in der CI"))"; exit 0
+  echo "CHECK treffen @ $SHA: OK ($pass bestanden$( ((ci)) && echo ", $ci nur im großen CI-Lauf"))"; exit 0
 fi
 echo "CHECK treffen @ $SHA: FEHLER in ${failed[*]} ($pass bestanden). Logs: $LOGS"; exit 1

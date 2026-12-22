@@ -2,7 +2,7 @@
 
     python games/schach/tools/fetch_stockfish.py /opt/stockfish        # → /opt/stockfish/stockfish
 
-Genutzt von games/schach/Dockerfile, Dockerfile.fly und der CI. Version/Prüfsummen nur hier ändern
+Genutzt von games-server/Dockerfile, Dockerfile.fly und der CI. Version/Prüfsummen nur hier ändern
 (Stockfish-Update: neue Version eintragen, Tarballs laden, `shasum -a 256` eintragen, Tests laufen lassen).
 Stockfish steht unter GPL-3.0 (Copying.txt wird mit abgelegt); unser Server spricht nur per UCI mit dem
 eigenständigen Programm.

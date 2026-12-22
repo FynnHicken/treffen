@@ -1,6 +1,6 @@
 # Schach (Treffen-Spieltisch, 3D)
 
-Schach am Holztisch im Hub unter `/schach/` (Port 8096). Läuft auf der Spieltisch-Engine (`packages/tabletop*`,
+Schach am Holztisch im Hub unter `/schach/` (gemeinsamer Spieleserver; einzeln zum Testen Port 8096). Läuft auf der Spieltisch-Engine (`packages/tabletop*`,
 Regel-API 2) – Version des Spiels in `server/main.py` (`GAME_VERSION`), Engine-Version im `packages/CHANGELOG.md`.
 
 **Spielen – alles am Brett, keine Dialoge**

@@ -25,6 +25,60 @@ Engine – es gibt keine „alten Stände“ einzelner Spiele, solange die CI gr
 
 ---
 
+## 2.11.0 – 2026-12-22
+
+Mehr Tische pro Prozessorkern (Messwerte: Issue #6). Spiele müssen nichts ändern.
+
+- **Postausgang je Verbindung** (`outbox.py`): eine Schlange und ein dauerhafter Sender statt eigener asyncio-Tasks je
+  Nachricht und Empfänger. Ein langsames Handy bremst niemanden; staut sich bei ihm zu viel, wird es getrennt und holt
+  sich beim Neuverbinden den vollen Stand.
+- **Zeiger gebündelt:** Der Server sammelt Zeiger je Raum und schickt höchstens 10-mal pro Sekunde eine Nachricht
+  `PRESENCE_BATCH {p: {<id>: Zeiger | null}}` (ersetzt `PRESENCE {from, p}`). Der Client sendet seinen Zeiger auch nur
+  noch 10-mal pro Sekunde. Tabs, die beim Update offen waren, sehen bis zum Neuladen keine fremden Zeiger.
+- **Spielstände werden erst beim Betreten geladen** (`Store.load` statt `load_all`), dadurch können sich mehrere
+  Prozesse eine Datei teilen (`GAMES_WORKERS`, siehe `games-server/start.py`). Ist die Datei kurz gesperrt, wird es
+  wiederholt statt das Speichern abzuschalten.
+
+## 2.10.0 – 2026-12-21
+
+Rechteckige Tische – alle sitzen gerade an einer Tischseite, niemand mehr an einer Ecke.
+
+- **Neu:** `tabletop_server.seating`: Tischform und Sitzordnung. `GameDef`/`Variant` nehmen `table=(Breite, Tiefe)` und
+  `sides=(vorn, links, hinten, rechts)`, z. B. `sides=(2, 0, 2, 0)` für zwei Teams. Braucht das Layout die Plätze selbst
+  (Handkarten, Ablagen), einmal `seating(…)` anlegen, `seating.at(platz, abstand_zur_kante)` benutzen und als `seating=` übergeben.
+- **Standard:** bis 5 Spieler 17–18 × 14, zu sechst 3 gegen 3, zu acht 3-1-3-1 an einem breiteren Tisch.
+  `seat_angles` gilt weiter, jeder rückt an die nächste Tischseite.
+- **Protokoll:** `game.table` und `game.spots` im Zustand.
+- **Client:** Tisch, Beine, Stühle, Tischschatten, Würfelgrenzen und Kamera richten sich nach dem Server. Wer außen sitzt, schaut
+  trotzdem gerade über den Tisch. `TableScene.setTable()` ersetzt `setSeats()`, `tableW`/`tableD` ersetzen `tableSize`;
+  die Option `startTable({tableSize})` entfällt (jetzt `table=` am Server).
+
+## 2.9.1 – 2026-12-21
+
+- **Fix:** Folgt einem Zug sofort ein zweiter Zug derselben Figur (Rolltreppe/Aal, Leiter, Sprungfeld), hängt die
+  Animation ihn jetzt hinten an. Vorher brach der zweite Zug das Feld-für-Feld-Laufen ab, die Figur hüpfte danach den
+  Rest des ersten Wegs nach und wieder zurück. Der angehängte Sprung dauert je nach Weite etwas länger.
+  Steht der Tab im Hintergrund oder ist eine Figur mehr als 16 Schritte im Rückstand, springt sie direkt ans Ziel,
+  statt alles nachzuspielen.
+
+## 2.9.0 – 2026-12-21
+
+Spielezimmer – der Tisch steht nicht mehr im Dunkeln. Gilt für alle Spiele ohne Änderung, abschaltbar mit
+`startTable({ room: false })` oder `?raum=0` in der Adresse.
+
+- **Zimmer** (`src/room/`): Kamin, Bücher- und Spieleregale, Fenster, Sofa, Tür, Teppich – alles per Code gebaut, keine
+  fremden Assets. Das Licht wird beim Aufbau einmal in die Eckpunkte gerechnet (`bake.ts`): keine zusätzlichen Lichtquellen,
+  rund ein Dutzend Zeichenaufrufe, weiter Render-on-Demand. Am Handy halb so große Texturen.
+- **Möbel** (`furniture.ts`): Tischbeine, ein Stuhl je Platz (folgt der Spielvariante). Stühle, die den Blick auf die
+  Platte verdecken würden, blenden sich aus; der eigene ist von der eigenen Seite nie zu sehen.
+- Tisch, Figuren und Becher spiegeln das Zimmer statt eines neutralen Studios.
+- **Lebendig** (`alive.ts`): Das Kaminfeuer flackert, die Kaminuhr zeigt die Uhrzeit des Geräts, hinter dem Fenster liegt eine
+  Landschaft mit echter Tiefe (Sehstrahl bis zu mehreren Ebenen draußen). Im Leerlauf brennt das Feuer nur am PC mit
+  Grafikkarte weiter (~20 Bilder/s, nur solange es im Bild ist, ohne Schatten neu zu rechnen); am Handy, ohne GPU, bei zu
+  langsamen Geräten und bei „Bewegung reduzieren“ bewegt es sich nur, wenn ohnehin gezeichnet wird. Sonst weiter Render-on-Demand.
+- **Kamera**: am PC 53° statt 46° geneigt (Handy unverändert); Herauszoomen endet vor den Wänden.
+- Behoben: Platzsets lagen bei schrägen Plätzen (6/8 Spieler, Tandem) spiegelverkehrt zum Namen.
+
 ## 2.8.2 – 2026-12-19
 
 - **Fix:** Freies Spiel auf Feldern mit `share` (Leiterspiel, Monopoly am Tisch): Figuren werden dazugestellt statt
@@ -32,12 +86,6 @@ Engine – es gibt keine „alten Stände“ einzelner Spiele, solange die CI gr
 - **Fix:** Freies Spiel, Schlagen: das Start-/Heimfeld der geschlagenen Figur zählt nicht mehr als besetzt, nur weil
   die ziehende Figur dort noch stand; ein Startplatz mit `share` nimmt immer auf.
 - **Fix:** Sieger-Fanfare nur für Gewinner und Zuschauer, nicht mehr auch für alle, die verloren haben.
-
-## 2.8.1 – 2026-12-19
-
-- **Fix:** Folgt einem Zug sofort ein zweiter Zug derselben Figur (Rolltreppe/Aal, Leiter, Sprungfeld), hängt die
-  Animation ihn jetzt hinten an. Vorher brach der zweite Zug das Feld-für-Feld-Laufen ab, die Figur hüpfte danach den
-  Rest des ersten Wegs nach und wieder zurück. Der angehängte Sprung dauert je nach Weite etwas länger.
 
 ## 2.8.0 – 2026-12-03
 

@@ -12,7 +12,7 @@ sys.path.insert(0, os.environ.get("TABLETOP_SERVER_PATH", str(ROOT / "packages" 
 from tabletop_server import GameDef, Variant, create_app  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from layout import LAYOUTS, SEAT_COLORS_ALL  # noqa: E402
+from layout import LAYOUTS, SEAT_COLORS_ALL, SEATING  # noqa: E402
 from rules import MauMauRules  # noqa: E402
 
 GAME_VERSION = "1.0.0"
@@ -20,7 +20,7 @@ NAMES = ["Gelb", "Grün", "Rot", "Blau", "Lila", "Orange"]
 
 GAME = GameDef(
     "maumau", "Mau-Mau", min_players=2, version=GAME_VERSION, auto_variant=True, variant_label="Tisch",
-    variants=[Variant(str(n), f"Bis zu {n}", SEAT_COLORS_ALL[:n], layout=LAYOUTS[n], rules=MauMauRules(),
+    variants=[Variant(str(n), f"Bis zu {n}", SEAT_COLORS_ALL[:n], layout=LAYOUTS[n], rules=MauMauRules(), seating=SEATING[n],
                       players=(1, n) if n == 4 else (5, n), seat_names=NAMES[:n],
                       lobby="Setzt euch hin oder holt Computer an freie Plätze – dann starten.")
               for n in (4, 6)],

@@ -9,17 +9,19 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { feltTexture, woodTextures } from './materials';
+import { createRoom, type Room } from '../room/room';
+import { Chairs, createTableFrame } from '../room/furniture';
+import { grainTexture } from '../room/textures';
+import type { SeatSpot, TableSize } from '../net/state';
 
 export interface TableSceneOptions {
     container: HTMLElement;
-    /** Anzahl Sitzplätze rund um den Tisch (gleichmäßig verteilt, Platz 0 = „unten“); später: setSeats() */
-    seats: number;
-    /** Lage der Plätze in Grad (0 = unten, im Uhrzeigersinn von oben; 90 = links). Ohne: gleichmäßig. */
-    seatAngles?: number[] | null;
-    /** Kantenlänge der quadratischen Tischplatte */
-    tableSize?: number;
+    /** Tisch, bis der Server Maße und Plätze schickt (setTable) */
+    table?: TableSize;
     /** Radius des Spielbereichs, der immer ins Bild passen soll (Brett + etwas Rand) */
     focusRadius?: number;
+    /** Spielezimmer um den Tisch (Standard); false = nur der Tisch im Dunkeln (Engine 2.9) */
+    room?: boolean;
 }
 
 /** Wird jedes Frame aufgerufen; `true` zurückgeben, solange noch animiert wird. */
@@ -34,11 +36,15 @@ export class TableScene {
     readonly camera: THREE.PerspectiveCamera;
     readonly controls: OrbitControls;
     /** Ebene der Tischoberfläche (y = 0) – für Zeiger/Ablage */
-    readonly tableTop: THREE.Mesh;
-    seats: number;
-    readonly tableSize: number;
+    readonly tableTop = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ visible: false }));
+    /** Breite (x) und Tiefe (z) der Tischplatte */
+    tableW: number;
+    tableD: number;
     focusRadius: number;
-    private seatAngles: number[] | null = null;
+    private spots: SeatSpot[];
+    private tableParts: THREE.Mesh[] = [];
+    private wood: THREE.MeshPhysicalMaterial | null = null;
+    private frameWood: THREE.MeshStandardMaterial | null = null;
     private seatListeners = new Set<() => void>();
 
     private container: HTMLElement;
@@ -50,14 +56,23 @@ export class TableScene {
     private placemats: THREE.Mesh[] = [];
     private raycaster = new THREE.Raycaster();
     private resizeObserver: ResizeObserver;
+    private room: Room | null = null;
+    private chairs: Chairs | null = null;
+    private fit = 0;
+    /** Kaminfeuer im Leerlauf weiterbrennen lassen? Nur am PC mit Grafikkarte (Akku, langsame Geräte) */
+    private ambient = false;
+    private ambientAt = 0;
+    private ambientSlow = 0;
+    private ambientTimer = 0;
+    private clockTimer = 0;
     /** Zähler für Tests/Performance-Messung */
     framesRendered = 0;
 
     constructor(opts: TableSceneOptions) {
         this.container = opts.container;
-        this.seats = opts.seats;
-        this.seatAngles = opts.seatAngles ?? null;
-        this.tableSize = opts.tableSize ?? 14;
+        this.tableW = opts.table?.w ?? 17;
+        this.tableD = opts.table?.d ?? 14;
+        this.spots = [{ x: 0, z: this.tableD / 2, angle: 0 }];
         this.focusRadius = opts.focusRadius ?? 6.2;
         const mobile = isTouchDevice();
 
@@ -67,7 +82,7 @@ export class TableScene {
         r.toneMapping = THREE.ACESFilmicToneMapping;
         r.toneMappingExposure = 1.05;
         r.shadowMap.enabled = true;
-        r.shadowMap.type = THREE.PCFSoftShadowMap;
+        r.shadowMap.type = THREE.PCFShadowMap;
         r.domElement.style.touchAction = 'none';
         this.container.appendChild(r.domElement);
 
@@ -78,12 +93,14 @@ export class TableScene {
         // ---------- Licht: Hängelampe über dem Tisch + weiches Raumlicht ----------
         const scene = this.scene;
         scene.background = new THREE.Color(0x17100b);
-        const pmrem = new THREE.PMREMGenerator(r);
-        scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-        scene.environmentIntensity = 0.22;
-        pmrem.dispose();
+        if (opts.room === false) {             // sonst spiegelt der Tisch das Zimmer (buildRoom)
+            const pmrem = new THREE.PMREMGenerator(r);
+            scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+            scene.environmentIntensity = 0.22;
+            pmrem.dispose();
+        }
 
-        scene.add(new THREE.HemisphereLight(0xffe2c0, 0x2a1a10, 0.6));
+        scene.add(new THREE.HemisphereLight(0xffe2c0, opts.room === false ? 0x2a1a10 : 0x5a4636, opts.room === false ? 0.6 : 0.95));
 
         // Mittig, damit jeder Platz gleich viel Licht/Glanz bekommt
         const lamp = new THREE.SpotLight(0xffd6a0, 700, 40, Math.PI / 3.0, 0.7, 2);
@@ -95,15 +112,20 @@ export class TableScene {
         lamp.shadow.normalBias = 0.02;
         lamp.shadow.radius = 5;
         lamp.shadow.camera.near = 4;
-        lamp.shadow.camera.far = 20;
+        lamp.shadow.camera.far = 30;             // bis zu den Stühlen
         scene.add(lamp, lamp.target);
 
         // ---------- Tisch ----------
-        this.tableTop = this.buildTable();
+        this.tableTop.rotation.x = -Math.PI / 2;           // unsichtbare, exakte Ebene für Zeiger-Treffer
+        this.tableTop.position.y = 0.001;
+        scene.add(this.tableTop);
+        if (opts.room !== false) this.buildRoom(mobile);
+        this.buildTable();
         this.buildPlacemats();
+        this.chairs?.set(this.spots);
 
         // ---------- Kamera ----------
-        this.camera = new THREE.PerspectiveCamera(40, 1, 1, 100)   // near = 1: genug Tiefengenauigkeit für flach aufliegende Flächen (kein Flimmern);
+        this.camera = new THREE.PerspectiveCamera(40, 1, 1, 170)   // near = 1: genug Tiefengenauigkeit für flach aufliegende Flächen (kein Flimmern);
         const c = this.controls = new OrbitControls(this.camera, r.domElement);
         c.enableDamping = true;
         c.dampingFactor = 0.09;
@@ -157,19 +179,56 @@ export class TableScene {
         // Höchstens 0,25 s pro Bild: kein Springen, aber auf langsamen Geräten auch kein Zeitlupen-Effekt
         const dt = Math.min(0.25, (now - this.lastTime) / 1000);
         this.lastTime = now;
+        this.limitCamera();
         let busy = this.controls.update();          // true, solange Dämpfung nachläuft
         for (const a of [...this.animators]) {
             if (a(dt)) busy = true; else this.animators.delete(a);
         }
         if (busy) this.needsRender = true;
-        if (this.needsRender) {
+        const full = this.needsRender, flames = this.ambientAt > 0;
+        if (flames) this.checkAmbientSpeed(now);
+        if (full || flames) {
             this.needsRender = false;
+            this.room?.update();
+            // Nur das Feuer hat sich bewegt: Schatten und Beschriftung bleiben, wie sie sind
+            this.renderer.shadowMap.autoUpdate = full;
+            this.chairs?.update(this.camera.position, this.ownSeat);
             this.renderer.render(this.scene, this.camera);
-            this.labels.render(this.scene, this.camera);
+            if (full) this.labels.render(this.scene, this.camera);
             this.framesRendered++;
         }
         if (busy) this.requestFrame();
-        else this.lastTime = performance.now();
+        else {
+            this.lastTime = performance.now();
+            this.scheduleFlames();
+        }
+    }
+
+    /** Im Leerlauf ~20 Bilder/s, solange das Feuer im Bild ist */
+    private scheduleFlames(): void {
+        if (!this.ambient || this.ambientTimer || !this.room?.sees('fire', this.camera)) return;
+        this.ambientTimer = window.setTimeout(() => {
+            this.ambientTimer = 0;
+            this.ambientAt = performance.now();
+            this.requestFrame();
+        }, 50);
+    }
+
+    /** Kommt das Gerät nicht hinterher, bleibt das Feuer im Leerlauf stehen (bewegt sich nur noch mit dem Tisch). */
+    private checkAmbientSpeed(now: number): void {
+        const late = now - this.ambientAt;
+        this.ambientAt = 0;
+        if (late > 1000) return;                    // Fenster war im Hintergrund
+        this.ambientSlow = late > 100 ? this.ambientSlow + 1 : 0;
+        if (this.ambientSlow >= 5) this.ambient = false;
+    }
+
+    /** Zur vollen Minute neu zeichnen, falls die Uhr im Bild ist */
+    private scheduleClock(): void {
+        this.clockTimer = window.setTimeout(() => {
+            if (this.room?.sees('clock', this.camera)) this.invalidate();
+            this.scheduleClock();
+        }, 60_050 - (Date.now() % 60_000));
     }
 
     // ---------- Größe & Kamera ----------
@@ -184,10 +243,25 @@ export class TableScene {
         // Hochkant weiteres Sichtfeld, sonst müsste die Kamera sehr weit weg (Brett wirkt winzig)
         this.camera.fov = this.camera.aspect < 0.8 ? 58 : 40;
         this.camera.updateProjectionMatrix();
-        const fit = this.fitDistance();
+        this.setFit();
+        this.invalidate();
+    }
+
+    /** Abstand für den eigenen Platz neu bestimmen, Zoom-Grenzen danach richten */
+    private setFit(): number {
+        const fit = this.fit = this.fitDistance();
         this.controls.minDistance = fit * 0.45;
         this.controls.maxDistance = fit * 1.6;
-        this.invalidate();
+        return fit;
+    }
+
+    /** Nicht durch die Wände zoomen: größter Abstand in der aktuellen Blickrichtung */
+    private limitCamera(): void {
+        if (!this.room) return;
+        const t = this.controls.target, d = this.camera.position.clone().sub(t);
+        const len = d.length() || 1;
+        const reach = (v: number, at: number, lim: number) => Math.abs(v) < 1e-4 ? Infinity : (lim - Math.sign(v) * at) / Math.abs(v / len);
+        this.controls.maxDistance = Math.min(this.fit * 1.6, reach(d.x, t.x, this.room.limitX), reach(d.z, t.z, this.room.limitZ));
     }
 
     /** Abstand, bei dem der Spielbereich (focusRadius) sicher ins Bild passt – auch hochkant am Handy. */
@@ -197,30 +271,38 @@ export class TableScene {
         const fov = Math.min(vfov, hfov);
         // Hochkant etwas mehr Rand: Becher und Namen an den seitlichen Plätzen sollen ganz ins Bild
         const radius = this.camera.aspect < 0.8 ? this.focusRadius * 1.1 : this.focusRadius;
-        return radius / Math.sin(fov / 2);
+        // Wer an der kurzen Seite sitzt, ist weiter von der Mitte weg: etwas zurück, damit der eigene Platz im Bild bleibt
+        const spot = this.spots[this.ownSeat], out = Math.abs(spot.x * Math.sin(this.seatAngle(this.ownSeat))) + Math.abs(spot.z * Math.cos(this.seatAngle(this.ownSeat)));
+        return (radius + Math.max(0, out - this.tableD / 2) * 0.8) / Math.sin(fov / 2);
     }
 
-    /** Winkel (Bogenmaß) eines Sitzplatzes: Platz 0 unten (+z), im Uhrzeigersinn (von oben gesehen) weiter. */
+    get seats(): number {
+        return this.spots.length;
+    }
+
+    /** Blickrichtung eines Platzes (Bogenmaß): 0 = sitzt vorn (+z), 90° = links, … – immer gerade zur Tischkante. */
     seatAngle(seat: number): number {
-        const deg = this.seatAngles?.[seat];
-        return deg != null ? THREE.MathUtils.degToRad(deg) : (seat / this.seats) * Math.PI * 2;
+        return THREE.MathUtils.degToRad(this.spots[seat]?.angle ?? 0);
     }
 
-    /** Richtung (Einheitsvektor in der Tischebene) von der Mitte zu einem Sitzplatz. */
+    /** Richtung von der Tischkante zum Spieler hinaus (Einheitsvektor). Wo er sitzt, sagt seatPosition(). */
     seatDirection(seat: number): THREE.Vector3 {
         const a = this.seatAngle(seat);
         return new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
     }
 
     /**
-     * Andere Zahl oder Lage der Plätze (Spielvariante gewechselt, Engine 2.1). Platzsets werden neu gelegt,
-     * Namensschilder & Co. hören über onSeatsChanged zu.
+     * Tischform und Plätze (vom Server, seating.py; wechselt mit der Spielvariante). Tisch, Stühle und Platzsets werden
+     * neu gestellt, Namensschilder & Co. hören über onSeatsChanged zu.
      */
-    setSeats(seats: number, angles: number[] | null = null): void {
-        const same = seats === this.seats && JSON.stringify(angles ?? null) === JSON.stringify(this.seatAngles);
-        if (same) return;
-        this.seats = seats;
-        this.seatAngles = angles;
+    setTable(size: TableSize, spots: SeatSpot[]): void {
+        if (!spots.length) return;
+        const resized = size.w !== this.tableW || size.d !== this.tableD;
+        if (!resized && JSON.stringify(spots) === JSON.stringify(this.spots)) return;
+        this.tableW = size.w;
+        this.tableD = size.d;
+        this.spots = spots;
+        if (resized) this.buildTable();
         for (const m of this.placemats) {
             this.scene.remove(m);
             m.geometry.dispose();
@@ -228,7 +310,8 @@ export class TableScene {
         }
         this.placemats = [];
         this.buildPlacemats();
-        if (this.ownSeat >= seats) this.ownSeat = 0;
+        this.chairs?.set(spots);
+        if (this.ownSeat >= spots.length) this.ownSeat = 0;
         for (const fn of this.seatListeners) fn();
         this.resetView(true);
     }
@@ -248,7 +331,15 @@ export class TableScene {
 
     /** Punkt an der Tischkante vor einem Sitzplatz (für Namensschilder, Platzsets). */
     seatPosition(seat: number, inset = 0.9): THREE.Vector3 {
-        return this.seatDirection(seat).multiplyScalar(this.tableSize / 2 - inset);
+        const s = this.spots[seat] ?? this.spots[0];
+        return new THREE.Vector3(s.x, 0, s.z).addScaledVector(this.seatDirection(seat), -inset);
+    }
+
+    /** Punkt auf die Tischplatte begrenzen (Rand frei lassen) */
+    clampToTable(p: THREE.Vector3, margin: number): void {
+        const x = this.tableW / 2 - margin, z = this.tableD / 2 - margin;
+        p.x = THREE.MathUtils.clamp(p.x, -x, x);
+        p.z = THREE.MathUtils.clamp(p.z, -z, z);
     }
 
     get ownSeatIndex(): number {
@@ -265,11 +356,15 @@ export class TableScene {
     /** Kamera zurück zum Blick vom eigenen Platz (Doppelklick/Doppeltipp). */
     resetView(animate = true): void {
         const dir = this.seatDirection(this.ownSeat);
-        const dist = this.fitDistance();
+        const dist = this.setFit();
         // Hochkant (Handy) steiler von oben, damit das quadratische Brett die Breite gut nutzt
-        const polar = THREE.MathUtils.degToRad(this.camera.aspect < 0.8 ? 24 : 46);
-        const target = new THREE.Vector3(0, 0, 0);
-        const pos = dir.clone().multiplyScalar(Math.sin(polar) * dist).setY(Math.cos(polar) * dist);
+        // Am PC mit Zimmer etwas flacher, damit man auch den Raum sieht
+        const small = this.camera.aspect < 0.8 || this.container.clientHeight < 520;
+        const polar = THREE.MathUtils.degToRad(this.camera.aspect < 0.8 ? 24 : this.room && !small ? 53 : 46);
+        // Neben jemandem an derselben Seite: gerade über den Tisch schauen, aber ein Stück zum eigenen Platz gerückt
+        const own = this.seatPosition(this.ownSeat, 0), side = own.clone().addScaledVector(dir, -own.dot(dir));
+        const target = side.clone().multiplyScalar(0.35);
+        const pos = dir.clone().multiplyScalar(Math.sin(polar) * dist).setY(Math.cos(polar) * dist).addScaledVector(side, 0.5);
         if (!animate) {
             this.camera.position.copy(pos);
             this.controls.target.copy(target);
@@ -343,56 +438,64 @@ export class TableScene {
     }
 
     // ---------- Aufbau ----------
-    private buildTable(): THREE.Mesh {
-        const size = this.tableSize, thick = 0.55, radius = 0.6;
-        const { map, roughness } = woodTextures(isTouchDevice() ? 1024 : 2048);
-        const aniso = this.renderer.capabilities.getMaxAnisotropy();
-        for (const t of [map, roughness]) {
-            t.anisotropy = aniso;
-            t.repeat.set(1 / size, 1 / size);   // ExtrudeGeometry-UVs sind in Welteinheiten
+    /** Platte und Gestell in der aktuellen Größe (neu) bauen */
+    private buildTable(): void {
+        const w = this.tableW, d = this.tableD, thick = 0.55, r = 0.6;
+        for (const m of this.tableParts) { this.scene.remove(m); m.geometry.dispose(); }
+        if (!this.wood) {
+            const { map, roughness } = woodTextures(isTouchDevice() ? 1024 : 2048);
+            map.anisotropy = roughness.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+            this.wood = new THREE.MeshPhysicalMaterial({
+                map, roughnessMap: roughness, roughness: 0.62, metalness: 0,
+                clearcoat: 0.18, clearcoatRoughness: 0.5    // geölt, dezenter Glanz
+            });
         }
-        const wood = new THREE.MeshPhysicalMaterial({
-            map, roughnessMap: roughness, roughness: 0.62, metalness: 0,
-            clearcoat: 0.18, clearcoatRoughness: 0.5    // geölt, dezenter Glanz
-        });
-
-        const shape = new THREE.Shape();
-        const h = size / 2 - radius;
-        shape.moveTo(-h, -size / 2);
-        shape.lineTo(h, -size / 2);
-        shape.quadraticCurveTo(size / 2, -size / 2, size / 2, -h);
-        shape.lineTo(size / 2, h);
-        shape.quadraticCurveTo(size / 2, size / 2, h, size / 2);
-        shape.lineTo(-h, size / 2);
-        shape.quadraticCurveTo(-size / 2, size / 2, -size / 2, h);
-        shape.lineTo(-size / 2, -h);
-        shape.quadraticCurveTo(-size / 2, -size / 2, -h, -size / 2);
+        const shape = new THREE.Shape(), x = w / 2, y = d / 2;
+        shape.moveTo(-x + r, -y);
+        shape.lineTo(x - r, -y);
+        shape.quadraticCurveTo(x, -y, x, -y + r);
+        shape.lineTo(x, y - r);
+        shape.quadraticCurveTo(x, y, x - r, y);
+        shape.lineTo(-x + r, y);
+        shape.quadraticCurveTo(-x, y, -x, y - r);
+        shape.lineTo(-x, -y + r);
+        shape.quadraticCurveTo(-x, -y, -x + r, -y);
         const geo = new THREE.ExtrudeGeometry(shape, {
             depth: thick, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 4, curveSegments: 12
         });
         geo.rotateX(-Math.PI / 2);
         geo.translate(0, -thick - 0.08, 0);       // Oberkante bei y = 0
-        const table = new THREE.Mesh(geo, wood);
-        table.receiveShadow = true;
-        table.castShadow = true;
-        this.scene.add(table);
+        // Ein Bild über die ganze Platte, Dielen entlang der langen Seite
+        const pos = geo.attributes.position, uv = geo.attributes.uv, long = w > d;
+        for (let i = 0; i < pos.count; i++) {
+            const h = pos.getY(i), u = (pos.getX(i) + h) / w + 0.5, v = (pos.getZ(i) + h) / d + 0.5;
+            if (long) uv.setXY(i, v, u); else uv.setXY(i, u, v);
+        }
+        const top = new THREE.Mesh(geo, this.wood);
+        top.receiveShadow = top.castShadow = true;
+        this.tableParts = [top];
+        if (this.frameWood) this.tableParts.push(createTableFrame(w, d, -0.68, this.frameWood));
+        this.scene.add(...this.tableParts);
+        this.tableTop.scale.set(w, d, 1);
+        this.room?.setTable(w, d);
+    }
 
-        // Unsichtbare, exakte Ebene für Zeiger-Treffer
-        const top = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ visible: false }));
-        top.rotation.x = -Math.PI / 2;
-        top.position.y = 0.001;
-        this.scene.add(top);
-
-        // Boden (dunkles Holz/Teppich), nur am Rand sichtbar
-        const floor = new THREE.Mesh(
-            new THREE.CircleGeometry(40, 48),
-            new THREE.MeshStandardMaterial({ color: 0x2a1c13, roughness: 0.95 })
-        );
-        floor.rotation.x = -Math.PI / 2;
-        floor.position.y = -7.5;
-        floor.receiveShadow = true;
-        this.scene.add(floor);
-        return top;
+    private buildRoom(mobile: boolean): void {
+        this.room = createRoom({ mobile, anisotropy: this.renderer.capabilities.getMaxAnisotropy() });
+        const grain = grainTexture(0.5);
+        this.frameWood = new THREE.MeshStandardMaterial({ color: '#a27350', map: grain, roughness: 0.6 });
+        this.chairs = new Chairs(grain);
+        const gl = this.renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
+        const gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+        this.ambient = !mobile && !/swiftshader|llvmpipe|software|basic render/i.test(gpu) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        this.scheduleClock();
+        // Tisch, Figuren und Becher spiegeln das Zimmer statt eines neutralen Studios (einmal beim Aufbau gerendert)
+        const pmrem = new THREE.PMREMGenerator(this.renderer), around = new THREE.Scene();
+        around.add(this.room.group);
+        this.scene.environment = pmrem.fromScene(around, 0.02, 0.5, 170, { position: new THREE.Vector3(0, 1, 0) }).texture;
+        this.scene.environmentIntensity = 0.95;
+        pmrem.dispose();
+        this.scene.add(this.room.group, this.chairs.group);
     }
 
     private buildPlacemats(): void {
@@ -404,7 +507,7 @@ export class TableScene {
             mesh.rotation.x = -Math.PI / 2;
             const p = this.seatPosition(s, 0.85);
             mesh.position.set(p.x, 0.004, p.z);
-            mesh.rotation.z = this.seatAngle(s);
+            mesh.rotation.z = -this.seatAngle(s);
             mesh.receiveShadow = true;
             this.placemats.push(mesh);
             this.scene.add(mesh);
@@ -413,7 +516,12 @@ export class TableScene {
 
     dispose(): void {
         this.resizeObserver.disconnect();
+        this.ambient = false;
+        clearTimeout(this.ambientTimer);
+        clearTimeout(this.clockTimer);
         this.controls.dispose();
+        this.room?.dispose();
+        this.chairs?.dispose();
         this.renderer.dispose();
         this.renderer.domElement.remove();
         this.labels.domElement.remove();

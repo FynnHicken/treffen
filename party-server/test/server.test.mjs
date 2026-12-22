@@ -211,6 +211,15 @@ test('Avatar als SVG: Farbe + gemaltes Gesicht, unbekannte Spieler 404, ETag', a
     const json = await (await fetch(`http://127.0.0.1:${port}/party-ws/avatar/R9/p_alice.json`)).json();
     assert.deepEqual(json, { color: '#22c55e', face });
     assert.equal((await fetch(`http://127.0.0.1:${port}/party-ws/avatar/R9/niemand.svg`)).status, 404);
+
+    // Raumliste nennt nur die Adresse des Gesichts, nicht die Bilddaten
+    const { rooms } = await (await fetch(`http://127.0.0.1:${port}/party-ws/rooms`)).json();
+    const alice = rooms.find(r => r.code === 'R9').players[0];
+    assert.match(alice.avatar, /^\/party-ws\/avatar\/R9\/p_alice\.face\?v=[\w-]+$/);
+    const img = await fetch(`http://127.0.0.1:${port}${alice.avatar}`);
+    assert.equal(img.headers.get('content-type'), 'image/png');
+    assert.match(img.headers.get('cache-control'), /immutable/);
+    assert.equal(Buffer.from(await img.arrayBuffer()).toString('base64'), 'iVBORw0KGgo=');
     assert.equal((await fetch(`http://127.0.0.1:${port}/party-ws/avatar/R9/..%2Fx.svg`)).status, 404);
     ws.close();
 });

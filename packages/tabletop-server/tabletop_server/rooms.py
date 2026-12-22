@@ -3,7 +3,7 @@
 Protokoll (Server → Client):
   SNAPSHOT {seq, you, state}        voller Zustand (beim Verbinden; Client ersetzt seinen Stand)
   EVENT    {seq, event: {type, …}}  Änderung; seq zählt lückenlos hoch, Lücke → Client fordert SNAPSHOT
-  PRESENCE {from, p}                Zeiger/„hält etwas“ eines anderen Mitglieds (ungeprüft, nicht gespeichert)
+  PRESENCE_BATCH {p: {id: Zeiger}}  Zeiger/„hält etwas“ eines anderen Mitglieds (ungeprüft, nicht gespeichert)
   ERROR    {code, message}          nur an den Absender
 """
 import copy
@@ -13,6 +13,7 @@ import time
 from typing import Dict, List, Optional
 
 from .rules import as_game_rules
+from .seating import Seating, seating as make_seating
 from .version import ENGINE_VERSION
 
 NAME_MAX = 24
@@ -35,7 +36,9 @@ class Variant:
       - Felder sind Ablageplätze mit Tisch-Koordinaten (Mitte = 0,0; Platz 0 sitzt bei +z).
       - Figuren gehören einem Sitzplatz (`seat`) und stehen anfangs auf `field`.
     seat_angles: Lage der Plätze um den Tisch in Grad (0 = unten, im Uhrzeigersinn von oben gesehen; 90 = links).
-      Ohne Angabe gleichmäßig verteilt. So sitzen Partner nebeneinander (Teamschach, Tandem).
+      Jeder rückt an die nächste Tischseite; so sitzen Partner nebeneinander (Teamschach, Tandem).
+    table, sides, seating: Tischform und Sitzordnung (Engine 2.10, seating.py): table=(Breite, Tiefe),
+      sides=(vorn, links, hinten, rechts), oder eine fertige `seating(…)`, wenn das Layout sie auch braucht.
     players: (von, bis) – bei „automatisch“ wählt der Tisch die kleinste Variante, in die alle Sitzenden passen.
     seat_names: Name jedes Platzes („Weiß“, „Rot“ …) – zeigt der Tisch in Statuszeile, Siegerehrung, an leeren Plätzen.
     min_players: so viele müssen sitzen (Menschen + Computer), damit es losgeht (Standard: GameDef.min_players).
@@ -44,7 +47,8 @@ class Variant:
 
     def __init__(self, variant_id: str, title: str, seat_colors: List[str], layout: Optional[dict] = None,
                  rules=None, seat_angles: Optional[List[float]] = None, players: Optional[tuple] = None, hint: str = "",
-                 seat_names: Optional[List[str]] = None, min_players: Optional[int] = None, lobby: str = ""):
+                 seat_names: Optional[List[str]] = None, min_players: Optional[int] = None, lobby: str = "",
+                 table: Optional[tuple] = None, sides: Optional[tuple] = None, seating: Optional[Seating] = None):
         self.id = variant_id
         self.title = title
         self.seat_colors = list(seat_colors)   # Länge = Anzahl Sitzplätze
@@ -53,6 +57,9 @@ class Variant:
         if seat_angles is not None and len(seat_angles) != len(self.seat_colors):
             raise ValueError(f"Variante {variant_id}: seat_angles passt nicht zur Zahl der Plätze")
         self.seat_angles = [float(a) for a in seat_angles] if seat_angles else None
+        if seating is not None and len(seating) != len(self.seat_colors):
+            raise ValueError(f"Variante {variant_id}: seating passt nicht zur Zahl der Plätze")
+        self.seating = seating or make_seating(len(self.seat_colors), table, sides, self.seat_angles)
         self.players = tuple(players) if players else (1, len(self.seat_colors))
         self.hint = hint
         if seat_names is not None and len(seat_names) != len(self.seat_colors):
@@ -87,13 +94,15 @@ class GameDef:
                  layout: Optional[dict] = None, rules=None, version: str = "1.0.0",
                  variants: Optional[List[Variant]] = None, auto_variant: bool = False,
                  variant_label: str = "Spielvariante", seat_names: Optional[List[str]] = None, lobby: str = "",
-                 free_play: bool = True, undo: bool = True):
+                 free_play: bool = True, undo: bool = True, table: Optional[tuple] = None,
+                 sides: Optional[tuple] = None, seating: Optional[Seating] = None):
         self.id = game_id
         self.title = title
         self.version = version
         self.min_players = min_players
         if variants is None:
-            variants = [Variant("standard", title, seat_colors or [], layout, rules, seat_names=seat_names, lobby=lobby)]
+            variants = [Variant("standard", title, seat_colors or [], layout, rules, seat_names=seat_names, lobby=lobby,
+                                table=table, sides=sides, seating=seating)]
         if not variants or len({v.id for v in variants}) != len(variants):
             raise ValueError("Varianten brauchen eindeutige IDs")
         self.variants: Dict[str, Variant] = {v.id: v for v in variants}
@@ -321,6 +330,7 @@ class Room:
     def game_info(self) -> dict:
         v = self.variant
         return {**self.game_def.info(), "seats": v.seats, "seat_colors": v.seat_colors, "seat_angles": v.seat_angles,
+                **v.seating.info(),
                 "seat_names": v.seat_names, "min_players": self.min_players(), "lobby": v.lobby,
                 "variant": v.id, "variant_title": v.title, "rules_api": v.rules.api_version if v.rules else None,
                 "variants": [x.info() for x in self.game_def.variants.values()]}

@@ -137,7 +137,7 @@ function renderStageTile(ctx) {
 
 function renderInviteTile() {
     const url = `${window.location.origin}${window.location.pathname}?room=${ROOM_CODE}`;
-    const qr = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=0&data=${encodeURIComponent(url)}`;
+    const qr = qrDataUrl(url);
     return `
         <div class="invite-text">
             <span class="tile-label">EINLADEN</span>

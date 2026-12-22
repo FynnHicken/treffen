@@ -71,10 +71,10 @@ PORT=8090 python3 server/main.py
 
 In der Party-Hub Website (`/var/home/lukhicken/AGY/Skribbol/party-hub`) ist Monopoly bereits im Spielekatalog registriert.
 
-### 1. Iframe-Einbindung (`party-hub/app.js`)
+### 1. Iframe-Einbindung (`party-hub/js/launch.js`)
 Die Hub-Website öffnet das Spiel im Iframe über die Funktion `getGameUrl()`:
 ```javascript
-// Bereits in party-hub/app.js hinterlegt:
+// Bereits in party-hub/js/launch.js hinterlegt:
 if (game.id === "monopoly") {
     return `${proto}//${host}:8090/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}`;
 }
@@ -280,7 +280,7 @@ Wenn du die andere AGY-Instanz bist, die das Spiel in die Hub-Website integriert
    - `pip install -r requirements.txt` ausführen.
 3. **Server starten**:
    - `./run_server.sh` startet den Server auf Port `8090`.
-   - (Falls ein anderer Port gewünscht ist: `PORT=xxxx ./run_server.sh` übergeben und in `party-hub/app.js:895` anpassen).
+   - (Falls ein anderer Port gewünscht ist: `PORT=xxxx ./run_server.sh` übergeben und in `party-hub/js/launch.js` anpassen).
 4. **Hub-Iframe testen**:
    - Party-Hub öffnen (`http://localhost:3000` bzw. konfigurierter Port).
    - In der Spieleauswahl "Monopoly" anklicken.

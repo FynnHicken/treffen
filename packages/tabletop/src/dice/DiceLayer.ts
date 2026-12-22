@@ -128,7 +128,7 @@ export class DiceLayer {
     cupPosition(seat: number): THREE.Vector3 {
         const dir = this.table.seatDirection(seat);
         const right = new THREE.Vector3(dir.z, 0, -dir.x);
-        return dir.multiplyScalar(this.table.tableSize / 2 - 1.15).add(right.multiplyScalar(2.45));
+        return this.table.seatPosition(seat, 1.15).add(right.multiplyScalar(2.45));
     }
 
     private syncState(s: TableState): void {
@@ -272,17 +272,17 @@ export class DiceLayer {
         const ground = new CANNON.Body({ mass: 0, material: tableMat, shape: new CANNON.Plane() });
         ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
         world.addBody(ground);
-        const half = this.table.tableSize / 2 - 0.12;
+        const hw = this.table.tableW / 2 - 0.12, hd = this.table.tableD / 2 - 0.12;
         const wall = (x: number, z: number, w: number, d: number, h: number) => {
             const b = new CANNON.Body({ mass: 0, material: tableMat, shape: new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)) });
             b.position.set(x, h / 2, z);
             world.addBody(b);
         };
         // Tischkante (man fängt die Würfel ab) und Hindernisse (Brett: Würfel prallen an der Kante ab)
-        wall(0, half + 0.5, 2 * half + 2, 1, 3);
-        wall(0, -half - 0.5, 2 * half + 2, 1, 3);
-        wall(half + 0.5, 0, 1, 2 * half + 2, 3);
-        wall(-half - 0.5, 0, 1, 2 * half + 2, 3);
+        wall(0, hd + 0.5, 2 * hw + 2, 1, 3);
+        wall(0, -hd - 0.5, 2 * hw + 2, 1, 3);
+        wall(hw + 0.5, 0, 1, 2 * hd + 2, 3);
+        wall(-hw - 0.5, 0, 1, 2 * hd + 2, 3);
         for (const o of this.opts.obstacles ?? []) {
             const h = Math.max(o.h, 0.45);
             if (o.r) {
@@ -426,9 +426,8 @@ export class DiceLayer {
         const move = (e: PointerEvent) => {
             moved = Math.max(moved, Math.hypot(e.clientX - ev.clientX, e.clientY - ev.clientY));
             const p = this.table.pickPlane(e.clientX, e.clientY, 0.3);
-            const lim = this.table.tableSize / 2 - 0.4;
             if (!p || !this.carry) return;
-            this.carry.pos.set(THREE.MathUtils.clamp(p.x, -lim, lim), 0, THREE.MathUtils.clamp(p.z, -lim, lim));
+            this.table.clampToTable(this.carry.pos.set(p.x, 0, p.z), 0.4);
             this.client.sendPresence({ x: this.carry.pos.x, z: this.carry.pos.z, down: true });
             this.animate();
         };

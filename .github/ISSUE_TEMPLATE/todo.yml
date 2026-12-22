@@ -1,0 +1,11 @@
+name: To-do / Notiz
+description: Kurz etwas merken – muss nichts mit Code zu tun haben
+labels: ["todo"]
+body:
+  - type: textarea
+    id: was
+    attributes:
+      label: Was
+      description: Ein Satz reicht. Labels wie `handy`, `hub` oder `wichtig` kannst du rechts dazusetzen.
+    validations:
+      required: true

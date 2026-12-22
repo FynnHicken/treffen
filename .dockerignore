@@ -6,12 +6,13 @@
 data
 letsencrypt
 .env
-games/monopoly/static/dist
-games/monopoly/tests/ui/shots
 games/monopoly/images
-games/mensch/static
-games/mensch/data
-games/mensch/tests/ui/shots
+# Gebaute Clients und Spielstände (Monopoly hat unter static/ seine Bilder und Modelle)
+games/*/static
+!games/monopoly/static
+games/monopoly/static/dist
+games/*/data
+games/*/tests/ui/shots
 games/cs2/node_modules
 games/cs2/build
 games/cs2/.react-router

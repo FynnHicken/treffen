@@ -11,12 +11,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Treffen">
     <link rel="apple-touch-icon" href="assets/logo.jpg">
-    <link rel="stylesheet" href="styles.css?v=2.10">
-    <link rel="stylesheet" href="themes.css?v=2.5">
+    <link rel="stylesheet" href="styles.css?v=3">
+    <link rel="stylesheet" href="themes.css?v=3">
     <link rel="stylesheet" href="hub.css?v=6">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Orbitron:wght@600;800&family=Plus+Jakarta+Sans:wght@600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="fonts/fonts.css?v=1">
 </head>
 <body>
     <!-- Kopfzeile -->
@@ -463,7 +461,7 @@
         </div>
     </div>
 
-    <!-- Raum-Einstellungen (nur Host ändert, Liste kommt aus HUB_SETTING_LABELS in app.js) -->
+    <!-- Raum-Einstellungen (nur Host ändert, Liste kommt aus HUB_SETTING_LABELS in js/settings.js) -->
     <div class="modal-backdrop" id="hubSettingsModal" style="display: none;">
         <div class="modal-card" style="max-width: 480px;">
             <button class="close-modal-btn" onclick="closeHubSettingsModal()">✕</button>
@@ -667,8 +665,23 @@
     <!-- Toast Notification -->
     <div class="toast" id="toast">Link kopiert!</div>
 
-    <script src="avatar.js?v=4"></script>
-    <script src="app.js?v=aale-1-meme1"></script>
-    <script src="tiles.js?v=skribbol5"></script>
+    <script src="vendor/qrcode.js?v=1.4.4"></script>
+    <script src="avatar.js?v=5"></script>
+    <!-- Reihenfolge zählt: die Dateien teilen sich ihre Namen (keine Module), state.js zuerst -->
+    <script src="js/state.js?v=1"></script>
+    <script src="js/welcome.js?v=1"></script>
+    <script src="js/session.js?v=1"></script>
+    <script src="js/settings.js?v=1"></script>
+    <script src="js/skribbl-settings.js?v=1"></script>
+    <script src="js/profile.js?v=1"></script>
+    <script src="js/messages.js?v=1"></script>
+    <script src="js/start.js?v=1"></script>
+    <script src="js/launch.js?v=1"></script>
+    <script src="js/voting.js?v=1"></script>
+    <script src="js/slot-machine.js?v=1"></script>
+    <script src="js/share.js?v=1"></script>
+    <script src="js/fullscreen.js?v=1"></script>
+    <script src="js/account.js?v=1"></script>
+    <script src="tiles.js?v=skalierung-1"></script>
 </body>
 </html>

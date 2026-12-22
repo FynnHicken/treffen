@@ -48,7 +48,7 @@ async def app(page):
         fr = next((f for f in page.frames if f.url.split("#")[0].endswith("/cs2/")), None)
         if fr:
             try:
-                await fr.wait_for_function("document.body.innerText.includes('AK-47')", timeout=1000)
+                await fr.wait_for_function("!!document.body && document.body.innerText.includes('AK-47')", timeout=1000)
                 return fr
             except Exception:
                 pass

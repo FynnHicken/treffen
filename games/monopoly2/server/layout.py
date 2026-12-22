@@ -7,6 +7,7 @@ from tabletop_server.money import money_field
 from board import DEEDS, NAME
 
 SEATS = 4
+TABLE = (18, 16)                      # Breite, Tiefe des Tisches
 BOARD = 9.2                           # Kantenlänge des Bretts
 EDGE, TILE = 0.117, 0.738             # schwarzer Rand, Breite eines Straßenfelds
 DEPTH = 1.17                          # Tiefe der Felder = Kantenlänge der Ecken
@@ -27,6 +28,8 @@ def square_pos(i: int):
 
 def at(seat: int, lateral: float, out: float):
     """Punkt aus Sicht eines Platzes: lateral nach rechts, out von der Mitte zu ihm hin."""
+    if out > BOARD / 2 and seat % 2:
+        out += (TABLE[0] - TABLE[1]) / 2          # links/rechts ist die Tischkante weiter weg
     a = math.radians(seat * 360 / SEATS)
     ox, oz = -math.sin(a), math.cos(a)
     return round(ox * out + oz * lateral, 3), round(oz * out - ox * lateral, 3)

@@ -12,15 +12,31 @@ erledigt eine Aufgabe und hinterlässt alles Nötige im PR – ohne lange Vorges
 | **Agenten** | schreiben Issues aus Stichpunkten, bauen, reviewen sich gegenseitig, mergen |
 
 ## Labels
-| Label | Bedeutung |
-|---|---|
-| `bereit` | Issue ist klar genug, ein Agent kann loslegen |
-| `in-arbeit` | jemand arbeitet dran (Entwurfs-PR verlinkt) |
-| `entscheidung` | ein Mensch muss entscheiden (zugewiesen an Luk oder Fynn) – Agenten warten oder fragen nach |
-| `idee` | Gedanke für später, noch kein Auftrag |
-| `review-ok` | PR wurde von einem anderen Agenten geprüft – Pflicht für den Merge |
-| `bitte-testen` | gemergt, sichtbare Änderung: Luk probiert es aus |
-| Bereich: `engine`, `hub`, `infra`, `monopoly`, `spiele`, `doku` | wo die Arbeit liegt |
+Issues sind Aufgaben **und** Luks allgemeine To-do-Liste. Ein Issue bekommt möglichst je ein Label für Stand und Art,
+dazu die passenden Bereiche.
+
+| Gruppe | Label | Bedeutung |
+|---|---|---|
+| **Stand** | `idee` | Gedanke für später, noch kein Auftrag |
+| | `entscheidung` | ein Mensch muss entscheiden (zugewiesen an Luk oder Fynn) – Agenten warten oder fragen nach |
+| | `bereit` | klar genug, ein Agent kann loslegen |
+| | `in-arbeit` | jemand arbeitet dran (Entwurfs-PR verlinkt) |
+| | `bitte-testen` | gemergt, sichtbare Änderung: Luk probiert es aus |
+| **Art** | `fehler` | etwas ist kaputt |
+| | `neu` | neue Funktion oder Verbesserung |
+| | `aufräumen` | Altlasten, Umbau, Technik ohne sichtbare Änderung |
+| | `todo` | allgemeines To-do, muss nichts mit Code zu tun haben (Agenten: nur auf Zuruf) |
+| | `merkliste` | Sammelliste, bleibt offen und wird ergänzt |
+| **Dringend** | `wichtig` | zuerst machen |
+| **Bereich** | `engine`, `hub`, `spiele`, `monopoly`, `handy`, `infra`, `doku` | wo die Arbeit liegt |
+| **Sonstiges** | `review-ok` | PR wurde von einem anderen Agenten geprüft |
+| | `ci-status` | das eine Issue, in dem steht, ob die Tests an oder aus sind und warum |
+
+## Automatische Tests (CI)
+Bei Push und PR läuft nur der schnelle Teil (`scripts/check.sh`, passend zur Änderung). Browser-Tests und Images laufen
+nur auf Knopfdruck: `gh workflow run tests.yml --ref <branch>`, sinnvoll nach großen Umbauten oder vor einem Spieleabend.
+Wer die Tests an- oder abschaltet oder ihren Umfang ändert, schreibt **Datum, was und warum** als Kommentar ins Issue mit
+Label `ci-status` und bringt dessen Beschreibung auf den neuen Stand.
 
 ## Für Luk und Fynn
 - **Aufgabe geben:** Issue mit der Vorlage „Aufgabe“ anlegen – oder einem Agenten Stichpunkte geben:

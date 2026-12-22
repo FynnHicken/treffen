@@ -26,7 +26,7 @@ Die Roadmap am Ende ist die **Arbeitsliste**: Status pflegen, wenn du etwas erle
 | `tests/` | Testskripte + `run_tests.sh` (siehe Abschnitt 3) |
 
 Im Hub wird Monopoly unter `/monopoly/` per iframe eingebettet:
-`/monopoly/?room=<HUB-RAUMCODE>&name=<Name>&host=1|0` (siehe `party-hub/app.js`).
+`/monopoly/?room=<HUB-RAUMCODE>&name=<Name>&host=1|0` (siehe `party-hub/js/launch.js`).
 
 ## 2. Lokal starten
 

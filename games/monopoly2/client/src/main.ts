@@ -5,7 +5,6 @@ import { createPiece, MATERIAL } from './pieces';
 
 startTable({
     id: 'monopoly2', title: 'Monopoly',
-    tableSize: 16,
     board: createBoard,
     piece: createPiece,
     noteUrl: v => `${MATERIAL}/bills/geldschein_${v}.png`,

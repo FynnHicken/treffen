@@ -33,8 +33,7 @@ dann als getrennt (Computer vertritt sie nach 20 s), ihr Browser-Geheimnis bleib
    `main.py` wie bei Schach (`GameDef(..., version=…)` + `create_app`). Vorlage ohne Würfel: `games/schach/server`.
 2. `games/<spiel>/client/`: Vite-Projekt wie `games/schach/client` (Brett zeichnen, `PieceLayer`, ggf. `DiceLayer`,
    `SeatLabels`, `SettingsPanel`, eine kurze Statuszeile – keine Dialoge, siehe Leitlinie §12.3).
-3. Einbinden: `Dockerfile` (Kontext = Repo), Dienst in `docker-compose.yml`, Location in
-   `party-hub/nginx-locations.conf` + `fly_nginx.conf`, Fly-Build/-Start, im Hub `partyState.games`, `getGameUrl`
-   (Ticket als `#ticket=`), Karte in `index.html`, `KNOWN_GAME_IDS` in `party-server/server.js`.
+3. Einbinden: `games/<spiel>/game.json` (Hub-Kachel, Abstimmung, Spiel-URL mit `#ticket=` kommen daraus) und
+   Titelbild; was sonst noch von Hand nötig ist, steht in `docs/tabletop/KONZEPT.md` §12.5 Schritt 6.
 4. Tests: Regeln direkt auf `Room` (am Ende `check_game(GAME)`), Browser-Test, Start über den Hub; in
    `.github/workflows/tests.yml` eintragen. Die Pflicht-Prüfung (`test_conformance.py`) nimmt das Spiel automatisch mit.

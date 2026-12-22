@@ -19,8 +19,20 @@ PartyHub ist eine integrierte Spieleabend-Plattform, die mehrere Open-Source Mul
 | **gtp-client** | React / Vite / Tailwind | `8088` | Guess The Price - Frontend (EUR-Preise) |
 | **gtp-server** | Express / Prisma (SQLite) / WS | `3005` | Guess The Price - Backend & WebSocket Engine, Produktkatalog wird bei jedem Start neu geseedet |
 | **monopoly** | Python / FastAPI / Three.js | `8090` | Monopoly 3D |
-| **mensch** | Python / FastAPI / Three.js | `8095` | Mensch ärgere dich nicht (3D-Spieltisch) |
+| **games-server** | Python / FastAPI / Three.js | `8095` | Gemeinsamer Server für alle eigenen Spiele mit `game.json` (Mensch, Schach, Mau-Mau, …) |
 | *(caddy)* | Caddy 2 | `80`, `443` | *Optional:* SSL Reverse-Proxy für No-IP Domain |
+
+
+### Viele Partys gleichzeitig (Skalierung)
+
+| Variable | Standard | Wofür |
+| :--- | :--- | :--- |
+| `GAMES_WORKERS` | `1` | Prozesse des gemeinsamen Spieleservers (1–8). Jeder Raum gehört fest zu einem Prozess. Im Compose-Stack gilt der Wert aus `.env` für `partyhub` und `games-server`; beide müssen gleich sein. |
+| `TREFFEN_MAX_ROOMS` | `500` | Höchstzahl gleichzeitig offener Räume im Hub (`party-server`). |
+
+Gemessen auf einem schnellen Desktop-Kern, alle bewegen ständig die Maus: 96 Tische mit 384 Leuten brauchen rund 37 %
+eines Kerns, 384 Tische mit 1536 Leuten auf 4 Prozessen je rund 45–52 %. Mit Zügen und Computergegnern ist es mehr.
+Erhöhen lohnt sich, wenn ein Prozess dauerhaft über etwa 60 % liegt; mehr Prozesse als Kerne bringen nichts.
 
 ---
 
@@ -127,6 +139,6 @@ docker compose down
 ## 6. Wichtige Datei-Referenzen im Bundle
 
 - `docker-compose.yml`: Zentrale Definition aller Container, Netzwerke und Volumes.
-- `party-hub/app.js`: Client-Logik des Hubs mit Raumcodes (`?room=...`), synchronem Countdown und Einbettung.
+- `party-hub/js/`: Client-Logik des Hubs mit Raumcodes (`?room=...`), synchronem Countdown und Einbettung.
 - `games/guess-the-price/apps/server/src/seed/seed.data.ts`: Produktkatalog für das Preisschätz-Spiel (kann jederzeit um weitere Artikel erweitert werden).
 - `Caddyfile`: Konfiguration des SSL-Proxies für No-IP.

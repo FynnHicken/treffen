@@ -82,7 +82,8 @@ def tray(prefix: str, count: int, x: float, z: float, cols: int = 2, spacing: fl
 
 
 def seat_point(seat: int, seats: int, dist: float, angles: Optional[List[float]] = None) -> Tuple[float, float]:
-    """Punkt vor einem Platz (für Ablagen „beim Spieler“). Gleiche Winkel wie am Tisch (Variant.seat_angles)."""
+    """Punkt vor einem Platz (für Ablagen „beim Spieler“). Rechnet auf einem Kreis; am Tisch besser
+    `seating(…).at(platz, abstand_zur_kante)` (Engine 2.10) – das folgt der Tischform."""
     a = math.radians(angles[seat] if angles else seat * 360 / seats)
     return round(-math.sin(a) * dist, 4), round(math.cos(a) * dist, 4)
 

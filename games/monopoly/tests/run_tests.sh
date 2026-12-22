@@ -32,11 +32,29 @@ run_inproc_test() {  # $1 = Testdatei; läuft im Prozess gegen den Server-Code (
 
 what=${1:-all}
 rc=0
-[[ $what == all || $what == rules  ]] && { run_ws_test test_rules_ws.py  || rc=1; }
-[[ $what == all || $what == auth   ]] && { run_ws_test test_auth_ws.py test-ticket-secret || rc=1; }
-[[ $what == all || $what == driver ]] && { run_ws_test test_driver_ws.py || rc=1; }
-[[ $what == all || $what == persist ]] && { run_inproc_test test_persistence_ws.py || rc=1; }
-[[ $what == all || $what == settings ]] && { run_inproc_test test_settings.py   || rc=1; }
-[[ $what == all || $what == sim    ]] && { run_inproc_test test_bot_ai_sim.py || rc=1; }
+one() {
+    case $1 in
+        rules)    run_ws_test test_rules_ws.py ;;
+        auth)     run_ws_test test_auth_ws.py test-ticket-secret ;;
+        driver)   run_ws_test test_driver_ws.py ;;
+        persist)  run_inproc_test test_persistence_ws.py ;;
+        settings) run_inproc_test test_settings.py ;;
+        sim)      run_inproc_test test_bot_ai_sim.py ;;
+        *)        echo "Unbekannt: $1 (rules|auth|driver|persist|settings|sim)"; return 2 ;;
+    esac
+}
+if [[ $what == all ]]; then
+    # Jede Datei hat ihren eigenen Container, deshalb drei zugleich; Ausgabe am Stück, wenn eine fertig ist
+    out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
+    all=(driver sim rules auth persist settings)
+    for t in "${all[@]}"; do
+        while (( $(jobs -rp | wc -l) >= 3 )); do wait -n || true; done
+        { one "$t" >"$out/$t.log" 2>&1 && touch "$out/$t.ok"; cat "$out/$t.log"; } &
+    done
+    wait
+    for t in "${all[@]}"; do [[ -f $out/$t.ok ]] || { rc=1; echo "❌ $t"; }; done
+else
+    one "$what" || rc=1
+fi
 echo; [[ $rc == 0 ]] && echo "✅ Alle Testdateien bestanden." || echo "❌ Mindestens eine Testdatei ist fehlgeschlagen."
 exit $rc

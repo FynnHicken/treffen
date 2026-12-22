@@ -1,0 +1,13 @@
+{
+  "id": "schach",
+  "server": "tabletop",
+  "title": "Schach",
+  "icon": "♟️",
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "minutes": 20,
+  "spectators": true,
+  "order": 110,
+  "desc": "Am 3D-Spieltisch aus Holz: Figuren greifen und setzen. Klassisch zu zweit oder gegen Stockfish (5 Stufen) – oder zu viert als Teamschach, Tandem mit zwei Brettern oder Vierschach auf dem Kreuzbrett.",
+  "cover": "assets/cover_schach.jpg"
+}

@@ -62,6 +62,11 @@ class C:
         await s.ws.close()
 
 
+def pointers(c, frm):
+    """Zeiger eines Mitglieds, wie sie bei c ankamen (gebündelt: PRESENCE_BATCH {p: {id: Zeiger}})."""
+    return [m["p"][frm] for m in c.msgs if m["type"] == "PRESENCE_BATCH" and frm in m["p"]]
+
+
 def apply(state, ev):
     """Gleiche Logik wie der Client (packages/tabletop/src/net/state.ts)."""
     t = ev["type"]
@@ -131,21 +136,27 @@ async def main():
     a.msgs.clear()
     await b.send(action="PRESENCE", p={"x": 1.5, "z": -2.25, "down": True, "hold": "piece-3"})
     await settle()
-    pres = [m for m in a.msgs if m["type"] == "PRESENCE" and m["from"] == "bob"]
-    ok(pres and pres[-1]["p"] == {"x": 1.5, "z": -2.25, "down": True, "hold": "piece-3"}, "Zeiger wird weitergeleitet")
-    ok(not any(m["type"] == "PRESENCE" and m["from"] == "bob" for m in b.msgs), "…aber nicht an den Absender zurück")
+    pres = pointers(a, "bob")
+    ok(pres and pres[-1] == {"x": 1.5, "z": -2.25, "down": True, "hold": "piece-3"}, "Zeiger wird weitergeleitet")
+    ok(not pointers(b, "bob"), "…aber nicht an den Absender zurück, wenn sich sonst niemand bewegt")
+    a.msgs.clear()
+    await b.send(action="PRESENCE", p={"x": 1, "z": 1})
+    await h.send(action="PRESENCE", p={"x": 2, "z": 2})
+    await settle()
+    batches = [m["p"] for m in a.msgs if m["type"] == "PRESENCE_BATCH"]
+    ok(len(batches) == 1 and set(batches[0]) == {"bob", "hubhost"}, f"Zwei Zeiger kommen in einer Nachricht: {batches}")
     a.msgs.clear()
     for bad in ({"x": "a", "z": 1}, {"x": 1e9, "z": 0}, {"x": float("nan"), "z": 0}, "kaputt", {"x": 1, "z": 1, "hold": "<img>"}):
         await b.send(action="PRESENCE", p=bad)
     await settle()
-    got = [m["p"] for m in a.msgs if m["type"] == "PRESENCE"]
+    got = pointers(a, "bob")
     ok(got == [{"x": 1.0, "z": 1.0, "down": False}], f"Ungültige Zeigerdaten verworfen/bereinigt: {got}")
     a.msgs.clear()
     for i in range(200):
         await b.send(action="PRESENCE", p={"x": 0, "z": i / 100})
     await settle(0.5)
-    n = sum(1 for m in a.msgs if m["type"] == "PRESENCE")
-    ok(n <= 40, f"Präsenz gedrosselt (200 gesendet, {n} weitergeleitet)")
+    n = len(pointers(a, "bob"))
+    ok(1 <= n <= 8, f"Präsenz gedrosselt (200 gesendet, {n} weitergeleitet)")
     ok(not a.gap and not b.gap, "Ereignisnummern lückenlos")
 
     print("== Identität & Reconnect ==")
@@ -160,6 +171,7 @@ async def main():
         ok(True, "bot_-ID abgelehnt")
     await b.close()
     await settle(0.4)
+    ok(pointers(a, "bob")[-1] is None, "Getrennt: Zeiger verschwindet")
     ok(a.member("bob")["connected"] is False and a.member("bob")["seat"] == 1, "Getrennt: Platz bleibt reserviert")
     b2 = await C("T1", "bob").open()
     await settle()

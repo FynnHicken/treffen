@@ -91,7 +91,9 @@ async def main():
                 await until(anna, f"{T}.client.state.pieces['{again['piece']}'].field === 'pile'")
             else:
                 await anna.click("#acts button")
-        if await until(anna, f"{T}.client.state.play.phase === 'wish'", 2):
+        # steht im selben Zustand wie die gelegte Karte – direkt lesen statt kurz warten (das verpasst man auf langsamen Rechnern)
+        if await anna.evaluate(f"{T}.client.state.play.phase === 'wish'"):
+            await until(anna, "document.querySelectorAll('#acts button').length === 4")
             ok(await anna.evaluate("document.querySelectorAll('#acts button').length === 4"), "Bube: vier Farb-Knöpfe")
             await anna.click("#acts button")
         # durch: Ben ist dran – oder Anna nochmal, weil sie eine 8 gelegt hat (zu zweit setzt Ben dann aus)

@@ -2,6 +2,7 @@ import http from 'http';
 import os from 'os';
 import crypto from 'crypto';
 import { WebSocketServer, WebSocket } from 'ws';
+import { createGameRegistry } from './games.js';
 import { checkForUpdate, setActiveChannel, triggerWebhookUpdate, verifyUpdateAuth } from './updater.js';
 import {
     createAuthStore,
@@ -17,7 +18,7 @@ const PORT = parseInt(process.env.PORT || '3001', 10);
 
 const SOLO_ROOM_TTL_MS = 300000; // 5 minutes for unused rooms with <= 1 player
 const MAX_WS_PAYLOAD = 64 * 1024; // 64 KiB – reicht für 32-KB-Avatar + JSON, verhindert 100-MiB-DoS
-const MAX_ROOMS = 200;
+const MAX_ROOMS = Number(process.env.TREFFEN_MAX_ROOMS) || 500;
 const MAX_PLAYERS_PER_ROOM = 32;
 const MAX_GAME_SETTINGS_BYTES = 4096;
 const WS_PING_INTERVAL_MS = 30000;
@@ -65,7 +66,7 @@ function sanitizeProfile(user) {
 }
 
 // Raum-Einstellungen, die nur der Host ändert. Neue Einstellung = ein Eintrag hier
-// (+ Text im Hub unter HUB_SETTING_LABELS in party-hub/app.js). Nur boolesche Schalter.
+// (+ Text im Hub unter HUB_SETTING_LABELS in party-hub/js/settings.js). Nur boolesche Schalter.
 const HUB_SETTINGS_SCHEMA = {
     anyoneCanVote: { default: false }   // false = nur der Host startet/beendet Abstimmungen
 };
@@ -73,7 +74,10 @@ function defaultHubSettings() {
     return Object.fromEntries(Object.entries(HUB_SETTINGS_SCHEMA).map(([k, v]) => [k, v.default]));
 }
 
-const KNOWN_GAME_IDS = ['skribbol_v2', 'skribbol', 'uno', 'codenames', 'price_guess', 'monopoly', 'mensch', 'schach', 'maumau', 'meme', 'monopoly2', 'aale', 'cs2'];
+// Spiel-IDs: feste Liste + Liste des gemeinsamen Spieleserver (games/*/game.json), siehe games.js
+const gameRegistry = createGameRegistry({ url: process.env.GAMES_CATALOG_URL || '' });
+gameRegistry.start();
+const isKnownGame = (id) => gameRegistry.isKnown(id);
 const HISTORY_LIMIT = 12; // so viele gestartete Spiele merkt sich ein Raum („Heute gespielt“)
 
 class Room {
@@ -82,7 +86,7 @@ class Room {
         this.players = new Map(); // id -> player object
         this.sockets = new Map(); // id -> WebSocket
         this.socketToPlayerId = new Map(); // ws -> playerId
-        this.votes = Object.fromEntries(KNOWN_GAME_IDS.map(id => [id, 0]));
+        this.votes = Object.fromEntries(gameRegistry.ids().map(id => [id, 0]));
         this.hubSettings = defaultHubSettings();
         this.userVotes = new Map(); // playerId -> gameId
         this.isVotingActive = false;
@@ -268,7 +272,7 @@ class Room {
     }
 
     recalcVotes() {
-        const counts = Object.fromEntries(KNOWN_GAME_IDS.map(id => [id, 0]));
+        const counts = Object.fromEntries(gameRegistry.ids().map(id => [id, 0]));
         for (const gameId of this.userVotes.values()) {
             if (counts[gameId] !== undefined) {
                 counts[gameId]++;
@@ -278,7 +282,7 @@ class Room {
     }
 
     castVote(playerId, gameId) {
-        if (!this.isVotingActive || !KNOWN_GAME_IDS.includes(gameId)) return;
+        if (!this.isVotingActive || !isKnownGame(gameId)) return;
         const current = this.userVotes.get(playerId);
         if (current === gameId) {
             this.userVotes.delete(playerId);
@@ -354,7 +358,7 @@ class Room {
         const now = Date.now();
         this.broadcastPersonal({
             type: "ROSTER_SYNC",
-            players: playerList,
+            players: playerList.map(p => publicPlayer(this.code, p)),
             hostId: this.hostId,
             isVotingActive: this.isVotingActive,
             votes: this.votes,
@@ -438,7 +442,40 @@ setInterval(() => {
 // Die Spiele kennen die Spieler-ID aus dem Ticket und brauchen nur ein <img>; die Bilddaten
 // laufen so nicht durch ihre eigenen Protokolle. Gesicht und Farbe sind beim Beitritt geprüft
 // (sanitizeProfile), das SVG wird über <img> geladen (keine Skripte) und hat zusätzlich eine strenge CSP.
-const AVATAR_PATH_RE = /^\/(?:party-ws\/)?avatar\/([A-Za-z0-9_-]{1,32})\/([A-Za-z0-9_-]{1,64})\.(svg|json)$/;
+// .face ist nur das Gesicht als Bilddatei, für den Hub selbst: Raumliste und Roster nennen die Adresse (publicAvatar)
+// statt der Bilddaten. Sonst ginge jedes Gesicht (bis 32 KB) bei jeder Änderung an alle und alle 3 s in die Raumliste.
+const AVATAR_PATH_RE = /^\/(?:party-ws\/)?avatar\/([A-Za-z0-9_-]{1,32})\/([A-Za-z0-9_-]{1,64})\.(svg|json|face)$/;
+const AVATAR_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+function publicAvatar(code, player) {
+    const avatar = player.avatar || '';
+    if (!AVATAR_DATA_URL_RE.test(avatar) || !AVATAR_ID_RE.test(player.id)) return avatar;
+    if (player.avatarHashOf !== avatar) {
+        player.avatarHashOf = avatar;
+        player.avatarHash = crypto.createHash('sha1').update(avatar).digest('base64url').slice(0, 12);
+    }
+    return `/party-ws/avatar/${code}/${player.id}.face?v=${player.avatarHash}`;
+}
+function publicPlayer(code, player) {
+    const { avatarHash, avatarHashOf, ...rest } = player;
+    return { ...rest, avatar: publicAvatar(code, player) };
+}
+function serveFace(req, res, player) {
+    const m = /^data:(image\/(?:png|webp));base64,(.+)$/.exec(player.avatar || '');
+    if (!m) {
+        res.writeHead(404, { 'Cache-Control': 'no-store' });
+        res.end();
+        return;
+    }
+    res.writeHead(200, {
+        'Content-Type': m[1],
+        // neues Gesicht = neue Adresse (?v=…), deshalb lange haltbar
+        'Cache-Control': 'public, max-age=86400, immutable',
+        'Content-Security-Policy': "default-src 'none'",
+        'X-Content-Type-Options': 'nosniff',
+        'Cross-Origin-Resource-Policy': 'same-origin'
+    });
+    res.end(req.method === 'HEAD' ? undefined : Buffer.from(m[2], 'base64'));
+}
 const DEFAULT_FACE_SVG = '<g transform="translate(22, 11) scale(0.56)"><circle cx="35" cy="42" r="7" fill="#111827"/>' +
     '<circle cx="65" cy="42" r="7" fill="#111827"/><circle cx="37" cy="40" r="2.2" fill="#fff"/>' +
     '<circle cx="67" cy="40" r="2.2" fill="#fff"/><path d="M33,62 Q50,76 67,62" fill="none" stroke="#111827" ' +
@@ -464,6 +501,10 @@ function serveAvatar(req, res, pathname) {
     if (!player) {
         res.writeHead(404, { 'Cache-Control': 'no-store' });
         res.end();
+        return true;
+    }
+    if (m[3] === 'face') {
+        serveFace(req, res, player);
         return true;
     }
     const asJson = m[3] === 'json';
@@ -812,10 +853,10 @@ const server = http.createServer(async (req, res) => {
                     activeRooms.push({
                         code: code,
                         hostName: host ? host.name : 'Host',
-                        hostAvatar: host ? host.avatar : '',
+                        hostAvatar: host ? publicAvatar(code, host) : '',
                         hostColor: host ? host.color : '#6366f1',
                         playerCount: playerList.length,
-                        players: playerList.map(p => ({ name: p.name, avatar: p.avatar, color: p.color })),
+                        players: playerList.map(p => ({ name: p.name, avatar: publicAvatar(code, p), color: p.color })),
                         activeGame: room.activeGame ? room.activeGame.gameId : null,
                         expiresAt: room.expiresAt,
                         remainingMs: room.expiresAt ? Math.max(0, room.expiresAt - now) : null,
@@ -931,7 +972,7 @@ wss.on('connection', (ws, req) => {
                         console.warn(`[Room ${room.code}] Non-host tried to open game modal.`);
                         break;
                     }
-                    if (!KNOWN_GAME_IDS.includes(data.gameId)) break;
+                    if (!isKnownGame(data.gameId)) break;
                     const lobbyId = (typeof data.lobbyId === 'string' && LOBBY_ID_RE.test(data.lobbyId)) ? data.lobbyId : null;
                     room.activeModalGameId = data.gameId;
                     if (lobbyId) {
@@ -961,7 +1002,7 @@ wss.on('connection', (ws, req) => {
                         console.warn(`[Room ${room.code}] Non-host tried to update game settings.`);
                         break;
                     }
-                    if (!KNOWN_GAME_IDS.includes(data.gameId)) break;
+                    if (!isKnownGame(data.gameId)) break;
                     if (!data.settings || typeof data.settings !== 'object' || Array.isArray(data.settings)) break;
                     const serialized = JSON.stringify(data.settings);
                     if (serialized.length > MAX_GAME_SETTINGS_BYTES) break;
@@ -1009,7 +1050,7 @@ wss.on('connection', (ws, req) => {
                         console.warn(`[Room ${room.code}] Non-host tried to launch game.`);
                         break;
                     }
-                    if (!KNOWN_GAME_IDS.includes(data.gameId)) break;
+                    if (!isKnownGame(data.gameId)) break;
                     const lobbyId = (typeof data.lobbyId === "string" && LOBBY_ID_RE.test(data.lobbyId)) ? data.lobbyId : null;
                     room.activeGame = { gameId: data.gameId, lobbyId };
                     room.history.push({ gameId: data.gameId, startedAt: Date.now() });
@@ -1068,7 +1109,7 @@ wss.on('connection', (ws, req) => {
                 }
 
                 case 'SLOT_SPIN_START': {
-                    if (room.isSenderHost(ws) && KNOWN_GAME_IDS.includes(data.winningGameId)) {
+                    if (room.isSenderHost(ws) && isKnownGame(data.winningGameId)) {
                         room.broadcast({
                             type: 'SLOT_SPIN_START',
                             winningGameId: data.winningGameId,
