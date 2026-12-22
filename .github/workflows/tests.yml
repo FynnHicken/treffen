@@ -51,7 +51,7 @@ jobs:
             STOCKFISH_PATH=/tmp/stockfish/stockfish SCHACH_REQUIRE_STOCKFISH=1 python -I /w/games/schach/tests/test_rules.py'
 
   browser:
-    name: Im Browser – ${{ matrix.spiel }} (${{ matrix.test }})
+    name: Im Browser – ${{ matrix.spiel }} (${{ matrix.test }}${{ matrix.args && ' ' }}${{ matrix.args }})
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -68,9 +68,12 @@ jobs:
           - { spiel: maumau, test: maumau_smoke, tempo: 5, server: server/main.py }
           - { spiel: monopoly2, test: monopoly_smoke, tempo: 1, server: tests/ui/fixed_server.py }
           - { spiel: aale, test: aale_smoke, tempo: 5, server: server/main.py }
+          - { spiel: monopoly, test: walkthrough, tempo: 1, server: server/main.py, args: desktop --check }
+          - { spiel: monopoly, test: walkthrough, tempo: 1, server: server/main.py, args: handy --check }
     env:
       SPIEL: ${{ matrix.spiel }}
       TEST: ${{ matrix.test }}
+      ARGS: ${{ matrix.args }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -81,7 +84,8 @@ jobs:
           node-version: '22'
       - name: Vorbereiten (Server-Pakete, Client, Browser)
         run: |
-          pip install -q -r packages/tabletop-server/requirements.txt
+          # Monopoly 3D hat eine eigene Paketliste, alle anderen die der Engine
+          if [ -f "games/$SPIEL/requirements.txt" ]; then pip install -q -r "games/$SPIEL/requirements.txt"; else pip install -q -r packages/tabletop-server/requirements.txt; fi
           (cd "games/$SPIEL/client" && npm ci --silent --no-audit --no-fund && npm run build --silent)
           docker build -q -t treffen-ui-test -f games/monopoly/tests/ui/Containerfile games/monopoly/tests/ui
       - name: Stockfish
@@ -97,15 +101,15 @@ jobs:
           SERVER: ${{ matrix.server }}
         run: |
           mkdir -p /tmp/aus
-          (cd /tmp && python -u "$GITHUB_WORKSPACE/games/$SPIEL/$SERVER" > /tmp/aus/server.log 2>&1 &)
-          for i in $(seq 1 30); do curl -sf "http://127.0.0.1:$PORT/api/health" >/dev/null && break; sleep 1; done
+          (cd /tmp && MONOPOLY_DB="" python -u "$GITHUB_WORKSPACE/games/$SPIEL/$SERVER" > /tmp/aus/server.log 2>&1 &)
+          for i in $(seq 1 30); do curl -sf "http://127.0.0.1:$PORT/" >/dev/null && break; sleep 1; done
           docker run --rm --network=host -v "$PWD/games/$SPIEL":/work:ro -v /tmp/aus:/shots -w /work treffen-ui-test \
-            python -u "tests/ui/$TEST.py" "http://127.0.0.1:$PORT" /shots
+            python -u "tests/ui/$TEST.py" "http://127.0.0.1:$PORT" /shots $ARGS
       - name: Screenshots und Log hochladen
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: browser-${{ matrix.spiel }}-${{ matrix.test }}
+          name: browser-${{ matrix.spiel }}-${{ matrix.test }}-${{ strategy.job-index }}
           path: /tmp/aus
           if-no-files-found: ignore
 
@@ -130,6 +134,7 @@ jobs:
           docker build -q -t treffen-ui-test -f games/monopoly/tests/ui/Containerfile games/monopoly/tests/ui
           for u in api/games cs2/healthz price-guess-api/category price-guess/ skribbl/ monopoly/; do
             for i in $(seq 1 90); do curl -sf "http://127.0.0.1:8000/$u" >/dev/null && break; sleep 1; done
+            curl -sf "http://127.0.0.1:8000/$u" >/dev/null || { echo "::error::/$u antwortet nicht"; exit 1; }
           done
       - name: Alle Hub-Tests
         run: |
@@ -141,10 +146,6 @@ jobs:
             echo "::endgroup::"
           done
           exit $fehler
-      - name: Monopoly 3D im Browser
-        run: |
-          docker run --rm --network=host -v "$PWD/games/monopoly":/work:ro -v /tmp/shots:/shots -w /work treffen-ui-test \
-            python -u tests/ui/walkthrough.py http://127.0.0.1:8000/monopoly /shots desktop,handy --check
       - name: Screenshots hochladen
         if: always()
         uses: actions/upload-artifact@v5

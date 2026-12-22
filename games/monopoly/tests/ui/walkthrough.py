@@ -71,13 +71,14 @@ async def settle(page, timeout_s=25):
         await page.wait_for_timeout(500)
 
 
-async def click_free(page, selector, tries=12):
+async def click_free(page, selector, tries=6):
     """Klicken, auch wenn kurz vorher noch ein Pflicht-Fenster aufgeht (z. B. Steuer nach der Figurenanimation):
-    vor jedem Versuch aufräumen, dann erneut probieren."""
+    vor jedem Versuch aufräumen, dann erneut probieren. 10 s je Versuch: Ohne Grafikkarte (CI) braucht ein Bild lange,
+    und so lange wartet auch der Klick."""
     for i in range(tries):
         await page.evaluate(SETTLE_JS)
         try:
-            await page.click(selector, timeout=3000)
+            await page.click(selector, timeout=10000)
             return
         except Exception:
             if i == tries - 1:
