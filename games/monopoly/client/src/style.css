@@ -110,6 +110,14 @@ html, body {
     text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
 }
 
+/* Im Hub stehen Spielname und Raumcode schon in der Leiste darüber */
+.im-hub .brand-badge,
+.im-hub #btn-copy-link,
+.im-hub #lobby-room-chip,
+.im-hub #btn-switch-room {
+    display: none !important;
+}
+
 .room-chip {
     display: flex;
     align-items: center;

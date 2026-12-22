@@ -11,9 +11,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Treffen">
     <link rel="apple-touch-icon" href="assets/logo.jpg">
-    <link rel="stylesheet" href="styles.css?v=4">
+    <link rel="stylesheet" href="styles.css?v=5">
     <link rel="stylesheet" href="themes.css?v=3">
-    <link rel="stylesheet" href="hub.css?v=7">
+    <link rel="stylesheet" href="hub.css?v=8">
     <link rel="stylesheet" href="fonts/fonts.css?v=1">
 </head>
 <body>
@@ -56,9 +56,9 @@
                 <span class="hud-status-dot"></span>
                 <span class="hud-status" id="hudStatus"></span>
             </div>
-            <div class="hud-right">
-                <span class="hud-room">Code: <strong id="hudRoomCode">------</strong></span>
-            </div>
+            <button type="button" class="hud-room" title="Einladungslink kopieren" onclick="copyShareUrl()">
+                <span class="hud-room-label">Code:</span> <strong id="hudRoomCode">------</strong>
+            </button>
             <button type="button" class="hud-btn hud-fullscreen-btn" id="gameFullscreenBtn" data-fullscreen-btn title="Vollbild umschalten" aria-label="Vollbild umschalten" onclick="toggleTreffenFullscreen()">
                 <svg class="fs-icon-enter" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
                 <svg class="fs-icon-exit" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none;"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
@@ -612,12 +612,12 @@
     <script src="js/profile.js?v=2"></script>
     <script src="js/messages.js?v=2"></script>
     <script src="js/start.js?v=2"></script>
-    <script src="js/launch.js?v=2"></script>
+    <script src="js/launch.js?v=3"></script>
     <script src="js/voting.js?v=2"></script>
     <script src="js/slot-machine.js?v=2"></script>
     <script src="js/share.js?v=2"></script>
-    <script src="js/fullscreen.js?v=2"></script>
+    <script src="js/fullscreen.js?v=3"></script>
     <script src="js/account.js?v=2"></script>
-    <script src="tiles.js?v=2"></script>
+    <script src="tiles.js?v=3"></script>
 </body>
 </html>

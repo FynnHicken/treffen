@@ -98,6 +98,8 @@ function shell(o: TableAppOptions): void {
     const hint = escapeHtml(o.hint ?? 'Figur greifen und aufs Feld setzen – oder antippen, dann Ziel antippen · Ziehen: drehen · Doppeltipp: zurück');
     const start = escapeHtml(o.texts?.start ?? 'Spiel');
     document.title = o.title;
+    // Im Hub stehen Spielname und Raumcode schon in der Leiste darüber (app.css)
+    document.documentElement.classList.toggle('im-hub', window.parent !== window);
     const div = document.createElement('div');
     div.innerHTML = `
     <div id="table"></div>
@@ -110,6 +112,7 @@ function shell(o: TableAppOptions): void {
     <div class="top-center">
         <div class="status" id="status" hidden></div>
         <div class="acts" id="acts" hidden></div>
+        <div class="offline" id="offline" role="status" hidden>Verbindung weg – verbinde neu …</div>
         <div class="toast" id="toast" hidden></div>
         <button class="start-btn" id="start-btn" hidden>▶ ${start} starten</button>
     </div>
@@ -259,7 +262,14 @@ export async function startTable(o: TableAppOptions): Promise<TableApp> {
     document.getElementById('roll-btn')!.addEventListener('click', () => { if (client.canRoll) dice?.throwDice(0.6); });
 
     const dot = document.getElementById('conn-dot')!;
-    client.onConnection(ok => dot.classList.toggle('ok', ok));
+    const offline = document.getElementById('offline')!;
+    let offlineTimer: ReturnType<typeof setTimeout> | undefined;
+    client.onConnection(ok => {
+        dot.classList.toggle('ok', ok);
+        clearTimeout(offlineTimer);
+        if (ok) offline.hidden = true;
+        else offlineTimer = setTimeout(() => { offline.hidden = false; }, 2500);    // kurze Aussetzer nicht melden
+    });
     setTimeout(() => document.getElementById('hint')?.classList.add('fade'), 6000);
 
     app = {

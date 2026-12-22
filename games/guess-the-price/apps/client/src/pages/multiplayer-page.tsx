@@ -12,7 +12,7 @@ import { useMpStore } from '@/stores/mp-store';
 import { useMultiplayerConnection } from '@/hooks/use-multiplayer-connection';
 import { useMultiplayerSession } from '@/hooks/use-multiplayer-session';
 import { Navigate, useParams } from 'react-router-dom';
-import { hub, hubSessionId } from '@/lib/hub';
+import { embedded, hub, hubSessionId } from '@/lib/hub';
 import { useVolatileMpStore } from '@/stores/mp-volatile-store';
 import { WaitingForResultsCard } from '@/components/multiplayer/waiting-for-results-card';
 import { RoundResultsCard } from '@/components/multiplayer/round-results-card';
@@ -63,7 +63,7 @@ export const MultiplayerPage = () => {
 		<div>
 			<div className={`mb-8 flex justify-between items-start md:items-end gap-4 ${hub ? 'hidden md:flex' : ''}`}>
 				<div>
-					<h1 className='font-semibold text-3xl'>{hub ? 'Guess The Price' : 'Mehrspieler'}</h1>
+					{!embedded && <h1 className='font-semibold text-3xl'>{hub ? 'Guess The Price' : 'Mehrspieler'}</h1>}
 					<p className='text-zinc-600 dark:text-zinc-400'>
 						Alle sehen dasselbe Produkt und schätzen den Preis. Wer am nächsten dran ist, bekommt die meisten Punkte.
 					</p>

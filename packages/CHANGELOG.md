@@ -25,6 +25,12 @@ Engine – es gibt keine „alten Stände“ einzelner Spiele, solange die CI gr
 
 ---
 
+## 2.12.0 – 2026-12-22
+
+- **Freier Blick im Hub:** Läuft der Tisch im Fenster des Hubs, zeigt er Raumcode und Spielname nicht noch einmal – beides
+  steht in der Leiste darüber. Die Statuszeile rückt nach oben. Direkt geöffnet bleibt alles wie bisher.
+- **Hinweis bei Verbindungsabbruch:** „Verbindung weg – verbinde neu …“ nach 2,5 Sekunden (vorher nur ein roter Punkt).
+
 ## 2.11.0 – 2026-12-22
 
 Mehr Tische pro Prozessorkern (Messwerte: Issue #6). Spiele müssen nichts ändern.

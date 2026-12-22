@@ -257,9 +257,6 @@ function startGameView(game) {
 
     hudIcon.innerText = game.icon;
     hudTitle.innerText = game.title;
-    const hudStatus = document.getElementById("hudStatus");
-    if (hudStatus) hudStatus.innerText = `${partyState.players.length} im Raum`;
-
     if (game.embedUrl) {
         iframe.src = getGameUrl(game);
     } else {

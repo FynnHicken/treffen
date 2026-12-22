@@ -874,10 +874,6 @@ body::before {
         display: none;
     }
 
-    .hud-right {
-        display: none;
-    }
-
     /* Modals & Ready Check on Mobile */
     .modal-card {
         width: calc(100vw - 24px);
