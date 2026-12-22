@@ -757,7 +757,7 @@ import { loadIdentity, GameSocket, escapeHtml } from '@treffen/boardgame-kit';
     function showRoomLobbyStep() {
         stopOpenRoomsPolling();
         const titleEl = document.getElementById('lobby-modal-title');
-        if (titleEl) titleEl.textContent = 'Monopoly Spiellobby';
+        if (titleEl) titleEl.textContent = window.parent !== window ? 'Spiellobby' : 'Monopoly Spiellobby';
 
         const chipEl = document.getElementById('lobby-room-chip');
         if (chipEl) chipEl.style.display = 'inline-flex';

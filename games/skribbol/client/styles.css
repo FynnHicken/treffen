@@ -54,6 +54,8 @@ html, body {
 }
 .brand-title { font-weight: 900; font-size: 1.15rem; letter-spacing: -0.3px; color: var(--ink); }
 .brand-sub { font-size: 0.76rem; color: var(--muted); font-weight: 600; }
+/* Im Hub stehen Spielname und Raumcode schon in der Leiste darüber */
+.im-hub .brand, .im-hub .solo-tip { display: none; }
 
 .topbar-center { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .phase-pill {

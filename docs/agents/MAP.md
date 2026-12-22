@@ -16,7 +16,7 @@ Funktions-/Variablennamen – mit `grep -n` finden statt Dateien ganz zu lesen.
   `wss.on('connection')`. Updater `party-server/updater.js` (Fynns Bereich: Kanäle `stable` = FynnHicken/main,
   `upstream` = dieses Repo).
 - **Nginx** `party-hub/nginx.conf` + gemeinsame Routen `party-hub/nginx-locations.conf` – auch fürs Komplett-Image (dort setzt `Dockerfile.fly` 127.0.0.1 statt der Dienstnamen ein). Alles ohne eigene Regel geht an den Spieleserver (`@spiele`), der Prozess hängt vom Raumcode ab (`16-treffen-workers.sh`).
-- **Tests** `party-server/test/server.test.mjs`, Browser `party-hub/tests/browser_smoke.py`, `<spiel>_via_hub.py`.
+- **Tests** `party-server/test/server.test.mjs`, Browser `party-hub/tests/browser_smoke.py`, `spielleiste.py` (Leiste über dem Spiel, Vollbild), `<spiel>_via_hub.py`.
 
 ## Spieltisch-Engine (`packages/tabletop*`)
 - **Server** `packages/tabletop-server/tabletop_server/`: `app.py` (FastAPI, `create_app`), `rooms.py` (`GameDef`, `Variant`,
@@ -47,6 +47,7 @@ Vorlage `games/dame/` kopieren (kein eigener Client-Code nötig), Details `KONZE
 das Spiel. Titelbild `party-hub/assets/cover_<spiel>.jpg` (aus dem echten Tisch: `games/maumau/tests/ui/make_cover.py`).
 Mehr ist nicht nötig: Build (`games-server/build-games.sh`), nginx und Komplett-Image nehmen jeden Ordner mit `game.json`.
 Test `party-hub/tests/<spiel>_via_hub.py` (der große CI-Lauf nimmt ihn von selbst). `games-server/tests/test_catalog.py` prüft Liste und Laden.
+Im Hub (`window.parent !== window` → Klasse `im-hub`) zeigt ein Spiel Name und Raumcode nicht selbst, beides steht in der Leiste; der Spieltisch macht das von allein.
 
 ## Aale und Rolltreppen (Leiterspiel am Spieltisch, im Hub)
 `games/aale/` – `server/layout.py` (10×10-Brett, Lage der Rolltreppen und Aale), `server/rules.py`, Client `src/board.ts` (gemaltes Brett).

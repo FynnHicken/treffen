@@ -451,6 +451,42 @@ button { font-family: inherit; }
 [data-theme="cyber-arcade"] .hud-status-dot { background: var(--hub-green); border: 0; box-shadow: 0 0 8px var(--hub-green); }
 [data-theme="cyber-arcade"] .hud-status, [data-theme="cyber-arcade"] .hud-room { font-family: var(--hub-display); letter-spacing: 1px; font-size: 13px; }
 [data-theme="cyber-arcade"] .hud-room strong { background: none; border: 0; color: var(--hub-cyan); padding: 0; letter-spacing: 2px; }
+.hud-room { background: none; border: 0; padding: 8px 6px; cursor: pointer; white-space: nowrap; }
+.hud-room:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.hud-center { min-width: 0; }
+.hud-game-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 768px) {
+    .game-hud { gap: 8px; }
+    .hud-btn.back-to-hub, .hud-status-dot { flex-shrink: 0; }
+    .hud-btn.back-to-hub { white-space: nowrap; }
+    .hud-room-label, .hud-game-icon { display: none; }
+    .hud-fullscreen-btn { margin-left: 0; }
+}
+@media (max-width: 480px) {
+    .hud-status-dot { display: none; }
+    [data-theme="cyber-arcade"] .hud-btn.back-to-hub { font-size: 13px; letter-spacing: 0; padding: 4px 8px; }
+    [data-theme="cyber-arcade"] .hud-game-title { font-size: 15px; }
+    [data-theme="cyber-arcade"] .hud-room strong { letter-spacing: 1px; }
+}
+/* Der Hub liegt hinter dem Spiel – sein Scrollbalken soll dann nicht zu sehen sein */
+html:has(.active-game-overlay.active), html:has(.active-game-overlay.active) body { overflow: hidden; }
+
+/* Vollbild mit Maus: Die Leiste fährt weg und kommt wieder, sobald die Maus an den oberen Rand geht. Sie liegt dann
+   ÜBER dem Spiel, damit das Spielfenster seine Größe behält. Das ::after ist der Rand, der auf die Maus wartet –
+   über dem iframe bekommt der Hub keine Mausbewegungen mit. Auf Touch-Geräten bleibt die Leiste stehen. */
+@media (hover: hover) and (pointer: fine) {
+    html.im-vollbild .game-hud {
+        position: absolute; top: 0; left: 0; right: 0; z-index: 2;
+        transform: translateY(-100%);
+        transition: transform 0.22s ease 0.35s;
+    }
+    html.im-vollbild .game-hud::after { content: ""; position: absolute; top: 100%; left: 0; right: 0; height: 6px; }
+    html.im-vollbild .game-hud:hover,
+    html.im-vollbild .game-hud:has(:focus-visible),
+    html.im-vollbild .game-hud:has(.confirming),
+    html.im-vollbild.leiste-kurz-zeigen .game-hud { transform: none; transition-delay: 0s; }
+    html.im-vollbild .game-frame-container { height: 100%; }
+}
 
 /* Einstellungsfelder im Spiel-Dialog (z. B. Update-Kanal): dunkel und lesbar, auch als native Auswahl auf dem Handy */
 .setting-input {

@@ -301,6 +301,8 @@ function renderHubTiles() {
     if (!grid || !ROOM_CODE) return;
     setupTileGrid();
     const ctx = hubCtx();
+    const hudStatus = document.getElementById("hudStatus"); // Leiste über dem laufenden Spiel
+    if (hudStatus) hudStatus.textContent = `${ctx.players.length} im Raum`;
     const specs = [];
     for (const t of HUB_TILES) {
         if (t.each) specs.push(...t.each(ctx));

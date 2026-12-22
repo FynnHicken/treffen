@@ -12,7 +12,23 @@ function getFullscreenElement() {
     return document.fullscreenElement || document.webkitFullscreenElement || null;
 }
 
+// F11 meldet kein fullscreenElement, wohl aber display-mode: fullscreen
+const fullscreenMedia = window.matchMedia ? window.matchMedia("(display-mode: fullscreen)") : null;
+let _hudPeekTimer = null;
+
+/** Im Vollbild verschwindet die Leiste über dem Spiel (hub.css); beim Wechsel bleibt sie kurz stehen, damit man es sieht. */
+function updateFullscreenHud() {
+    const root = document.documentElement;
+    const active = Boolean(getFullscreenElement() || (fullscreenMedia && fullscreenMedia.matches));
+    if (active === root.classList.contains("im-vollbild")) return;
+    root.classList.toggle("im-vollbild", active);
+    root.classList.toggle("leiste-kurz-zeigen", active);
+    clearTimeout(_hudPeekTimer);
+    if (active) _hudPeekTimer = setTimeout(() => root.classList.remove("leiste-kurz-zeigen"), 1200);
+}
+
 function updateFullscreenButtons() {
+    updateFullscreenHud();
     const standalone = isStandalonePwa();
     const active = Boolean(getFullscreenElement());
     document.querySelectorAll("[data-fullscreen-btn]").forEach(btn => {
@@ -64,6 +80,7 @@ window.toggleTreffenFullscreen = function () {
 
 document.addEventListener("fullscreenchange", updateFullscreenButtons);
 document.addEventListener("webkitfullscreenchange", updateFullscreenButtons);
+if (fullscreenMedia && fullscreenMedia.addEventListener) fullscreenMedia.addEventListener("change", updateFullscreenButtons);
 if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", updateFullscreenButtons);
 } else {

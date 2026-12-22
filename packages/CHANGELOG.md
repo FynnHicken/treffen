@@ -46,6 +46,9 @@ Klang je Material: Würfel, Karten, Geldscheine – und ein Knopf für „Ton au
 
 Geräusche passen zu dem, was man sieht – beim Würfeln und beim Ziehen. Bestehende Spiele laufen unverändert.
 
+- **Freier Blick im Hub:** Läuft der Tisch im Fenster des Hubs, zeigt er Raumcode und Spielname nicht noch einmal – beides
+  steht in der Leiste darüber. Die Statuszeile rückt nach oben. Direkt geöffnet bleibt alles wie bisher.
+- **Hinweis bei Verbindungsabbruch:** „Verbindung weg – verbinde neu …“ nach 2,5 Sekunden (vorher nur ein roter Punkt).
 - **Becher:** klappert, solange er wackelt (vorher Stille, sobald die volle Schüttelstärke erreicht war), auch wenn
   Mitspieler schütteln, und erst, wenn die Würfel wirklich drin sind. Neu: kurzes Rauschen beim Auskippen (`pour`).
 - **Ziehen:** Bei Zügen mit `walk` klackt die Figur beim Loslassen auf ihr Feld und läuft dann hörbar los; das letzte

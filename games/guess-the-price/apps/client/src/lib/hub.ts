@@ -34,5 +34,8 @@ function readHubContext(): HubContext | null {
 	}
 }
 
+/** Läuft das Spiel im Fenster des Hubs? Dann stehen Name und Raumcode schon in dessen Leiste. */
+export const embedded = typeof window !== 'undefined' && window.parent !== window;
+
 export const hub: HubContext | null = readHubContext();
 export const hubSessionId: string | null = hub ? `hub-${hub.room}` : null;
