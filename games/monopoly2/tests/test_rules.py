@@ -350,6 +350,80 @@ act(r, 1, type="stop")
 ok(drop(r, 1, "token1", "box") and r.game["out"] == [1] and r.game["owner"]["5"] == 0, "Figur in die Schachtel: alles geht an den Gläubiger")
 ok(r.game["turn"] == 2, "der Zug bleibt beim Nächsten")
 
+print("== Randfälle ==")
+import json  # noqa: E402
+import time  # noqa: E402
+
+pay = lambda r, s, to, **k: act(r, s, type="pay", **{"from": f"cash-{s}", "to": to}, **k)
+r = table(3)
+buy(r, 0, 1, 2), act(r, 0, type="pass"), go(r, 1, 1, 2), act(r, 1, type="pass")
+drop(r, 0, "deed3", "place-1")
+r.game["cash"]["1"] = 100
+r.game["owner"]["5"] = 1
+r.move_piece("deed5", "hand-1", up=True)
+drop(r, 1, "deed5", "place-2")
+r.members["p1"].connected, r.members["p1"].disconnected_at = False, 0
+ok(r.bot_plan(1) == {"type": "stop"} and r.bot_move(1) and r.bot_move(1) and r.game["out"] == [] and not r.game["debt"], "Abwesender mit offenem Handel: abbrechen und zahlen, nicht aufgeben")
+r = table(3)
+r.game["owner"]["1"] = 1
+r.move_piece("deed1", "hand-1", up=True)
+drop(r, 0, "deed1", "mat-0-you")
+r.members["p0"].connected, r.members["p0"].disconnected_at = False, 0
+ok(0 in r.rules.to_move(r) and r.bot_plan(0) == {"type": "stop"}, "wer im eigenen Handel verschwindet, hält die anderen nicht auf")
+r = table()
+r.game["owner"]["6"] = 1
+r.move_piece("deed6", "hand-1", up=True)
+go(r, 0, 3, 3), go(r, 0, 4, 5)
+ok(pay(r, 0, "pay-0", note=100) and r.game["sale"]["paid"] == 100 and drop(r, 1, "deed6", "place-0"), "Miete verlangen, während der andere gerade anzahlt")
+ok(r.game["cash"]["0"] == 1500 and r.game["sale"]["paid"] == 0 and pay(r, 0, "pay-1", exact=1) and pay(r, 0, "pay-0", exact=1) and r.game["owner"]["15"] == 0, "Anzahlung zurück, erst Miete, dann kaufen")
+r = table()
+for i in (37, 39):
+    r.game["owner"][str(i)] = 0
+    r.move_piece(f"deed{i}", "hand-0", up=True)
+    r.game["houses"][str(i)] = 5
+    r.move_piece(r.rules.stock(r, "hotel")[-1], f"b{i}")
+for p in r.rules.stock(r, "house")[2:]:
+    r.move_piece(p, "b6")                                    # Kasten fast leer
+ok(r.rules.sellable(r, 0) == [], "Hotel ohne vier freie Häuser: bleibt stehen …")
+r.game["cash"]["0"] = 10
+r.game["debt"] = {"from": 0, "to": None, "amount": 400, "paid": 0, "why": "Test"}
+ok(drop(r, 0, r.rules.on_street(r, 37)[-1], "hotels") and r.game["cash"]["0"] == 1010 and not r.game["houses"], "… in Not geht die ganze Farbe zurück")
+r = table()
+r.set_settings("p0", {"rounds": 10}), r.new_round("p0"), r.set_settings("p0", {"rounds": 10}), r.start("p0")
+r.game["round"] = 10
+buy(r, 0, 1, 2), act(r, 0, type="pass"), go(r, 1, 1, 2), act(r, 1, type="pass")
+ok(r.game["phase"] == "last" and r.status == "playing" and not r.check_deadline() and drop(r, 0, "deed3", "place-1"), "letzte Runde: Miete darf noch verlangt werden")
+ok(not r.check_deadline(float("inf")) and pay(r, 1, "pay-0", exact=1) and r.check_deadline(float("inf")) and r.status == "finished", "erst zahlen, dann wird gezählt")
+r = table()
+r.game["owner"]["1"] = 1
+r.move_piece("deed1", "hand-1", up=True)
+r.grab("p0", "deed1")
+ok(r.pieces["deed1"]["held_by"] == "p0" and act(r, 0, type="pass") is False and go(r, 0, 4, 6), "fremde Urkunde im eigenen Zug nehmen ist erlaubt")
+r.grab("p0", "deed1"), act(r, 0, type="pass")
+ok(r.pieces["deed1"]["held_by"] is None, "… aber nicht über den Zug hinaus festhalten")
+r = table()
+buy(r, 0, 1, 2), act(r, 0, type="pass"), go(r, 1, 1, 2)
+ok(not pay(r, 1, "bank", note=50.0) and drop(r, 0, "deed3", "place-1") and not pay(r, 1, "pay-0", note=50.0), "nur echte Scheine")
+r = table()
+r.game["debt"] = {"from": 0, "to": None, "amount": 1600, "paid": 0, "why": "Karte", "each": {"1": 1600}}
+drop(r, 0, "token0", "box")
+ok(cash(r)[1] == 3000, "Runde ausgeben und dabei pleite: der andere bekommt, was da ist")
+r = table()
+go(r, 0, 1, 2), act(r, 0, type="pass"), pay(r, 1, "gebot", note=20)
+ok(not pay(r, 0, "gebot", note=500), "500 auf einen Tipp gibt es nicht")
+saved = json.loads(json.dumps(r.to_saved()))
+saved["saved_at"] -= 3600
+saved["state"]["auction"]["ends"] -= 3600
+r2 = Room.from_saved(saved, GAME)
+r2.join("p0", "P0", False)
+ok(3 < r2.deadline() - time.time() <= 5.1 and not r2.check_deadline(), "Neustart mitten in der Versteigerung: die Restzeit läuft weiter")
+old = {**saved, "state": {k: v for k, v in saved["state"].items() if k not in ("auction", "houses", "jail")}}
+try:
+    Room.from_saved(old, GAME)
+    ok(False, "alter Spielstand")
+except Exception:
+    ok(True, "Spielstand einer älteren Version wird verworfen, statt den Server zu stören")
+
 print("== Ganze Partien ==")
 _orig = Room.apply_action
 

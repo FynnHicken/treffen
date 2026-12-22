@@ -27,7 +27,8 @@ from karten import CARDS, CHANCE, CHEST, DECK_NAME
 
 START, SALARY = 1500, 200
 BANK_NOTES = {str(n): 8 for n in NOTES}
-FIRST_BID_SEC, HAMMER_SEC, OFFER_SEC = 8.0, 5.0, 30.0
+FIRST_BID_SEC, HAMMER_SEC, OFFER_SEC, LAST_CALL_SEC = 8.0, 5.0, 30.0, 7.0
+MAX_RAISE = 100                                  # höchstens so viel mehr je Gebot
 JAIL = 10
 
 
@@ -48,7 +49,7 @@ class MonopolyRules(Bots, GameRules):
         "auction": {"default": True, "label": "Versteigern, wenn niemand kauft",
                     "hint": "Aus: Die Urkunde geht zurück an die Bank."},
         "build_rule": {"default": "anytime", "label": "Häuser bauen", "choices": ["anytime", "on_group"],
-                       "labels": {"anytime": "jederzeit im eigenen Zug (Original)", "on_group": "nur auf der Farbe, auf der man steht"}},
+                       "labels": {"anytime": "jederzeit im eigenen Zug", "on_group": "nur auf der Farbe, auf der man steht"}},
     }
     conformance_settings = {"rounds": 30}
     conformance_max_steps = 12000
@@ -75,7 +76,7 @@ class MonopolyRules(Bots, GameRules):
                      "pos": {str(s): 0 for s in seats}, "cash": {str(s): START for s in seats}, "owner": {}, "sale": None,
                      "claims": [], "debt": None, "trade": None, "out": [], "result": None,
                      "houses": {}, "mort": [], "jail": {}, "free": {}, "deck": None, "card": None, "text": None,
-                     "near": None, "back": False, "auction": None, "offered": {}}
+                     "near": None, "back": False, "auction": None, "offered": {}, "closing": None}
         # Stapel wieder in Brett-Reihenfolge (Reihenfolge an alle)
         return ev + [{"type": "STACK_SHUFFLED", "field": "deck",
                       "order": {f"deed{i}": room.pieces[f"deed{i}"]["order"] for i in DEEDS}}]
@@ -122,7 +123,7 @@ class MonopolyRules(Bots, GameRules):
         return [p for p in out if room.pieces[p]["field"] == self.home(p, seat)]
 
     def may_start_trade(self, g, seat) -> bool:
-        if g["trade"] or g["phase"] == "auction" or (g["debt"] and g["debt"]["from"] != seat):
+        if g["trade"] or g["phase"] == "auction" or (g["phase"] == "last" and not g["debt"]) or (g["debt"] and g["debt"]["from"] != seat):
             return False
         return g["turn"] == seat or bool(g["debt"])
 
@@ -178,7 +179,8 @@ class MonopolyRules(Bots, GameRules):
         out = []
         for i in self.deeds_of(g, seat):
             n = g["houses"].get(str(i), 0)
-            if n and n == max(g["houses"].get(str(j), 0) for j in group_of(i)) and (n < HOTEL or len(self.stock(room, "house")) >= 4):
+            if n and n == max(g["houses"].get(str(j), 0) for j in group_of(i)) and (
+                    n < HOTEL or len(self.stock(room, "house")) >= 4 or g["debt"]):     # in Not geht die ganze Farbe auf einmal
                 out.append(i)
         return out
 
@@ -199,6 +201,10 @@ class MonopolyRules(Bots, GameRules):
     def _unbuild(self, room, seat, i) -> List[dict]:
         g, n, back = room.game, room.game["houses"][str(i)], house_cost(i) // 2
         ev = []
+        if n == HOTEL and len(self.stock(room, "house")) < 4:              # keine vier Häuser für den Rückbau: alles weg
+            return self._raze(room, seat, group_of(i)) + [
+                {"type": "NOTE", "text": "🏚️ {p%d} gibt alle Gebäude einer Farbe zurück." % seat,
+                 "you": {str(seat): "🏚️ Im Kasten fehlen Häuser für den Rückbau: Du gibst alle Gebäude dieser Farbe zurück."}}]
         if n == HOTEL:
             for p in self.on_street(room, i):
                 ev += room.move_piece(p, "hotels")
@@ -210,17 +216,19 @@ class MonopolyRules(Bots, GameRules):
         if not g["houses"][str(i)]:
             del g["houses"][str(i)]
         g["cash"][str(seat)] += back
-        return ev + money_moved("bank", f"cash-{seat}", back)
+        return ev + money_moved("bank", f"cash-{seat}", back) + [
+            {"type": "NOTE", "text": "🏚️ {p%d} verkauft ein Gebäude: %s." % (seat, NAME[i]), "you": {str(seat): f"🏚️ {NAME[i]}: Gebäude verkauft für {m(back)}."}}]
 
-    def _raze(self, room, seat) -> List[dict]:
-        """Alle Häuser eines Platzes zurück an die Bank (halber Preis aufs Konto) – beim Aufgeben."""
-        g, ev = room.game, []
-        for i in self.deeds_of(g, seat):
+    def _raze(self, room, seat, squares) -> List[dict]:
+        """Alle Gebäude dieser Felder zurück an die Bank, halber Preis aufs Konto."""
+        g, ev, back = room.game, [], 0
+        for i in squares:
             n = g["houses"].pop(str(i), 0)
-            g["cash"][str(seat)] += n * (house_cost(i) // 2) if n else 0
+            back += n * (house_cost(i) // 2) if n else 0
             for p in self.on_street(room, i) if n else []:
                 ev += room.move_piece(p, "hotels" if p.startswith("hotel") else "houses")
-        return ev
+        g["cash"][str(seat)] += back
+        return ev + money_moved("bank", f"cash-{seat}", back)
 
     # ---------- Hypothek ----------
     def mortgageable(self, room, seat) -> List[int]:
@@ -247,6 +255,7 @@ class MonopolyRules(Bots, GameRules):
             money, txt = money_moved(f"cash-{seat}", "bank", redeem(i)), f"löst {NAME[i]} aus ({m(redeem(i))})."
         else:
             g["mort"].append(i)
+            g["claims"] = [c for c in g["claims"] if c["sq"] != i]          # belastet: auch die offene Miete ist weg
             g["cash"][me] += mortgage(i)
             money, txt = money_moved("bank", f"cash-{seat}", mortgage(i)), f"nimmt eine Hypothek auf {NAME[i]} auf ({m(mortgage(i))})."
         room.pieces[pid]["face"] = f"{'d' if off else 'm'}{i}"
@@ -332,10 +341,10 @@ class MonopolyRules(Bots, GameRules):
             return [s for s in self.alive(g) if self.can_bid(g, s)
                     and (self.bot_bid(room, s) is not None if self.auto(room, s) else True)]
         d, t = g["debt"], g["trade"]
-        out = [d["from"]] if d else [g["turn"]]
+        out = [d["from"]] if d else [] if g["phase"] == "last" else [g["turn"]]
         if t:
             other = t["b"]
-            if g["turn"] == t["a"] and self.auto(room, t["a"]) and not self.auto(room, other) and t["a"] in out:
+            if "ends" in t and g["turn"] == t["a"] and self.auto(room, t["a"]) and not self.auto(room, other) and t["a"] in out:
                 out.remove(t["a"])                                          # Angebot eines Computers: der Mensch ist am Zug
             for s in (t["a"], t["b"]):
                 if self.auto(room, s):
@@ -345,7 +354,7 @@ class MonopolyRules(Bots, GameRules):
                     out.append(s)
         if not d:
             due = [c["owner"] for c in g["claims"] if self.auto(room, c["owner"]) and self.in_hand(room, c["sq"], c["owner"])]
-            if due and not t and g["turn"] not in due and self.auto(room, g["turn"]):
+            if due and not t and g["turn"] in out and g["turn"] not in due and self.auto(room, g["turn"]):
                 out.remove(g["turn"])                                       # erst verlangt der eine Computer Miete, dann würfelt der andere
             out = due + out
         return list(dict.fromkeys(out))
@@ -372,7 +381,7 @@ class MonopolyRules(Bots, GameRules):
             if not g["trade"] or not self.auto(room, seat) or not self.waiting_for(room, seat):
                 return None
             g["trade"]["no"].append(seat)
-            short = self.missing(room, seat)
+            short = g["trade"]["short"] = max(0, self.missing(room, seat))
             return [{"type": "NOTE", "text": "{p%d} schüttelt den Kopf" % seat + (f" – da fehlen etwa {m(short)}." if short > 0 else ".")}]
         if t == "offer":                                                    # nur Computer: alles auf einmal hinlegen
             return self._offer(room, seat, action) if self.auto(room, seat) and self.may_start_trade(g, seat) else None
@@ -564,10 +573,20 @@ class MonopolyRules(Bots, GameRules):
 
     def deadline(self, room) -> Optional[float]:
         g = room.game
+        if g["phase"] == "last":
+            return None if g["debt"] else g["closing"]
         return g["auction"]["ends"] if g["auction"] else (g["trade"] or {}).get("ends")
+
+    def shift_deadline(self, room, sec: float) -> None:
+        g = room.game
+        for holder, key in ((g["auction"], "ends"), (g["trade"], "ends"), (g, "closing")):
+            if holder and holder.get(key):
+                holder[key] += sec
 
     def on_deadline(self, room) -> List[dict]:
         g = room.game
+        if g["phase"] == "last":
+            return self._end_trade(room) + self._finish(room, f"{room.settings()['rounds']} Runden gespielt – das größte Vermögen gewinnt")
         if not g["auction"]:                                                # Angebot eines Computers ist abgelaufen
             return self._end_trade(room)
         a, g["auction"] = g["auction"], None
@@ -599,7 +618,7 @@ class MonopolyRules(Bots, GameRules):
     def _bid(self, room, seat, amount) -> Optional[List[dict]]:
         g, a = room.game, room.game["auction"]
         bid, me = a["bid"] + amount, str(seat)
-        if bid > g["cash"][me]:
+        if bid > g["cash"][me] or amount > MAX_RAISE:                       # ein Tipp daneben soll nicht 500 kosten
             return None
         ev = []
         if a["by"] is not None:                                             # überboten: Geld zurück
@@ -614,6 +633,10 @@ class MonopolyRules(Bots, GameRules):
         g = room.game
         ev = self._end_trade(room)
         g["claims"].remove(c)
+        if g["sale"] and g["turn"] == c["from"] and g["sale"]["paid"]:      # erst die Miete: Anzahlung zurück
+            g["cash"][str(c["from"])] += g["sale"]["paid"]
+            ev += money_moved(f"pay-{c['from']}", f"cash-{c['from']}", g["sale"]["paid"])
+            g["sale"]["paid"] = 0
         g["debt"] = {"from": c["from"], "to": c["owner"], "amount": c["amount"], "paid": 0, "why": NAME[c["sq"]]}
         # Urkunde kurz hinhalten, dann zurück in die Hand (die Regeln lassen sie liegen, wo sie war)
         return ev + room.move_piece(f"deed{c['sq']}", f"hand-{c['owner']}", up=True) + [
@@ -629,7 +652,7 @@ class MonopolyRules(Bots, GameRules):
             amount = hit["exact"]
         else:
             amount = action.get("note")
-            if isinstance(amount, bool) or amount not in NOTES:
+            if type(amount) is not int or amount not in NOTES:
                 return None
         t = g["trade"]
         if frm.startswith("bid-"):                                          # von der Matte zurücknehmen
@@ -663,7 +686,11 @@ class MonopolyRules(Bots, GameRules):
         if g["debt"] and g["debt"]["from"] == seat:
             d = g["debt"]
             d["paid"] += amount
-            return ev + self._settle(g, d) if d["paid"] >= d["amount"] else ev
+            if d["paid"] < d["amount"]:
+                return ev
+            ev += self._settle(g, d)
+            # außer der Reihe zum Bezahlen gehandelt: fertig, der Spieler am Zug soll nicht warten müssen
+            return ev + (self._end_trade(room) if g["trade"] and g["trade"]["a"] != g["turn"] else [])
         s = g["sale"]
         s["paid"] += amount
         if s["paid"] < PRICE[s["sq"]]:
@@ -672,7 +699,7 @@ class MonopolyRules(Bots, GameRules):
         cash[me] += change
         g["owner"][str(s["sq"])], g["sale"] = seat, None
         self._carry_on(g)
-        return ev + money_moved(to, "bank", PRICE[s["sq"]]) + money_moved("bank", frm, change) \
+        return ev + money_moved(to, "bank", PRICE[s["sq"]]) + money_moved(to, frm, change) \
             + room.move_piece(f"deed{s['sq']}", f"hand-{seat}", up=True) \
             + [{"type": "NOTE", "text": "{p%d} kauft %s." % (seat, NAME[s["sq"]]), "you": {me: f"{NAME[s['sq']]} gehört dir!"}}]
 
@@ -689,7 +716,7 @@ class MonopolyRules(Bots, GameRules):
         for s, n in (d.get("each") or {}).items():
             g["cash"][s] += n
             ev += money_moved("bank", f"cash-{s}", n)
-        return ev + money_moved("bank", f"cash-{d['from']}", change)
+        return ev + money_moved("bank" if d["to"] is None else f"pay-{d['to']}", f"cash-{d['from']}", change)
 
     def _clear_table(self, room) -> List[dict]:
         """Nicht gekaufte Urkunde und Karte zurück zur Bank, angezahltes Geld zurück, Handel abbrechen."""
@@ -714,8 +741,9 @@ class MonopolyRules(Bots, GameRules):
         if order.index(s) <= k:
             g["round"] += 1
             limit = room.settings().get("rounds", 0)
-            if limit and g["round"] > limit:
-                return ev + self._finish(room, f"{limit} Runden gespielt – das größte Vermögen gewinnt")
+            if limit and g["round"] > limit:                                # kurz warten: Die letzte Miete darf noch verlangt werden
+                g.update(phase="last", target=None, doubles=0, text=None, closing=time.time() + LAST_CALL_SEC)
+                return ev
         g.update(turn=s, phase="roll", doubles=0, target=None, dice=None, text=None, near=None, back=False, deck=None)
         return ev
 
@@ -732,14 +760,20 @@ class MonopolyRules(Bots, GameRules):
     def _give_up(self, room, seat) -> List[dict]:
         g = room.game
         d, me, name = g["debt"], str(seat), f"cash-{seat}"
-        ev = (self._clear_table(room) if g["turn"] == seat else self._end_trade(room)) + self._raze(room, seat)
-        rest = g["cash"][me] + d["paid"]
+        ev = (self._clear_table(room) if g["turn"] == seat else self._end_trade(room)) + self._raze(room, seat, self.deeds_of(g, seat))
+        rest, paid = g["cash"][me], d["paid"]                               # was er hat und was er schon hingelegt hat
         g["cash"][me] = 0
         if d["to"] is not None:
-            g["cash"][str(d["to"])] += rest
-            ev += money_moved(name, f"cash-{d['to']}", rest)
+            g["cash"][str(d["to"])] += rest + paid
+            ev += money_moved(f"pay-{d['to']}", f"cash-{d['to']}", paid) + money_moved(name, f"cash-{d['to']}", rest)
         else:
             ev += money_moved(name, "bank", rest)
+            pot = rest + paid
+            for s, n in (d.get("each") or {}).items():                      # Karte „für jeden“: so weit es reicht
+                n = min(n, pot)
+                pot -= n
+                g["cash"][s] += n
+                ev += money_moved("bank", f"cash-{s}", n)
         for i in self.deeds_of(g, seat):                                    # an den Gläubiger, sonst unbelastet zurück an die Bank
             if d["to"] is None:
                 del g["owner"][str(i)]
@@ -761,10 +795,11 @@ class MonopolyRules(Bots, GameRules):
         g["jail"].pop(me, None)
         g["claims"] = [c for c in g["claims"] if seat not in (c["from"], c["owner"])]
         g["out"].append(seat)
-        ev += room.move_piece(f"token{seat}", "box") + [{"type": "NOTE", "text": "{p%d} ist pleite und räumt die Figur ab." % seat}]
+        ev += room.move_piece(f"token{seat}", "box") + [{"type": "NOTE", "text": "{p%d} ist pleite und räumt die Figur ab." % seat,
+                                                               "you": {me: "Du bist pleite. Deine Figur liegt in der Schachtel."}}]
         if len(self.alive(g)) == 1:
             return ev + self._finish(room, "Alle anderen sind pleite")
-        return self._next(room, ev) if g["turn"] == seat else ev
+        return self._next(room, ev) if g["turn"] == seat and g["phase"] != "last" else ev
 
     # ---------- Handel ----------
     def _open_trade(self, room, a, b) -> List[dict]:
@@ -843,7 +878,8 @@ class MonopolyRules(Bots, GameRules):
         moved = goods["me"] + goods["you"]
         g["claims"] = [c for c in g["claims"] if f"deed{c['sq']}" not in moved]
         g["trade"] = None
-        return ev + [{"type": "NOTE", "text": "🤝 {p%d} und {p%d} sind sich einig." % (t["a"], t["b"])}]
+        return ev + [{"type": "NOTE", "text": "🤝 {p%d} und {p%d} sind sich einig." % (t["a"], t["b"]),
+                      "you": {str(s): "🤝 Abgemacht!" for s in (t["a"], t["b"])}}]
 
     # ---------- Ansicht ----------
     def view(self, room, seat) -> dict:
@@ -889,7 +925,7 @@ class MonopolyRules(Bots, GameRules):
         if a:
             now = "noch kein Gebot" if a["by"] is None else f"{m(a['bid'])} von dir" if a["by"] == seat else "%s von {p%d}" % (m(a["bid"]), a["by"])
             txt = f"🔨 {NAME[a['sq']]} (Wert {m(PRICE[a['sq']])}): {now}."
-            return {"me": txt + " Schein antippen = um so viel erhöhen.", "all": txt}
+            return {"me": txt + f" Schein antippen = um so viel erhöhen (bis {m(MAX_RAISE)}).", "all": txt}
         if d:
             left = m(d["amount"] - d["paid"])
             if seat == d["from"]:
@@ -899,14 +935,19 @@ class MonopolyRules(Bots, GameRules):
                     "Das reicht nicht: Häuser zurück in den Kasten, Urkunde zur Kasse (Hypothek), handeln – oder Figur in die rote Schachtel."
                     if poor else "Tipp dein Geld an.")
             else:
-                txt = "{p%d} schuldet %s %s." % (d["from"], "der Bank" if d["to"] is None else "{p%d}" % d["to"], left)
+                who = "der Bank" if d["to"] is None else "dir" if d["to"] == seat else "{p%d}" % d["to"]
+                txt = "{p%d} schuldet %s %s." % (d["from"], who, left)
             return {"me": txt, "all": txt}
         if t and seat in (t["a"], t["b"]):
             other = t["b"] if seat == t["a"] else t["a"]
             txt = "Handel mit {p%d}: " % other + (
+                ("Das reicht nicht" + (f", es fehlen etwa {m(t['short'])}" if t.get("short") else "") + ". Leg etwas dazu, oder ✋ = abbrechen.")
+                if other in t["no"] and seat in t["ok"] else
                 "Dein Gegenüber hat eingeschlagen. 🤝 = einverstanden, ✋ = nein danke." if other in t["ok"] and seat not in t["ok"]
                 else "Du hast eingeschlagen …" if seat in t["ok"] else "legt hin, was ihr tauschen wollt, dann schlagt ein.")
             return {"me": txt, "all": txt}
+        if g["phase"] == "last":
+            return {"me": "🏁 Letzte Runde vorbei – gleich wird gezählt.", "all": "🏁 Letzte Runde vorbei – gleich wird gezählt."}
         if seat == g["turn"]:
             txt = (g["text"] + " ") if g["text"] else ""
             if s:
@@ -919,7 +960,8 @@ class MonopolyRules(Bots, GameRules):
                     "Zieh deine Figur." if txt else f"{sum(g['dice'] or [0])} Felder: Zieh deine Figur."
             elif g["phase"] == "roll" and str(seat) in g["jail"]:
                 card = any(x.get("to") == "jail" for x in acts)
-                txt = f"Du sitzt (Versuch {g['jail'][str(seat)] + 1} von 3): Würfle einen Pasch oder tipp dein Geld an ({m(BAIL)})" + (
+                txt = f"Du sitzt (Versuch {g['jail'][str(seat)] + 1} von 3): Würfle einen Pasch" + (
+                    f" oder tipp dein Geld an ({m(BAIL)})" if g["cash"][str(seat)] >= BAIL else "") + (
                     ", oder leg die Freikarte auf die Zelle." if card else ".")
             elif g["phase"] == "roll":
                 txt += "Pasch! Würfle noch einmal." if g["doubles"] else "Du bist dran – nimm den Becher."

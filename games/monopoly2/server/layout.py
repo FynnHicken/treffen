@@ -60,7 +60,7 @@ def build() -> dict:
     f["jail"] = {"x": CELL[0], "z": CELL[1], "kind": "jail", "share": True, "angle": 90, "r": 0.5}
     for i in STREETS:
         x, z, ang = strip_pos(i)
-        f[f"b{i}"] = {"x": x, "z": z, "kind": "build", "share": True, "angle": ang, "r": 0.45,
+        f[f"b{i}"] = {"x": x, "z": z, "kind": "build", "share": True, "angle": ang, "r": 0.75,
                       "spots": [[-0.255, 0], [-0.085, 0], [0.085, 0], [0.255, 0]]}
     # Baukasten auf dem Tisch neben dem Brett: 32 Häuser, 12 Hotels
     f["houses"] = {"x": 5.5, "z": 5.35, "kind": "stock", "share": True, "r": 0.8,
@@ -95,9 +95,9 @@ def build() -> dict:
     for n, i in enumerate(DEEDS):
         p[f"deed{i}"] = {"kind": "card", "seat": None, "field": "deck", "order": len(DEEDS) - n, "up": True}
     for k in range(MAX_HOUSES):
-        p[f"haus{k:02d}"] = {"kind": "house", "seat": None, "field": "houses"}
+        p[f"haus{k:02d}"] = {"kind": "house", "seat": None, "field": "houses", "pool": True}
     for k in range(MAX_HOTELS):
-        p[f"hotel{k:02d}"] = {"kind": "hotel", "seat": None, "field": "hotels"}
+        p[f"hotel{k:02d}"] = {"kind": "hotel", "seat": None, "field": "hotels", "pool": True}
     for deck, faces in (("chance", CHANCE), ("chest", CHEST)):
         for n in range(len(faces)):
             p[f"{deck}{n:02d}"] = {"kind": "card", "seat": None, "field": deck, "order": n, "up": False}

@@ -12,7 +12,7 @@ echte Geldscheine, Miete nur auf Verlangen, Handel nur im eigenen Zug. Handy-Bed
 | Miete | Besitzer zieht die Urkunde zum Platz des Schuldners. Kein Hinweis; würfelt ein anderer, ist sie verschlafen |
 | Bezahlen | Geld antippen oder Scheine zum Empfänger ziehen, gewechselt wird von selbst |
 | Handeln | Eigene Urkunde/Schein zum Platz eines anderen ziehen oder dessen Urkunde auf die Mitte. Beide legen und nehmen, 🤝 = einschlagen (jede Änderung hebt es auf), ✋ = abbrechen |
-| Versteigern | Becher weitergeben, ohne zu kaufen. Schein antippen = Gebot um so viel erhöhen. Nach 5 Sekunden ohne neues Gebot fällt der Hammer |
+| Versteigern | Becher weitergeben, ohne zu kaufen. Schein antippen = Gebot um so viel erhöhen (höchstens 100 M auf einmal). Nach 5 Sekunden ohne neues Gebot fällt der Hammer |
 | Ereignis, Gemeinschaft | Leuchtenden Stapel antippen. Die Karte liegt offen da und gilt sofort; Freikarten hebt man auf |
 | Gefängnis | Figur in die Zelle setzen. Raus: Pasch, 50 M antippen oder Freikarte auf die Zelle legen; nach drei Versuchen wird gezahlt. Besucher stehen am Rand des Felds |
 | Bauen, verkaufen | Haus aus dem Kasten auf den Farbstreifen ziehen, zurück in den Kasten = halber Preis. Gleichmäßig, 32 Häuser, 12 Hotels |
@@ -27,6 +27,7 @@ Ein Angebot liegt 30 Sekunden, 🤝 nimmt an, ✋ lehnt ab. Für Abwesende wird 
 
 **Vereinfacht:** Geht jemand an die Bank pleite, kommen seine Urkunden unbelastet zurück zum Kauf (statt sofort versteigert zu
 werden). Bei „nächstes Werk“ zählt der letzte Wurf. Wer durch Pleite belastete Urkunden bekommt, zahlt keine Zinsen.
+Gebaut und belastet wird nur im eigenen Zug (belastet und verkauft auch bei Schulden). Knappe Häuser werden nicht versteigert: Wer zuerst baut, bekommt sie.
 
 **Es fehlt noch:** mehr als 4 Plätze, Figurenwahl, eigene Ansicht fürs Handy.
 Im Hub als „Monopoly am Tisch“ unter `/monopoly2/` (läuft im `games-server`, im Komplett-Image auf Port 8094).

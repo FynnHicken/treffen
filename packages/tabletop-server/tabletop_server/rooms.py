@@ -222,6 +222,7 @@ class Room:
         # Engine 2.6: Bedenkzeit (Schachuhr) und Züge zurücknehmen
         self.clock: Optional[dict] = None       # {"left": {"0": Sek.}, "running": [Plätze], "since": Zeit}
         self.history: List[dict] = []           # Stände vor jedem Zug (für „zurücknehmen“)
+        self.idle_since: Optional[float] = None # seit wann niemand am Tisch ist (Fristen der Regeln ruhen, Engine 2.15)
         self.undo_ask: Optional[dict] = None    # {"by": Mitglied, "seat": Platz, "need": [Mitglieder], "yes": [...]}
 
     # ---------- Variante (Brett, Plätze, Regeln) ----------
@@ -478,6 +479,7 @@ class Room:
     def join(self, member_id: str, name: str, wants_host: bool, hub: Optional[tuple] = None) -> List[dict]:
         """Beitreten bzw. zurückkehren. Gibt die zu sendenden Ereignisse zurück.
         hub: (Raum, Spieler-ID) im Hub aus dem geprüften Ticket – daraus wird die Avatar-URL."""
+        self.resume_deadline()
         events = []
         avatar = hub_avatar_url(*hub) if hub else None
         m = self.members.get(member_id)
@@ -571,6 +573,7 @@ class Room:
         elif self.rules and self.status == "playing":
             evs = self.rules.apply(self, m.seat, {"type": "roll", "values": values}) or []
             events += [self.next_event(e) for e in evs]
+            events += self._let_go()
             events.append(self._play_event())
         return events
 
@@ -791,7 +794,7 @@ class Room:
             "pieces": {pid: {k: v for k, v in p.items() if k != "held_by" and v is not None} for pid, p in self.pieces.items()},
             "last_roll": self.last_roll, "status": self.status, "state": self.game,
             "settings": dict(self.game_settings), "created_at": self.created_at,
-            "clock": self._clock_saved(), "history": self.history[-40:],
+            "clock": self._clock_saved(), "history": self.history[-40:], "saved_at": self.idle_since or time.time(),
         }
 
     @classmethod
@@ -835,6 +838,11 @@ class Room:
         room.history = [h for h in (data.get("history") or []) if isinstance(h, dict) and "seat" in h][-40:]
         room.created_at = float(data.get("created_at", now))
         room.empty_since = now
+        room.idle_since = float(data.get("saved_at") or now)
+        # Stand einer älteren Spielversion, mit dem die Regeln nichts anfangen können? Dann hier scheitern (der Raum
+        # beginnt neu), statt später bei jedem Beitritt und in der Uhr aller Räume.
+        room.state()
+        room.deadline()
         return room
 
     # ---------- Bedenkzeit (Engine 2.6) ----------
@@ -889,6 +897,13 @@ class Room:
         """Wann etwas von selbst passiert (Regeln: deadline), z. B. der Hammer einer Versteigerung."""
         hook = getattr(self.rules, "deadline", None)
         return hook(self) if hook and self.status == "playing" and self.game is not None and not self.free else None
+
+    def resume_deadline(self, now: Optional[float] = None) -> None:
+        """Jemand ist wieder da: Die Frist läuft mit der Restzeit weiter, die beim Weggehen übrig war (Regeln: shift_deadline)."""
+        idle, self.idle_since = self.idle_since, None
+        hook = getattr(self.rules, "shift_deadline", None)
+        if idle is not None and hook and self.deadline() is not None:
+            hook(self, max(0.0, (time.time() if now is None else now) - idle))
 
     def check_deadline(self, now: Optional[float] = None) -> List[dict]:
         due = self.deadline()
@@ -1031,7 +1046,12 @@ class Room:
         for e in evs:
             e.setdefault("by", by)
             out.append(self.next_event(e))
-        return out + [self._play_event()]
+        return out + self._let_go() + [self._play_event()]
+
+    def _let_go(self) -> List[dict]:
+        """Wer etwas hält, das er jetzt nicht mehr anfassen darf, lässt es los (sonst könnte er es anderen vorenthalten)."""
+        return [e for pid, p in list(self.pieces.items()) if p["held_by"] and not self._may_touch(p["held_by"], pid)
+                for e in self.release(p["held_by"], pid)]
 
     # ---------- Figuren (M2: ohne Spielregeln) ----------
     def _may_touch(self, member_id: str, piece_id: str) -> bool:

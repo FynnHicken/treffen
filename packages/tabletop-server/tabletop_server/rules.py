@@ -65,7 +65,8 @@ Würfeln: Der Becher ist frei, wenn die Ansicht "phase": "roll" und "rolls_left"
 
 Zeit läuft ab (Engine 2.15) – z. B. Hammer einer Versteigerung:
   `deadline(room)` → Zeitpunkt (time.time()) oder None; ist er erreicht, ruft der Raum `on_deadline(room)` → Ereignisse.
-  Der Spielstand bekommt dann von selbst "timer": {"left": Sekunden}.
+  Der Spielstand bekommt dann von selbst "timer": {"left": Sekunden}. Ist niemand am Tisch, ruht die Frist: Kommt
+  wieder jemand, ruft der Raum `shift_deadline(room, sekunden)`, damit die Regeln sie um diese Zeit verschieben.
 
 Meldung an alle (Ereignis, das die Regeln zurückgeben): {"type": "NOTE", "text": "💥 {p2} wurde rausgeworfen!",
 "you": {"2": "💥 Du wurdest rausgeworfen!"}} – erscheint kurz als Hinweis; "you" ist der Text für den genannten Platz.

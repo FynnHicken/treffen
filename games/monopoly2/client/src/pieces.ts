@@ -126,6 +126,7 @@ function eventCard(deck: 'chance' | 'chest', key: string | null, c: CardText | u
     m.castShadow = m.receiveShadow = true;
     const g = new THREE.Group();
     g.add(m);
+    g.userData.card = { w: EVENT_W, h: EVENT_D };
     return g;
 }
 

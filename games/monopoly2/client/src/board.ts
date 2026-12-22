@@ -136,7 +136,7 @@ export function createBoard(layout: Layout, ctx: BoardContext): BoardHandle {
         }
         if (on) {
             // vor mir, zur Seite gerückt – auf der anderen liegt ein Kartenstapel
-            const own = Math.max(0, ctx.table.ownSeatIndex), a = turnOf(own), x = own % 2 ? 0.5 : -0.5, z = 1.34;
+            const own = Math.max(0, ctx.table.ownSeatIndex), a = turnOf(own), x = own % 2 ? 0.5 : -0.5, z = own % 2 ? 1.76 : 1.34;
             lot.position.set(Math.cos(a) * x + Math.sin(a) * z, H + 0.02, -Math.sin(a) * x + Math.cos(a) * z);
             lot.rotation.set(-Math.PI / 2, a, 0);
             paintLot(s);

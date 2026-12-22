@@ -192,8 +192,8 @@ class Bots:
         if t and self.side(t, seat):
             if self.waiting_for(room, seat):
                 return {"type": "shake"} if bot and self.missing(room, seat) <= 0 and not self.refuses(room, seat) else {"type": "nope"}
-            if t["a"] == seat and self.auto(room, seat) and self.auto(room, t["b"]):
-                return {"type": "stop"}                                     # der andere Computer will nicht
+            if t["a"] == seat and self.auto(room, seat) and (self.auto(room, t["b"]) or "ends" not in t):
+                return {"type": "stop"}                                     # der andere Computer will nicht, oder der Mensch hier ist weg
         if g["debt"] and g["debt"]["from"] == seat:
             return next((a for a in acts if a["type"] == "pay" and a.get("exact")), None) or self.raise_cash(room, seat) or \
                 next((a for a in acts if a["type"] == "move" and a["to"] == "box"), None)

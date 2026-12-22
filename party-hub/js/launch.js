@@ -306,8 +306,8 @@ function exitActiveGame() {
 }
 
 /** Spiel verlassen, ohne nachzufragen: der Host beendet es für alle, sonst geht nur man selbst. */
-function leaveActiveGame() {
-    if (partyState.isHost) {
+function leaveActiveGame(forAll = true) {
+    if (partyState.isHost && forAll) {
         broadcast({ type: "EXIT_GAME" });
     }
     doExitGameView();
@@ -317,7 +317,7 @@ function leaveActiveGame() {
 window.addEventListener("message", ev => {
     const iframe = document.getElementById("gameIframe");
     if (ev.origin !== location.origin || !iframe || ev.source !== iframe.contentWindow) return;
-    if (ev.data && ev.data.type === "TREFFEN_ZUR_LOBBY") leaveActiveGame();
+    if (ev.data && ev.data.type === "TREFFEN_ZUR_LOBBY") leaveActiveGame(ev.data.alle === true);
 });
 
 function doExitGameView() {

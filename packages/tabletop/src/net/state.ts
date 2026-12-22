@@ -54,6 +54,8 @@ export interface PieceSpec {
     seat: number | null;
     color?: string;
     field: string;   // Startfeld
+    /** gehört zu einem Vorrat gleicher Gegenstände (Engine 2.15): jeder lässt sich greifen, wenn einer davon darf */
+    pool?: boolean;
 }
 
 export interface ThrowSpec {

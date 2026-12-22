@@ -20,7 +20,7 @@ import type { TableScene } from '../engine/TableScene';
 import type { TableClient } from '../net/TableClient';
 import type { FieldSpec, Layout, PieceSpec, TableState } from '../net/state';
 import { capture, cardLift, cardPlace, goal, lift, place, reject, rideDown, rideUp, step, vibrate } from '../audio/sfx';
-import { CARD_H } from './cards';
+import { CARD_H, CARD_W } from './cards';
 
 export interface PieceLayerOptions {
     /** Höhe der Oberfläche, auf der Figuren stehen (z. B. Brettoberkante); Funktion = kann sich ändern (anderes Brett) */
@@ -370,7 +370,7 @@ export class PieceLayer {
             if (r.visible) {
                 const p = this.fieldPos(fields[i]);
                 r.scale.setScalar(Math.min(2.6, Math.max(1, (this.layout?.fields[fields[i]]?.r ?? 0) / 0.5)));
-                r.position.set(p.x, this.surfaceY + 0.004, p.z);
+                r.position.set(p.x, p.y + 0.004, p.z);
             }
         });
         this.table.invalidate();
@@ -405,7 +405,8 @@ export class PieceLayer {
     private onPointerDown(ev: PointerEvent): void {
         if (this.dragging || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
         const hits = this.table.pickObjects(ev.clientX, ev.clientY, [...this.vis.values()].map(v => v.obj));
-        const id = hits.map(h => h.object.userData.pieceId as string | undefined).find(x => x && this.canTouch(x));
+        const ids = hits.map(h => h.object.userData.pieceId as string | undefined);
+        const id = ids.find(x => x && this.canTouch(x)) ?? this.fromPool(ids);
         const sel = this.selected;
         this.dragWasSelected = false;
         if (this.reading) {
@@ -422,8 +423,9 @@ export class PieceLayer {
             } else {
                 const field = this.nearestCandidate(sel.id, ev.clientX, ev.clientY);
                 // Ziel angetippt (auch wenn dort eine fremde Figur steht, die geschlagen wird) – oder ein Gegenstand,
-                // der auf einer Ziel-Zone liegt (Karte auf der Ablage: drauflegen statt sie zu greifen)
-                const onZone = !!id && !!field && !!this.layout?.fields[field]?.zone && this.lastState?.pieces[id]?.field === field;
+                // der auf dem Ziel liegt oder steht (Karte auf der Ablage, Haus auf der Straße): dazu statt ihn zu greifen
+                const f = field ? this.layout?.fields[field] : undefined;
+                const onZone = !!id && !!(f?.zone || f?.share) && this.lastState?.pieces[id]?.field === field;
                 if (field && (!id || onZone)) {
                     ev.stopPropagation();
                     ev.preventDefault();
@@ -469,6 +471,19 @@ export class PieceLayer {
         window.addEventListener('pointermove', move);
         window.addEventListener('pointerup', up);
         window.addEventListener('pointercancel', up);
+    }
+
+    /** Gleiche Gegenstände aus einem Vorrat (`pool` im Layout, z. B. Häuser im Kasten): Jeder steht für den, der gerade darf. */
+    private fromPool(ids: (string | undefined)[]): string | undefined {
+        const s = this.lastState;
+        for (const x of ids) {
+            const spec = x ? s?.layout.pieces[x] : undefined;
+            if (!s || !x || !spec?.pool) continue;
+            const twin = Object.keys(s.pieces).find(p => s.pieces[p].field === s.pieces[x].field
+                && s.layout.pieces[p]?.kind === spec.kind && this.canTouch(p));
+            if (twin) return twin;
+        }
+        return undefined;
     }
 
     private onDragMove(ev: PointerEvent): void {
@@ -519,15 +534,27 @@ export class PieceLayer {
         window.addEventListener('pointercancel', up);
     }
 
-    /** Karte vor die Kamera heben, zum Betrachter gedreht – quer links, hochkant unten (das Brett bleibt frei) */
+    /** Karte vor die Kamera heben, zum Betrachter gedreht – ganz im Bild und möglichst nicht über ihren Zielen
+     *  (quer: links, rechts oder oben; hochkant: unten). Andere Maße als eine Spielkarte: obj.userData.card = { w, h } */
     private liftToRead(v: Vis): void {
         const cam = this.table.camera, portrait = this.table.isPortrait, dist = 6;
-        const ray = new THREE.Vector3(portrait ? 0 : -0.66, portrait ? -0.62 : 0.02, 0.5).unproject(cam).sub(cam.position).normalize();
+        const size = (v.obj.userData.card as { w: number; h: number } | undefined) ?? { w: CARD_W, h: CARD_H };
+        const high = 2 * dist * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), wide = high * cam.aspect;
+        const fit = portrait ? Math.min(high * 0.3 / size.h, wide * 0.86 / size.w) : Math.min(high * 0.46 / size.h, wide * 0.3 / size.w);
+        const spot = (x: number, y: number, k: number) => {
+            const w = 2 * size.w * fit * k / wide, h = 2 * size.h * fit * k / high;      // Maße im Bild (−1 … 1)
+            return { x: x * (0.97 - w / 2), y: Math.min(y, 0.95 - h / 2), k, w, h };
+        };
+        const spots = portrait ? [spot(0, -0.62, 1)] : [spot(-1, 0.14, 1), spot(1, 0.14, 1), spot(0, 0.95, 0.7)];
+        const goals = (this.client.legalTargets(v.id) ?? []).map(f => this.fieldPos(f).project(cam));
+        const covered = (s: typeof spots[0]) => goals.filter(p => Math.abs(p.x - s.x) < s.w / 2 + 0.04 && Math.abs(p.y - s.y) < s.h / 2 + 0.04).length;
+        const best = spots.reduce((a, b) => (covered(b) < covered(a) ? b : a));
+        const ray = new THREE.Vector3(best.x, best.y, 0.5).unproject(cam).sub(cam.position).normalize();
         v.mode = 'selected';
-        v.goal.copy(cam.position).addScaledVector(ray, dist);
-        const view = 2 * dist * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+        // gleich weit von der Bildebene, sonst wirkt sie am Rand größer als berechnet
+        v.goal.copy(cam.position).addScaledVector(ray, dist / ray.dot(cam.getWorldDirection(new THREE.Vector3())));
         v.read = { yaw: this.table.controls.getAzimuthalAngle(), pitch: this.table.controls.getPolarAngle(), roll: 0,
-            scale: view * (portrait ? 0.3 : 0.46) / CARD_H };
+            scale: fit * best.k };
         v.base = { ...v.base, yaw: nearTurn(v.base.yaw, v.read.yaw) };
         cardLift();
         this.kick();
@@ -569,7 +596,7 @@ export class PieceLayer {
             this.snapField = best;
             if (best) {
                 const fp = this.fieldPos(best);
-                this.snapRing.position.set(fp.x, this.surfaceY + 0.006, fp.z);
+                this.snapRing.position.set(fp.x, fp.y + 0.006, fp.z);
                 vibrate(4);
             }
             this.snapRing.visible = !!best;

@@ -92,8 +92,8 @@ export function setupHud(client: TableClient, texts: HudTexts,
     over.addEventListener('click', ev => {
         const id = (ev.target as HTMLElement).id;
         if (id === 'newround-btn') client.newRound();
-        // Der Hub schließt das Spiel: beim Host für alle, sonst nur bei einem selbst (party-hub/js/launch.js)
-        if (id === 'tohub-btn') window.parent.postMessage({ type: 'TREFFEN_ZUR_LOBBY' }, location.origin);
+        // Der Hub schließt das Spiel (party-hub/js/launch.js). `alle`: was auf dem Knopf stand – beendet wird nur dann für alle
+        if (id === 'tohub-btn') window.parent.postMessage({ type: 'TREFFEN_ZUR_LOBBY', alle: client.isHost }, location.origin);
     });
 
     const scoresLine = (s: TableState, p: PlayState) => {
