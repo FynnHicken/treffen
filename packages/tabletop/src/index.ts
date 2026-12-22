@@ -19,6 +19,8 @@ export { PieceLayer } from './objects/PieceLayer';
 export type { PieceLayerOptions } from './objects/PieceLayer';
 export { createPawn, pawnGeometry, lacqueredWood } from './objects/pawn';
 export { knock, lift, vibrate, setMuted, unlockAudioOnGesture } from './audio/sfx';
+export { diceHit, diceRattle } from './audio/dice';
+export type { DiceSurface } from './audio/dice';
 export { DiceLayer } from './dice/DiceLayer';
 export type { DiceLayerOptions, Obstacle } from './dice/DiceLayer';
 export { createDie, topValue } from './dice/dieMesh';

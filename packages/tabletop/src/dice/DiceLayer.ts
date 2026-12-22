@@ -13,6 +13,7 @@ import type { TableClient } from '../net/TableClient';
 import type { TableState } from '../net/state';
 import { seededRandom } from '../engine/materials';
 import { knock, vibrate } from '../audio/sfx';
+import { diceHit, diceRattle, prepareDiceSounds, type DiceSurface } from '../audio/dice';
 import { createDie, normalForValue, topValue } from './dieMesh';
 import { createCup } from './cup';
 
@@ -28,7 +29,7 @@ export interface DiceLayerOptions {
 }
 
 interface Frame { p: Float32Array; q: Float32Array; }       // je Würfel 3 bzw. 4 Werte
-interface Impact { frame: number; speed: number; }
+interface Impact { frame: number; speed: number; die: number; on: DiceSurface; }
 interface Recording { frames: Frame[]; impacts: Impact[]; corrections: THREE.Quaternion[]; values: number[]; }
 
 const STEP = 1 / 240;
@@ -36,6 +37,7 @@ const RECORD_EVERY = 2;                 // → 120 Bilder/s Aufnahme
 const MAX_SECONDS = 6;
 const GRAVITY = -60;                    // Tisch-Einheiten/s² (1 Einheit ≈ 1,6 cm → wirkt wie echte Schwerkraft)
 const AUTO_SHAKE_SECONDS = 0.6;       // Computer/Würfeln-Knopf: so lange wird der Becher vorher geschüttelt
+const IMPACT_MIN = 0.9;                 // schwächere Stöße (Liegen, Rutschen) sind nicht zu hören
 const TIP_ANGLE = 1.9;                 // Becher kippt beim Auswerfen um ~110°
 
 export class DiceLayer {
@@ -64,7 +66,9 @@ export class DiceLayer {
     private queued: { values: number[]; thr: { power: number; seed: number; seat: number }; shake: number } | null = null;
     /** Wann ich zuletzt selbst den Becher geschüttelt (und losgelassen) habe */
     private lastHandShake = -Infinity;
-    private lastRattle = 0;
+    private nextRattle = 0;
+    /** Schüttelweg seit dem letzten Rasseln */
+    private rattleDue = 0;
     /** Ich trage den Becher gerade zum Nächsten (Engine 2.8) */
     private carry: { pos: THREE.Vector3; released: number } | null = null;
     /** In wessen Becher liegen die Würfel gerade (unsichtbar)? */
@@ -79,6 +83,7 @@ export class DiceLayer {
 
     constructor(private table: TableScene, private client: TableClient, private opts: DiceLayerOptions = {}) {
         this.size = opts.dieSize ?? 0.42;
+        setTimeout(prepareDiceSounds, 1500);
         this.cup = createCup();
         this.cup.visible = false;
         table.scene.add(this.cup);
@@ -217,6 +222,7 @@ export class DiceLayer {
         this.nextImpact = 0;
         this.applyFrame(0, 0);
         this.tipCup();
+        diceRattle(values.length, 0.3 + thr.power * 0.2, this.panAt(this.cupBase));      // rutschen aus dem Becher
         if (thr.seat === this.client.me?.seat) vibrate([12, 30, 18]);
         this.animate();
     }
@@ -256,7 +262,9 @@ export class DiceLayer {
             const b = new CANNON.Body({ mass: 0, material: tableMat, shape: new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)) });
             b.position.set(x, h / 2, z);
             world.addBody(b);
+            return b;
         };
+        const boards = new Set<CANNON.Body>();
         // Tischkante (man fängt die Würfel ab) und Hindernisse (Brett: Würfel prallen an der Kante ab)
         wall(0, hd + 0.5, 2 * hw + 2, 1, 3);
         wall(0, -hd - 0.5, 2 * hw + 2, 1, 3);
@@ -268,8 +276,9 @@ export class DiceLayer {
                 const b = new CANNON.Body({ mass: 0, material: tableMat, shape: new CANNON.Cylinder(o.r, o.r, h, 32) });
                 b.position.set(o.x, h / 2, o.z);
                 world.addBody(b);
+                boards.add(b);
             } else {
-                wall(o.x, o.z, o.w, o.d, h);
+                boards.add(wall(o.x, o.z, o.w, o.d, h));
             }
         }
 
@@ -280,6 +289,7 @@ export class DiceLayer {
         const cup = this.cupPosition(seat);
         const speed = 6 + thr.power * 9;
         const impacts: Impact[] = [];
+        const touched: DiceSurface[] = values.map(() => 'table');       // womit der Würfel in diesem Schritt zusammenstößt
         const bodies = values.map((_, i) => {
             const b = new CANNON.Body({
                 mass: 1, material: dieMat, shape: new CANNON.Box(new CANNON.Vec3(this.size / 2, this.size / 2, this.size / 2)),
@@ -293,8 +303,7 @@ export class DiceLayer {
             b.velocity.set(v.x, 2.5 + rnd() * 2, v.z);
             b.angularVelocity.set((rnd() - 0.5) * 30, (rnd() - 0.5) * 30, (rnd() - 0.5) * 30);
             b.addEventListener('collide', (e: any) => {
-                const s = Math.abs(e.contact?.getImpactVelocityAlongNormal?.() ?? 0);
-                if (s > 1.2) impacts.push({ frame: -1, speed: s });
+                touched[i] = boards.has(e.body) ? 'board' : e.body.mass > 0 ? 'die' : 'table';
             });
             world.addBody(b);
             return b;
@@ -312,9 +321,17 @@ export class DiceLayer {
         record();
         const maxSteps = MAX_SECONDS / STEP;
         for (let step = 1; step <= maxSteps; step++) {
-            const before = impacts.length;
+            touched.fill('table');
+            const was = bodies.map(b => ({ v: b.velocity.clone(), w: b.angularVelocity.clone() }));
             world.step(STEP);
-            for (let k = before; k < impacts.length; k++) impacts[k].frame = frames.length;
+            // Stöße an der plötzlichen Änderung von Flug und Drehung erkennen: So klackt auch jedes Umkippen beim
+            // Kullern, wenn der Würfel den Tisch gar nicht mehr verlässt (dafür meldet cannon kein „collide“).
+            bodies.forEach((b, die) => {
+                const { v, w } = was[die];
+                const push = Math.hypot(b.velocity.x - v.x, b.velocity.y - v.y - GRAVITY * STEP, b.velocity.z - v.z);
+                const speed = push + b.angularVelocity.vsub(w).length() * this.size / 2;
+                if (speed > IMPACT_MIN) impacts.push({ frame: frames.length, speed, die, on: touched[die] });
+            });
             if (step % RECORD_EVERY === 0) record();
             if (step > 60 && bodies.every(b => b.sleepState === CANNON.Body.SLEEPING)) break;
         }
@@ -327,12 +344,12 @@ export class DiceLayer {
             const got = topValue(q);
             return new THREE.Quaternion().setFromUnitVectors(normalForValue(want), normalForValue(got));
         });
-        // Aufprall-Geräusche ausdünnen (max. eins pro 40 ms)
+        // Ein Stoß verteilt sich auf mehrere Rechenschritte: je Würfel den stärksten in 33 ms behalten
         const thinned: Impact[] = [];
         for (const im of impacts) {
-            const prev = thinned[thinned.length - 1];
-            if (!prev || im.frame - prev.frame >= 5) thinned.push(im);
-            else prev.speed = Math.max(prev.speed, im.speed);
+            const prev = thinned.filter(t => t.die === im.die).pop();
+            if (!prev || im.frame - prev.frame >= 4) thinned.push(im);
+            else if (im.speed > prev.speed) { prev.speed = im.speed; prev.on = im.on; }
         }
         return { frames, impacts: thinned, corrections, values };
     }
@@ -446,14 +463,28 @@ export class DiceLayer {
 
     private addShake(amount: number): void {
         if (!this.holding) return;
-        const before = this.holding.power;
-        this.holding.power = Math.min(1, before + amount);
-        // Rasseln im Becher, nicht zu oft
-        if (Math.floor(before * 25) !== Math.floor(this.holding.power * 25)) {
-            knock(0.18 + this.holding.power * 0.2, 2.4 + Math.random() * 0.6);
+        this.holding.power = Math.min(1, this.holding.power + amount);
+        // Rasseln im Takt der Bewegung – auch noch, wenn die volle Kraft schon erreicht ist
+        this.rattleDue += amount;
+        if (this.rattleDue > 0.025 && this.rattle(0.25 + this.holding.power * 0.35)) {
+            this.rattleDue = 0;
             vibrate(5);
         }
         this.animate();
+    }
+
+    /** Links/rechts im Stereobild, je nachdem wo der Punkt gerade auf dem Bildschirm liegt */
+    private panAt(p: THREE.Vector3): number {
+        return THREE.MathUtils.clamp(p.clone().project(this.table.camera).x, -1, 1) * 0.6;
+    }
+
+    /** Die Würfel im Becher rasseln lassen (höchstens alle 60–110 ms); false = gerade erst gerasselt */
+    private rattle(strength: number): boolean {
+        const now = performance.now();
+        if (now < this.nextRattle) return false;
+        this.nextRattle = now + 60 + Math.random() * 50;
+        diceRattle(this.count, strength, this.panAt(this.cupBase));
+        return true;
     }
 
     /** Würfeln: per Becher (Stärke aus dem Schütteln) oder per Knopf. */
@@ -494,7 +525,7 @@ export class DiceLayer {
                 });
                 if (g.t >= 1) {
                     this.dice.forEach(d => { d.visible = false; d.scale.setScalar(1); });
-                    knock(0.22, 2.7);
+                    diceRattle(this.count, 0.32, this.panAt(this.cupBase));
                     this.inCup = g.seat;
                     this.gather = null;
                 }
@@ -505,9 +536,11 @@ export class DiceLayer {
                 this.playTime += dt;
                 const f = this.playTime * 120;
                 const i = Math.floor(f);
-                while (this.nextImpact < rec.impacts.length && rec.impacts[this.nextImpact].frame <= i) {
+                // Etwas vorausschauen und auf die Millisekunde einplanen – sonst klebt der Rhythmus an der Bildrate
+                while (this.nextImpact < rec.impacts.length && rec.impacts[this.nextImpact].frame <= f + 6) {
                     const im = rec.impacts[this.nextImpact++];
-                    knock(Math.min(0.75, 0.12 + im.speed / 12), 2.1 + Math.random() * 0.4);
+                    const at = new THREE.Vector3().fromArray(rec.frames[Math.min(im.frame, rec.frames.length - 1)].p, im.die * 3);
+                    diceHit(im.on, Math.pow(im.speed / 22, 0.85), this.panAt(at), (im.frame - f) / 120);
                 }
                 if (i >= rec.frames.length - 1) {
                     this.applyFrame(rec.frames.length - 1, 0);
@@ -566,10 +599,7 @@ export class DiceLayer {
                     // kurz schütteln (Computer/Knopf), mit Rasseln
                     q.shake -= dt;
                     autoShake = true;
-                    if (now - this.lastRattle > 85 + Math.random() * 60) {
-                        this.lastRattle = now;
-                        knock(0.2 + Math.random() * 0.12, 2.4 + Math.random() * 0.6);
-                    }
+                    this.rattle(0.4);
                 } else { this.queued = null; this.startPlayback(q.values, q.thr); }
                 busy = true;
             }
@@ -579,6 +609,7 @@ export class DiceLayer {
             const shaking = autoShake || (mine && this.holding) || (seat !== null && now - (this.shakingOthers.get(seat) ?? 0) < 400);
             cup.rotation.set(0, 0, 0);
             if (shaking) {
+                if (!autoShake && !mine) this.rattle(0.28);         // jemand anderes schüttelt von Hand
                 const amp = mine && this.holding ? 0.04 + this.holding.power * 0.08 : 0.08;
                 cup.position.set(base.x + Math.sin(now / 37) * amp, 0.55 + lift + Math.sin(now / 53) * amp, base.z + Math.cos(now / 41) * amp);
                 cup.rotation.set(Math.sin(now / 45) * amp * 2, 0, Math.cos(now / 39) * amp * 2);

@@ -6,7 +6,8 @@ let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
 let muted = false;
 
-function audio(): AudioContext | null {
+/** Gemeinsamer AudioContext (null = stumm oder nicht unterstützt) */
+export function audio(): AudioContext | null {
     if (muted) return null;
     if (!ctx) {
         const AC = window.AudioContext || (window as any).webkitAudioContext;
