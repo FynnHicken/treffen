@@ -7,7 +7,7 @@
 const ID_RE = /^[a-z0-9_]{1,32}$/;
 
 // Spiele mit eigenem Dienst (nicht im gemeinsamen Spieleserver)
-export const STATIC_GAME_IDS = ['skribbol', 'uno', 'codenames', 'price_guess', 'monopoly', 'cs2'];
+export const STATIC_GAME_IDS = ['price_guess', 'monopoly', 'cs2'];
 // Falls die Liste (noch) nicht erreichbar ist: der Stand, der vor game.json fest eingetragen war
 export const FALLBACK_SERVER_GAME_IDS = ['skribbol_v2', 'mensch', 'schach', 'maumau', 'monopoly2', 'aale'];
 

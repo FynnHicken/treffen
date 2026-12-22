@@ -29,10 +29,10 @@ fi
 
 if [ -n "$MY_DOMAIN" ] && [ "$MY_DOMAIN" != "localhost" ]; then
     echo "No-IP Domain erkannt: $MY_DOMAIN (Starte mit Caddy HTTPS Reverse-Proxy)"
-    $COMPOSE -f docker-compose.yml -f docker-compose.caddy.yml up -d --build
+    $COMPOSE -f docker-compose.yml -f docker-compose.caddy.yml up -d --build --remove-orphans
 else
     echo "Starte im lokalen Modus (Portal auf Port 8000)..."
-    $COMPOSE up -d --build
+    $COMPOSE up -d --build --remove-orphans
 fi
 
 echo ""
@@ -41,9 +41,6 @@ echo "🎉 Treffen läuft erfolgreich!"
 echo "=========================================================="
 echo "• Treffen Portal:    http://localhost:8000"
 echo "  (alle Spiele laufen darüber)"
-echo "• Direkt – skribbl:   http://localhost:8080/skribbl/"
-echo "• Direkt – UNO:       http://localhost:8086"
-echo "• Direkt – Codenames: http://localhost:5005"
 echo "• Direkt – GTP:       http://localhost:8088/price-guess/"
 echo "• Direkt – Monopoly:  http://localhost:8090"
 echo "• Direkt – Spieleserver: http://localhost:8095/mensch/ (Liste: /api/games)"

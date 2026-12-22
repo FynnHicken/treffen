@@ -72,7 +72,7 @@ if [[ -n "$ENGINE" ]] && ! "$ENGINE" compose version >/dev/null 2>&1; then
   fi
 fi
 has '\.sh$' && add "infra:shell-syntax" sh 'for f in $(git ls-files "*.sh"); do bash -n "$f" || exit 1; done'
-for g in uno codenames skribbl guess-the-price; do
+for g in guess-the-price; do
   has "^games/$g/" && add "$g" ci "keine schnellen lokalen Tests – Browser-Test über den Hub im großen CI-Lauf"
 done
 

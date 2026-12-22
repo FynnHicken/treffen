@@ -223,9 +223,4 @@ function updateHostPermissionsUI() {
             }
         }
     }
-
-    // 4. Update Skribbl settings UI state
-    if (partyState.activeModalGameId === "skribbol") {
-        applySkribblSettingsUI();
-    }
 }

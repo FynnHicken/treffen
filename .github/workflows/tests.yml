@@ -132,7 +132,7 @@ jobs:
           docker compose up -d --build
           docker compose exec -T partyhub nginx -t
           docker build -q -t treffen-ui-test -f games/monopoly/tests/ui/Containerfile games/monopoly/tests/ui
-          for u in api/games cs2/healthz price-guess-api/category price-guess/ skribbl/ monopoly/; do
+          for u in api/games cs2/healthz price-guess-api/category price-guess/ monopoly/; do
             for i in $(seq 1 90); do curl -sf "http://127.0.0.1:8000/$u" >/dev/null && break; sleep 1; done
             curl -sf "http://127.0.0.1:8000/$u" >/dev/null || { echo "::error::/$u antwortet nicht"; exit 1; }
           done

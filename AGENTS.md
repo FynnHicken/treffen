@@ -42,7 +42,6 @@ Zeilen): gezielt suchen (`grep -n`), Einstiegspunkte stehen in der Karte.
 | Teil | Pfad | Stack | Port | Hub-Pfad |
 |---|---|---|---|---|
 | Hub-Seite / Sync-Server | `party-hub/`, `party-server/` | Vanilla JS + Nginx / Node `ws` | 8000 / 3001 | `/`, `/party-ws` |
-| skribbl (Legacy), UNO, Codenames | `games/{skribbl,uno,codenames}/` | Go / Node / Flask | 8080 / 8085 / 5000 | `/skribbl/` … |
 | Guess The Price | `games/guess-the-price/` | React + Express/Prisma | 8088 / 3005 | `/price-guess/` |
 | Monopoly 3D | `games/monopoly/` | FastAPI + Three.js | 8090 | `/monopoly/` |
 | Gemeinsamer Spieleserver | `games-server/` + alle `games/*/` mit `game.json` | FastAPI (Spieltisch + Skribbol) | ab 8095 (`GAMES_WORKERS`) | `/<spiel>/`, `/api/games` |

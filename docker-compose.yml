@@ -54,57 +54,6 @@ services:
       - party-net
 
   # =========================================================================
-  # Spiel 1: skribbl (Zeichnen & Raten in Go)
-  # =========================================================================
-  skribbl:
-    build:
-      context: ./games/skribbl
-      dockerfile: linux.Dockerfile
-    container_name: skribbl
-    restart: unless-stopped
-    environment:
-      - ROOT_PATH=/skribbl
-      - CLIENTS_PER_IP_LIMIT=24
-      # Hub-Tickets: daraus kommt der Avatar des Spielers
-      - TREFFEN_TICKET_SECRET=${TREFFEN_TICKET_SECRET:-}
-    ports:
-      - "8080:8080"
-    networks:
-      - party-net
-
-  # =========================================================================
-  # Spiel 2: UNO / SunoS (Karten-Klassiker in Node.js)
-  # =========================================================================
-  uno:
-    build:
-      context: ./games/uno
-      dockerfile: Dockerfile
-    container_name: uno
-    restart: unless-stopped
-    environment:
-      - PORT=8085
-    volumes:
-      - ./games/uno/client:/app/client:ro
-    ports:
-      - "8086:8085"
-    networks:
-      - party-net
-
-  # =========================================================================
-  # Spiel 3: Codenames (Geheimdienst-Worträtsel in Python/Flask)
-  # =========================================================================
-  codenames:
-    build:
-      context: ./games/codenames
-      dockerfile: Dockerfile
-    container_name: codenames
-    restart: unless-stopped
-    ports:
-      - "5005:5000"
-    networks:
-      - party-net
-
-  # =========================================================================
   # Spiel 4: Guess The Price - Backend (Express + Prisma/SQLite + WebSockets)
   # Schema wird beim Start per "prisma db push" angelegt und neu befüllt
   # =========================================================================

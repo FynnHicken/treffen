@@ -82,7 +82,7 @@ function gameMeta(g) {
 
 function coverHtml(g, cls) {
     if (g.cover) return `<img class="${cls}" src="${escapeHtml(g.cover)}" alt="" loading="lazy" decoding="async">`;
-    // Spiele ohne Titelbild (Codenames): Muster aus Kartenfarben
+    // Spiele ohne Titelbild: Muster aus Kartenfarben
     const colors = ["#ff6b6b", "#5aa0ff", "#3a3f63", "#5aa0ff", "#ff6b6b"];
     const cells = Array.from({ length: 25 }, (_, i) => `<span style="background:${colors[(i * 7 + 3) % 5]}"></span>`).join("");
     return `<div class="${cls} cover-pattern" aria-hidden="true">${cells}</div>`;
@@ -126,7 +126,6 @@ function renderStageTile(ctx) {
             <h1 class="stage-title">${escapeHtml(g.title)}</h1>
             <p class="stage-desc">${escapeHtml(g.desc || "")}</p>
             <div class="chips">
-                ${g.legacy ? '<span class="chip legacy">LEGACY</span>' : ""}
                 <span class="chip">${g.minPlayers}–${g.maxPlayers} Spieler</span>
                 <span class="chip">ca. ${g.minutes >= 60 ? "60+" : g.minutes} Min</span>
                 <span class="chip ${g.fit.tone}">${escapeHtml(g.fit.long)}</span>
@@ -217,10 +216,9 @@ function renderGameTile(g, ctx) {
     const mine = partyState.userVotedGame === g.id;
     const votes = ctx.voting && g.votes > 0 ? `<span class="game-votes ${mine ? "mine" : ""}"><span class="vote-count">${g.votes}</span> ✋</span>` : "";
     const fitCls = g.fit.tone === "warn" ? "warn-fit" : "";
-    const legacyBadge = g.legacy ? `<span class="game-legacy-tag">LEGACY</span>` : "";
     return `
         <button type="button" class="game-btn ${on ? "on" : ""} ${fitCls}" data-act="select" data-game="${g.id}" aria-pressed="${on}">
-            <span class="game-media">${coverHtml(g, "game-cover")}${legacyBadge}${votes}</span>
+            <span class="game-media">${coverHtml(g, "game-cover")}${votes}</span>
             <span class="game-info">
                 <span class="game-text"><span class="game-title">${escapeHtml(g.title)}</span><span class="game-meta">${gameMeta(g)}</span></span>
                 <span class="fit ${g.fit.tone}">${escapeHtml(g.fit.short)}</span>
@@ -261,7 +259,7 @@ const TILE_ACTIONS = {
     start: el => openGameModal(el.dataset.game),
     vote: el => castVote(el.dataset.game),
     "vote-toggle": () => toggleVoteMode(),
-    rejoin: () => { const a = partyState.activeGame; if (a && partyState.games[a.gameId]) startGameView(partyState.games[a.gameId], a.lobbyId); },
+    rejoin: () => { const a = partyState.activeGame; if (a && partyState.games[a.gameId]) startGameView(partyState.games[a.gameId]); },
     random: () => {
         if (!partyState.isHost) { showToast("🎰 Den Hebel zieht der Host."); return; }
         openSlotMachineModal();

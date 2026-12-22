@@ -14,18 +14,6 @@ export TREFFEN_TICKET_SECRET
 echo "Starting party-server..."
 cd /app/party-server && PORT=3001 GAMES_CATALOG_URL=http://127.0.0.1:8095/api/games node server.js &
 
-# 2. Skribbl (Go on port 8081)
-if [ -f /app/skribbl/scribblers ]; then
-    echo "Starting skribbl..."
-    cd /app/skribbl && PORT=8081 ROOT_PATH=/skribbl ./scribblers &
-fi
-
-# 3. UNO (Node.js on port 8085)
-if [ -f /app/uno/build/build.js ]; then
-    echo "Starting uno..."
-    cd /app/uno && PORT=8085 node build/build.js &
-fi
-
 # 4. Monopoly (Python on port 8090)
 if [ -f /app/monopoly/server/main.py ]; then
     echo "Starting monopoly..."
@@ -43,12 +31,6 @@ GAMES_PID=$!
 if [ -f /app/cs2/allinone.sh ]; then
     echo "Starting cs2..."
     sh /app/cs2/allinone.sh &
-fi
-
-# 5. Codenames (Python on port 5000)
-if [ -d /app/codenames/codenames ]; then
-    echo "Starting codenames..."
-    cd /app/codenames && python3 -m codenames &
 fi
 
 # 6. Guess The Price (Node.js on port 3005)

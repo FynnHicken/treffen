@@ -37,7 +37,7 @@ function handleServerMessage(data) {
 
             partyState.activeGame = (data.activeGame && data.activeGame.gameId) ? data.activeGame : null;
             if (!partyState.activeGame) {
-                partyState.manuallyExitedGameKey = null;
+                partyState.manuallyExitedGameId = null;
             }
             if (Array.isArray(data.history)) partyState.history = data.history;
 
@@ -73,13 +73,6 @@ function handleServerMessage(data) {
                 if (data.isVotingActive !== undefined) {
                     partyState.isVotingActive = !!data.isVotingActive;
                 }
-                if (data.gameSettings && data.gameSettings.skribbol) {
-                    partyState.skribblSettings = {
-                        ...partyState.skribblSettings,
-                        ...data.gameSettings.skribbol
-                    };
-                }
-
                 updateHeaderUserBadge();
                 renderPlayerRoster();
                 applyVoteStateUI();
@@ -87,37 +80,21 @@ function handleServerMessage(data) {
 
                 if (partyState.activeModalGameId) {
                     renderModalReadiness();
-                    if (partyState.activeModalGameId === "skribbol") {
-                        applySkribblSettingsUI();
-                    }
                 }
 
                 if (data.activeGame && data.activeGame.gameId) {
-                    if (data.activeGame.lobbyId) {
-                        partyState.currentLobbyId = data.activeGame.lobbyId;
-                    }
                     const overlay = document.getElementById("activeGameOverlay");
                     const isOverlayActive = overlay && overlay.classList.contains("active");
-                    const iframe = document.getElementById("gameIframe");
-
-                    const activeKey = `${data.activeGame.gameId}:${data.activeGame.lobbyId || ""}`;
-                    if (isOverlayActive && iframe && data.activeGame.gameId === "skribbol" && data.activeGame.lobbyId) {
-                        const expectedLobbyPath = `/skribbl/lobby/${data.activeGame.lobbyId}`;
-                        if (!iframe.src.includes(expectedLobbyPath)) {
-                            console.log("Updating iframe src to active Skribbl lobby:", expectedLobbyPath);
-                            const userName = partyState.currentUser ? partyState.currentUser.name : "Gast";
-                            const skribblSession = getSkribblUserSession();
-                            iframe.src = `${expectedLobbyPath}?username=${encodeURIComponent(userName)}&usersession=${skribblSession}${gameTicketFragment()}`;
-                        }
-                    } else if (
+                    const activeId = data.activeGame.gameId;
+                    if (
                         !isOverlayActive &&
                         sessionStorage.getItem(STORAGE_KEY_JOINED) === "true" &&
-                        partyState.manuallyExitedGameKey !== activeKey &&
-                        _launchingGameKey !== activeKey
+                        partyState.manuallyExitedGameId !== activeId &&
+                        _launchingGameId !== activeId
                     ) {
-                        const game = partyState.games[data.activeGame.gameId];
+                        const game = partyState.games[activeId];
                         if (game) {
-                            executeCountdownAndLaunch(game, data.activeGame.lobbyId);
+                            executeCountdownAndLaunch(game);
                         }
                     }
                 }
@@ -155,19 +132,6 @@ function handleServerMessage(data) {
             }, 900);
             break;
 
-        case "GAME_SETTINGS_SYNC":
-        case "GAME_SETTINGS_UPDATE":
-            if (data.gameId === "skribbol" && data.settings) {
-                partyState.skribblSettings = {
-                    ...partyState.skribblSettings,
-                    ...data.settings
-                };
-                if (partyState.activeModalGameId === "skribbol") {
-                    applySkribblSettingsUI();
-                }
-            }
-            break;
-
         case "PRESENCE_PING":
         case "PLAYER_LEFT":
             if (data.name) {
@@ -178,9 +142,6 @@ function handleServerMessage(data) {
 
         case "OPEN_GAME_MODAL":
             if (data.gameId && partyState.games[data.gameId]) {
-                if (data.lobbyId) {
-                    partyState.currentLobbyId = data.lobbyId;
-                }
                 showModalUI(data.gameId);
                 if (data.initiatedBy && partyState.currentUser && data.initiatedBy !== partyState.currentUser.name) {
                     showToast(`🔔 ${data.initiatedBy} lädt zu ${partyState.games[data.gameId].title} ein!`);
@@ -216,11 +177,8 @@ function handleServerMessage(data) {
 
         case "LAUNCH_GAME":
             if (data.gameId && partyState.games[data.gameId]) {
-                partyState.manuallyExitedGameKey = null;
-                if (data.lobbyId) {
-                    partyState.currentLobbyId = data.lobbyId;
-                }
-                executeCountdownAndLaunch(partyState.games[data.gameId], data.lobbyId);
+                partyState.manuallyExitedGameId = null;
+                executeCountdownAndLaunch(partyState.games[data.gameId]);
             }
             break;
 
@@ -268,9 +226,6 @@ function handleServerMessage(data) {
                 updateHostPermissionsUI();
                 if (partyState.activeModalGameId) {
                     renderModalReadiness();
-                    if (partyState.activeModalGameId === "skribbol") {
-                        applySkribblSettingsUI();
-                    }
                 }
 
                 if (isNewHostMe) {

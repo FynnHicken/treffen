@@ -1,13 +1,11 @@
 # Treffen – Der Spieleabend
 
 Komplettes, orchestriertes Paket für deinen Spieleabend-Server mit synchroner Party-Lobby, Live-Präsenz und diesen Spielen:
--  **skribbl** (Go)
--  **UNO** (Node.js)
--  **Codenames** (Python)
 -  **Guess The Price** (React / Express / SQLite)
 -  **Monopoly 3D** (FastAPI / Three.js)
+-  **Skribbol** (Zeichnen und Raten, FastAPI)
 -  **CS2-Inventar** (React Router / PostgreSQL)
--  **Mensch ärgere dich nicht**, **Schach**, **Mau-Mau** (eigener 3D-Spieltisch, FastAPI / Three.js)
+-  **Mensch ärgere dich nicht**, **Schach**, **Mau-Mau**, **Aale** (eigener 3D-Spieltisch, FastAPI / Three.js)
 
 ---
 

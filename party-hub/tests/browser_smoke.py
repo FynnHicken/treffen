@@ -51,8 +51,8 @@ async def main():
         ok(await visible(host, "#stageStartBtn"), "Host sieht START auf der Bühne")
         ok(not await visible(guest, "#stageStartBtn"), "Gast sieht keinen START-Knopf")
         ok(not await visible(guest, "#voteBanner"), "Ohne Abstimmung keine Abstimmungs-Kachel")
-        await guest.click('[data-game-id="uno"] .game-btn')
-        ok("UNO" in await guest.locator(".stage-title").inner_text(), "Klick auf eine Spiel-Kachel zeigt das Spiel auf der Bühne")
+        await guest.click('[data-game-id="mensch"] .game-btn')
+        ok("Mensch" in await guest.locator(".stage-title").inner_text(), "Klick auf eine Spiel-Kachel zeigt das Spiel auf der Bühne")
         ok(await visible(host, "#toggleVoteBtn"), "Host sieht Abstimmungs-Knopf")
         ok(not await visible(guest, "#toggleVoteBtn"), "Gast sieht Abstimmungs-Knopf nicht (Standard: nur Host)")
 

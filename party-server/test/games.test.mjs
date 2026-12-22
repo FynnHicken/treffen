@@ -18,7 +18,7 @@ test('Neues Spiel aus /api/games wird bekannt, ungültige IDs nicht', async () =
     const reg = createGameRegistry({ url: 'http://x/api/games', fetchImpl: okFetch(body), log: quiet });
     assert.equal(await reg.refresh(), true);
     assert.ok(reg.isKnown('codenames2'));
-    assert.ok(reg.isKnown('uno'), 'feste Spiele bleiben');
+    assert.ok(reg.isKnown('monopoly'), 'feste Spiele bleiben');
     assert.equal(reg.isKnown('aale'), false, 'nicht mehr gelistet');
     assert.equal(reg.isKnown('../böse'), false);
     assert.deepEqual(idsFromCatalog(body), ['mensch', 'codenames2']);

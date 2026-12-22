@@ -1,55 +1,4 @@
 // ==========================================================================
-// Helpers: Deterministic & Random UUIDs and Skribbl Lobby API
-// ==========================================================================
-
-function generateUUID() {
-    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-        return crypto.randomUUID();
-    }
-    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function(c) {
-        const r = Math.random() * 16 | 0;
-        const v = c === "x" ? r : (r & 0x3 | 0x8);
-        return v.toString(16);
-    });
-}
-
-async function createSkribblLobby(lobbyId, hostName, settings = {}) {
-    const s = settings || {};
-    const params = new URLSearchParams({
-        lobby_id: lobbyId,
-        username: hostName || "Party-Host",
-        language: s.language || "german",
-        drawing_time: String(s.drawingTime || "80"),
-        rounds: String(s.rounds || "3"),
-        max_players: "12",
-        custom_words: s.customWords || "",
-        custom_words_per_turn: "1",
-        clients_per_ip_limit: "24",
-        words_per_turn: "3",
-        word_select_mode: s.mode || "classic",
-        score_calculation: "chill"
-    });
-
-    const endpoints = ['/skribbl/v1/lobby', '/v1/lobby'];
-    for (const ep of endpoints) {
-        try {
-            const res = await fetch(ep, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: params.toString()
-            });
-            if (res.ok) {
-                console.log(`Skribbl lobby created successfully via ${ep}:`, lobbyId);
-                return true;
-            }
-        } catch (e) {
-            console.warn(`Skribbl creation attempt failed at ${ep}:`, e);
-        }
-    }
-    return false;
-}
-
-// ==========================================================================
 // Game Modal & Synchronization Flow (Host Controls & Readiness)
 // ==========================================================================
 
@@ -59,18 +8,11 @@ window.openGameModal = function(gameId) {
         showToast("⚠️ Nur der Party-Leader kann ein Spiel auswählen!");
         return;
     }
-    if (gameId === "skribbol") {
-        // Jede Runde bekommt eine neue Lobby: eine alte (leere) Lobby derselben ID
-        // übernimmt die neuen Einstellungen nicht und kann gerade vom skribbl-
-        // Aufräumlauf gelöscht werden – Gäste landen dann auf einer Fehlerseite.
-        partyState.currentLobbyId = generateUUID();
-    }
     showModalUI(gameId);
     broadcast({
         type: "OPEN_GAME_MODAL",
         room: ROOM_CODE,
         gameId: gameId,
-        lobbyId: partyState.currentLobbyId,
         userId: partyState.currentUser ? partyState.currentUser.id : null,
         initiatedBy: partyState.currentUser ? partyState.currentUser.name : "Party-Host"
     });
@@ -112,16 +54,6 @@ function showModalUI(gameId) {
         }
     }
 
-    const skribblSettingsSection = document.getElementById("skribblSettingsSection");
-    if (skribblSettingsSection) {
-        if (gameId === "skribbol") {
-            skribblSettingsSection.style.display = "flex";
-            applySkribblSettingsUI();
-        } else {
-            skribblSettingsSection.style.display = "none";
-        }
-    }
-
     updateHostPermissionsUI();
     syncPresence();
     renderModalReadiness();
@@ -132,8 +64,6 @@ function showModalUI(gameId) {
 window.closeGameModal = function() {
     const modalEl = document.getElementById("gameModal");
     if (modalEl) modalEl.style.display = "none";
-    const skribblSettingsSection = document.getElementById("skribblSettingsSection");
-    if (skribblSettingsSection) skribblSettingsSection.style.display = "none";
     partyState.activeModalGameId = null;
 
     // Only host broadcasts CLOSE_GAME_MODAL to all other players
@@ -227,7 +157,7 @@ window.toggleMyReadyState = function() {
     renderModalReadiness();
 };
 
-window.launchCurrentGame = async function() {
+window.launchCurrentGame = function() {
     if (!partyState.isHost) {
         showToast("⚠️ Nur der Party-Leader kann das Spiel starten!");
         return;
@@ -240,69 +170,35 @@ window.launchCurrentGame = async function() {
     const launchBtn = document.getElementById("launchGameBtn");
     if (launchBtn) {
         launchBtn.disabled = true;
-        launchBtn.innerText = "⏳ Initialisiere Lobby...";
+        launchBtn.innerText = "⏳ Startet …";
     }
 
-    let lobbyId = null;
-    if (gameId === "skribbol") {
-        lobbyId = partyState.currentLobbyId || generateUUID();
-        partyState.currentLobbyId = lobbyId;
-        const hostName = partyState.currentUser ? partyState.currentUser.name : "Party-Host";
-
-        let created = false;
-        try {
-            created = await createSkribblLobby(lobbyId, hostName, partyState.skribblSettings);
-            if (!created) {
-                // z. B. ID schon vergeben: einmal mit frischer ID versuchen
-                lobbyId = generateUUID();
-                partyState.currentLobbyId = lobbyId;
-                created = await createSkribblLobby(lobbyId, hostName, partyState.skribblSettings);
-            }
-        } catch (e) {
-            console.error("Error creating Skribbl lobby:", e);
-        }
-        if (!created) {
-            // Nicht alle auf eine skribbl-Fehlerseite schicken
-            showToast("⚠️ skribbl-Lobby konnte nicht angelegt werden – bitte nochmal starten.");
-            if (launchBtn) {
-                launchBtn.disabled = false;
-                launchBtn.innerText = `🚀 ${game.title} starten`;
-            }
-            return;
-        }
-    }
-
-    partyState.manuallyExitedGameKey = null;
+    partyState.manuallyExitedGameId = null;
     if (socketConnected) {
         // Server broadcastet LAUNCH_GAME an alle inkl. Host → kein lokaler Doppel-Countdown
         sendSocketMessage({
             type: "LAUNCH_GAME",
             room: ROOM_CODE,
             gameId: gameId,
-            lobbyId: lobbyId,
             userId: partyState.currentUser ? partyState.currentUser.id : null
         });
     } else {
-        executeCountdownAndLaunch(game, lobbyId);
+        executeCountdownAndLaunch(game);
     }
 };
 
 let _launchCountdownTimer = null;
-let _launchingGameKey = null;
+let _launchingGameId = null;
 
-function executeCountdownAndLaunch(game, lobbyId) {
-    if (lobbyId) {
-        partyState.currentLobbyId = lobbyId;
-    }
-    const key = `${game.id}:${lobbyId || partyState.currentLobbyId || ""}`;
-    if (_launchCountdownTimer && _launchingGameKey === key) {
+function executeCountdownAndLaunch(game) {
+    if (_launchCountdownTimer && _launchingGameId === game.id) {
         return;
     }
     if (_launchCountdownTimer) {
         clearInterval(_launchCountdownTimer);
         _launchCountdownTimer = null;
     }
-    _launchingGameKey = key;
+    _launchingGameId = game.id;
 
     const gameModal = document.getElementById("gameModal");
     if (gameModal) gameModal.style.display = "none";
@@ -326,22 +222,11 @@ function executeCountdownAndLaunch(game, lobbyId) {
         } else {
             clearInterval(_launchCountdownTimer);
             _launchCountdownTimer = null;
-            _launchingGameKey = null;
+            _launchingGameId = null;
             countdownEl.style.display = "none";
-            startGameView(game, partyState.currentLobbyId);
+            startGameView(game);
         }
     }, 800);
-}
-
-function getSkribblUserSession() {
-    let session = sessionStorage.getItem("skribbl_tab_session");
-    if (!session) {
-        session = generateUUID();
-        try {
-            sessionStorage.setItem("skribbl_tab_session", session);
-        } catch (e) {}
-    }
-    return session;
 }
 
 /** Signiertes Spiel-Ticket als URL-Fragment (geht nicht an Server/Logs, das Spiel liest es selbst) */
@@ -349,25 +234,11 @@ function gameTicketFragment() {
     return partyState.gameTicket ? `#ticket=${encodeURIComponent(partyState.gameTicket)}` : "";
 }
 
-function getGameUrl(game, lobbyId) {
+function getGameUrl(game) {
     const userName = partyState.currentUser ? partyState.currentUser.name : "Gast";
     if (game.fromCatalog) {
         // Spiele aus games/*/game.json: alle nehmen Raum, Name und Ticket gleich entgegen
         return `${game.embedUrl}?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
-    } else if (game.id === "skribbol") {
-        const id = lobbyId || partyState.currentLobbyId;
-        const skribblSession = getSkribblUserSession();
-        if (id) {
-            return `/skribbl/lobby/${id}?username=${encodeURIComponent(userName)}&usersession=${skribblSession}${gameTicketFragment()}`;
-        }
-        // Fallback: Never send party guests to /skribbl/ (isolated lobby creation screen)!
-        // Use a deterministic room-scoped lobby id so all guests automatically join the party lobby:
-        const fallbackRoomLobby = `room-${ROOM_CODE.toLowerCase()}`;
-        return `/skribbl/lobby/${fallbackRoomLobby}?username=${encodeURIComponent(userName)}&usersession=${skribblSession}${gameTicketFragment()}`;
-    } else if (game.id === "uno") {
-        return `/uno/?lobby=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}`;
-    } else if (game.id === "codenames") {
-        return `/codenames/g/${encodeURIComponent(ROOM_CODE)}?name=${encodeURIComponent(userName)}`;
     } else if (game.id === "monopoly") {
         return `/monopoly/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}&host=${partyState.isHost ? '1' : '0'}${gameTicketFragment()}`;
     } else if (game.id === "cs2") {
@@ -378,7 +249,7 @@ function getGameUrl(game, lobbyId) {
     return game.embedUrl;
 }
 
-function startGameView(game, lobbyId) {
+function startGameView(game) {
     const overlay = document.getElementById("activeGameOverlay");
     const iframe = document.getElementById("gameIframe");
     const hudTitle = document.getElementById("hudGameTitle");
@@ -390,7 +261,7 @@ function startGameView(game, lobbyId) {
     if (hudStatus) hudStatus.innerText = `${partyState.players.length} im Raum`;
 
     if (game.embedUrl) {
-        iframe.src = getGameUrl(game, lobbyId);
+        iframe.src = getGameUrl(game);
     } else {
         iframe.srcdoc = `
             <!DOCTYPE html>
@@ -444,12 +315,12 @@ function doExitGameView() {
     if (_launchCountdownTimer) {
         clearInterval(_launchCountdownTimer);
         _launchCountdownTimer = null;
-        _launchingGameKey = null;
+        _launchingGameId = null;
         const countdownEl = document.getElementById("countdownOverlay");
         if (countdownEl) countdownEl.style.display = "none";
     }
     if (partyState.activeGame && partyState.activeGame.gameId) {
-        partyState.manuallyExitedGameKey = `${partyState.activeGame.gameId}:${partyState.activeGame.lobbyId || ""}`;
+        partyState.manuallyExitedGameId = partyState.activeGame.gameId;
     }
     const overlay = document.getElementById("activeGameOverlay");
     const iframe = document.getElementById("gameIframe");

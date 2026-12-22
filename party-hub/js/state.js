@@ -203,45 +203,6 @@ const partyState = {
     // Spiele mit eigenem Dienst. Die Spieltisch-Spiele (und Skribbol) kommen aus games/*/game.json
     // über /api/games dazu (loadGameCatalog), neues Spiel = Ordner mit game.json (Issue #6).
     games: {
-        skribbol: {
-            id: "skribbol",
-            order: 20,
-            title: "skribbl (Legacy)",
-            legacy: true,
-            icon: "",
-            minPlayers: 2,
-            maxPlayers: 12,
-            desc: "Klassische Open-Source-Version (wird bald durch Skribbol abgelöst).",
-            cover: "assets/cover_skribbol.jpg",
-            minutes: 15,
-            embedUrl: "/skribbl/"
-        },
-        uno: {
-            id: "uno",
-            order: 30,
-            title: "UNO",
-            legacy: true,
-            icon: "",
-            minPlayers: 2,
-            maxPlayers: 8,
-            desc: "Der fiese Kartenklassiker ohne Werbung. Ziehe 4, Aussetzen und Farbwünsche sorgen für beste Schadenfreude.",
-            cover: "assets/cover_sunos.jpg",
-            minutes: 10,
-            embedUrl: "/uno/"
-        },
-        codenames: {
-            id: "codenames",
-            order: 40,
-            title: "Codenames",
-            legacy: true,
-            icon: "",
-            minPlayers: 2,
-            maxPlayers: 12,
-            desc: "Zwei Geheimdienstchefs geben geheime Ein-Wort-Hinweise. Welches Agenten-Team entschlüsselt zuerst alle eigenen Wörter?",
-            cover: "",
-            minutes: 20,
-            embedUrl: "/codenames/"
-        },
         price_guess: {
             id: "price_guess",
             order: 50,
@@ -283,18 +244,10 @@ const partyState = {
     votes: {},           // gameId -> Stimmen (vom Server)
     userVotedGame: null,
     selectedGameId: null, // was die Bühne zeigt (nur lokal)
-    activeGame: null,     // { gameId, lobbyId } vom Server, solange ein Spiel läuft
+    activeGame: null,     // { gameId } vom Server, solange ein Spiel läuft
     history: [],          // gestartete Spiele des Raums (vom Server), für „Heute gespielt“
     hubSettings: { anyoneCanVote: false },
-    activeModalGameId: null,
-    currentLobbyId: null,
-    skribblSettings: {
-        mode: "classic",
-        language: "german",
-        rounds: "3",
-        drawingTime: "80",
-        customWords: ""
-    }
+    activeModalGameId: null
 };
 
 let welcomeAvatarEditor = null;
