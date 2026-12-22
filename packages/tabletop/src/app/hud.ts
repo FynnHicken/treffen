@@ -90,7 +90,10 @@ export function setupHud(client: TableClient, texts: HudTexts,
 
     startBtn.addEventListener('click', () => client.start());
     over.addEventListener('click', ev => {
-        if ((ev.target as HTMLElement).id === 'newround-btn') client.newRound();
+        const id = (ev.target as HTMLElement).id;
+        if (id === 'newround-btn') client.newRound();
+        // Der Hub schließt das Spiel (party-hub/js/launch.js). `alle`: was auf dem Knopf stand – beendet wird nur dann für alle
+        if (id === 'tohub-btn') window.parent.postMessage({ type: 'TREFFEN_ZUR_LOBBY', alle: client.isHost }, location.origin);
     });
 
     const scoresLine = (s: TableState, p: PlayState) => {
@@ -156,8 +159,10 @@ export function setupHud(client: TableClient, texts: HudTexts,
         const sc = scoresLine(s, p);
         if (sc) body += `<p class="reason">${sc}</p>`;
         const again = texts.newRound ?? 'Neue Runde';
+        const toHub = window.parent === window ? ''
+            : `<button id="tohub-btn" class="quiet">${client.isHost ? 'Spiel beenden – alle zur Lobby' : 'Zur Lobby'}</button>`;
         return `<div class="gameover-card">${body}${client.isHost ? `<button id="newround-btn">${escapeHtml(again)}</button>`
-            : `<p>Der Host kann eine ${escapeHtml(again.replace(/^Neue /, 'neue '))} starten.</p>`}</div>`;
+            : `<p>Der Host kann eine ${escapeHtml(again.replace(/^Neue /, 'neue '))} starten.</p>`}${toHub}</div>`;
     };
 
     client.onState(s => {

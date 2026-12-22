@@ -25,6 +25,28 @@ Engine – es gibt keine „alten Stände“ einzelner Spiele, solange die CI gr
 
 ---
 
+## 2.15.0 – 2026-12-22
+
+Alles, was Monopoly am Tisch noch gefehlt hat. Bestehende Spiele laufen unverändert.
+
+- **Aufsetz-Klang:** Figuren setzen mit einem dumpfen, weichen „Tock“ auf (`place`) statt mit dem hellen Klack, der wie ein
+  Würfel klang. Gilt für alle Spiele, auch beim Laufen Feld für Feld.
+- **Fristen:** Regeln können mit `deadline(room)` und `on_deadline(room)` etwas nach Ablauf einer Zeit geschehen lassen (Hammer
+  einer Versteigerung). Der Spielstand bekommt dann `timer: {left}`. Ohne Leute am Tisch ruht die Frist.
+- **Felder:** `spots` (feste Standplätze statt Raster), `y` (liegt höher), `scale` (Karten in einer Auslage oder auf einem Stapel
+  größer oder kleiner), Stapel lassen sich mit `angle` drehen.
+- **Züge** mit `quiet` sind erlaubt, bekommen aber keinen Ring. Geld mit `glow` leuchtet auch ohne festen Betrag.
+- **Eigene Figuren:** `piece(id, spec, layout, show)` bekommt die sichtbare Vorderseite; kleine Gegenstände melden ihre
+  Trefferfläche mit `obj.userData.hit = { r, h }`, eigene Karten ihr Maß mit `obj.userData.card = { w, h }`.
+- **Vorrat:** Gleiche Teile mit `"pool": True` (Häuser im Baukasten) sind austauschbar: Man greift irgendeins, die Engine nimmt
+  das, das laut Regeln ziehen darf.
+- **Tippen:** Ist ein Feld mit `share` ein erlaubtes Ziel, gewinnt das Ziel vor der Figur, die schon darauf steht.
+- **Fristen** überstehen einen Neustart (`shift_deadline`). Fehler in einem Raum halten die Uhr der anderen nicht mehr an.
+- **Festgehaltene Figuren** werden losgelassen, wenn der Zug endet.
+- **Siegerkarte im Hub:** neuer Knopf zurück in die Lobby – beim Host „Spiel beenden – alle zur Lobby“, bei den anderen
+  „Zur Lobby“ (nur für einen selbst). Der Client schickt dem Hub dafür `TREFFEN_ZUR_LOBBY` (`postMessage`) mit `alle`. Der Hub
+  beendet nur dann für alle, wenn der Knopf es sagte und der Absender wirklich Host ist. Direkt geöffnete Spiele zeigen ihn nicht.
+
 ## 2.14.0 – 2026-12-22
 
 Aus Fynns PR #22: Töne und Signale passen zu dem, was man sieht, und das freie Spiel kann schlagen und den Becher weitergeben.

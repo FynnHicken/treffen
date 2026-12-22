@@ -120,7 +120,7 @@ class AaleRules(GameRules):
         g["last"] = last
         if to == GOAL:
             g.update(phase="over", turn=None, target=None, path=None,
-                     result={"winners": [seat], "reason": "goal", "text": "{p%d} ist als Erste:r oben!" % seat})
+                     result={"winners": [seat], "reason": "goal", "text": f"Feld {GOAL} zuerst erreicht!"})
             room.status = "finished"
             return ev
         if g["dice"] == 6 and g["settings"].get("six_again"):

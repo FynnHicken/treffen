@@ -41,8 +41,9 @@ def _check(cond, msg):
 def _comparable(room: Room) -> dict:
     """Was nach Speichern/Laden gleich sein muss (Verbindungsstatus darf sich ändern)."""
     s = room.state()
+    play = {k: v for k, v in s["play"].items() if k != "timer"} if s["play"] else s["play"]     # Restzeit läuft weiter
     return {"pieces": {k: {"field": v["field"], "kind": v.get("kind")} for k, v in s["pieces"].items()},
-            "status": s["status"], "play": s["play"], "seq": room.seq, "settings": s["settings"]}
+            "status": s["status"], "play": play, "seq": room.seq, "settings": s["settings"]}
 
 
 _TOKEN = re.compile(r"\{(who|[ps](\d+))\}")
@@ -164,6 +165,9 @@ def _check_variant(game: GameDef, vid: str, games: int, max_steps: int, settings
                         _check(p.get("show") is None or room.visible_to(pid, seat),
                                f"Partie {n}: Platz {seat} sieht {pid}, darf aber nicht")
             movers = room.rules.to_move(room)
+            if not movers and room.deadline() is not None:      # alle warten auf eine Frist → sie ist um
+                consume(room.check_deadline(float("inf")), f"Partie {n} Frist")
+                continue
             _check(movers, f"Partie {n}: niemand am Zug, aber Partie läuft")
             seat = movers[0] if len(movers) == 1 else rng.choice(movers)   # mehrere gleichzeitig (Tandem)
             action = room.bot_plan(seat)

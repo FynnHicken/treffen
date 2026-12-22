@@ -300,12 +300,23 @@ function exitActiveGame() {
         _exitConfirmTimer = setTimeout(resetExitGameButton, 3500);
         return;
     }
-    resetExitGameButton();
-    if (partyState.isHost) {
+    leaveActiveGame();
+}
+
+/** Spiel verlassen, ohne nachzufragen: der Host beendet es für alle, sonst geht nur man selbst. */
+function leaveActiveGame(forAll = true) {
+    if (partyState.isHost && forAll) {
         broadcast({ type: "EXIT_GAME" });
     }
     doExitGameView();
 }
+
+// „Zur Lobby“ im Spiel selbst (Siegerkarte der Tischspiele) – nur vom gerade eingebetteten Spiel
+window.addEventListener("message", ev => {
+    const iframe = document.getElementById("gameIframe");
+    if (ev.origin !== location.origin || !iframe || ev.source !== iframe.contentWindow) return;
+    if (ev.data && ev.data.type === "TREFFEN_ZUR_LOBBY") leaveActiveGame(ev.data.alle === true);
+});
 
 function doExitGameView() {
     resetExitGameButton();

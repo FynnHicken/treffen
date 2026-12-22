@@ -77,7 +77,7 @@ function tone(
 
 /**
  * Kurzer Holz-„Klack“: gefiltertes Rauschen (Anschlag) + gedämpfter Resonanzton (Holzkörper).
- * volume 0..1, pitch ~1 (Figur auf Brett), höher = kleiner/härter.
+ * volume 0..1, höher = kleiner/härter. Für Figuren auf dem Brett: `place`.
  */
 export function knock(volume = 0.6, pitch = 1): void {
     const c = audio();
@@ -112,13 +112,56 @@ export function knock(volume = 0.6, pitch = 1): void {
     osc.stop(t + 0.14);
 }
 
+/**
+ * Figur setzt auf dem Brett auf: dumpfes, weiches „Tock“ aus Karton und Holz (Engine 2.15).
+ * Bewusst tief und ohne hellen Anschlag – der helle Klack gehört den Würfeln (`diceHit`, früher `knock`).
+ */
+export function place(volume = 0.6, pitch = 1): void {
+    const c = audio();
+    if (!c) return;
+    const t = c.currentTime, v = 0.96 + Math.random() * 0.08;
+    const out = c.createGain();
+    out.gain.value = volume;
+    out.connect(c.destination);
+    // Karton gibt nach: sehr kurzes, gedämpftes Rauschen
+    const src = c.createBufferSource();
+    src.buffer = noiseBuffer(c);
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 850 * pitch * v;
+    lp.Q.value = 0.4;
+    const ng = c.createGain();
+    ng.gain.setValueAtTime(0.0001, t);
+    ng.gain.linearRampToValueAtTime(0.75, t + 0.004);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+    src.connect(lp).connect(ng).connect(out);
+    src.start(t, Math.random() * 0.1);
+    src.stop(t + 0.06);
+    // Körper: Brett schwingt kurz mit, darüber leise der Holzfuß der Figur
+    const body = (freq: number, end: number, gain: number, dur: number) => {
+        const osc = c.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * pitch * v, t);
+        osc.frequency.exponentialRampToValueAtTime(end * pitch * v, t + dur * 0.6);
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(gain, t + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(g).connect(out);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+    };
+    body(235, 155, 0.7, 0.1);
+    body(470, 380, 0.4, 0.06);          // hörbar auch auf Handy-Lautsprechern
+}
+
 /** Leises Aufnehmen (Figur löst sich vom Brett). */
 export function lift(volume = 0.35): void {
     const c = audio();
     if (!c) return;
     const t = c.currentTime;
     tone(c, 520, t, 0.06, volume * 0.25, 'sine', 760);
-    knock(volume * 0.35, 1.65);
+    place(volume * 0.35, 1.5);
 }
 
 /** Papier: kurzes, weiches Rauschen ohne Holzton. `freq` Mitte des Rauschens, `dur` Länge in Sekunden. */
@@ -156,7 +199,7 @@ export function cardPlace(volume = 0.4): void {
 /** Schritt-für-Schritt-Hüpfen mit leicht ansteigender Tonhöhe. */
 export function step(stepIndex = 0, isFinal = false): void {
     const pitch = isFinal ? 0.96 : (0.98 + (stepIndex % 6) * 0.065);
-    knock(isFinal ? 0.58 : 0.34, pitch);
+    place(isFinal ? 0.68 : 0.42, pitch);
 }
 
 /** Fahrt nach oben (Rolltreppe, Leiter): Stufen klacken, der Ton steigt. `dur` = Dauer der Fahrt in Sekunden. */

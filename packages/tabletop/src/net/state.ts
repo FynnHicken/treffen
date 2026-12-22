@@ -29,6 +29,12 @@ export interface FieldSpec {
     hidden?: boolean;
     /** mehrere Figuren stehen nebeneinander (Engine 2.8) */
     share?: boolean;
+    /** liegt so viel höher als das Brett (Engine 2.15), z. B. auf einem aufgelegten Tablett */
+    y?: number;
+    /** feste Standplätze statt Raster (Engine 2.15), aus Blickrichtung des Felds (`angle`) */
+    spots?: [number, number][];
+    /** Auslage: Karten größer oder kleiner zeigen (Engine 2.15) */
+    scale?: number;
     /** Fangradius als Ziel beim Ziehen/Antippen (Standard: aus dem Feldabstand) */
     r?: number;
     /** Geld als kleiner Haufen statt mit festen Plätzen je Wert */
@@ -36,9 +42,9 @@ export interface FieldSpec {
 }
 
 /** Erlaubter Zug; select: Antippen hebt erst hoch (Karte lesen), walk: Figur läuft den Weg des Servers (Engine 2.8) */
-export interface Move { piece: string; to: string; select?: boolean; walk?: boolean }
+export interface Move { piece: string; to: string; select?: boolean; walk?: boolean; /** erlaubt, aber kein Vorschlag: kein Ring (Engine 2.15) */ quiet?: boolean }
 /** Wohin gerade Scheine dürfen (Engine 2.8, tabletop_server/money.py) */
-export interface Pay { from: string; to: string; exact?: number; tap?: boolean }
+export interface Pay { from: string; to: string; exact?: number; tap?: boolean; /** Geld leuchtet auch ohne festen Betrag (Engine 2.15, z. B. Bieten) */ glow?: boolean }
 /** Feld antippen → Aktion (Engine 2.8) */
 export interface Tap { field: string; type: string; [key: string]: unknown }
 
@@ -48,6 +54,8 @@ export interface PieceSpec {
     seat: number | null;
     color?: string;
     field: string;   // Startfeld
+    /** gehört zu einem Vorrat gleicher Gegenstände (Engine 2.15): jeder lässt sich greifen, wenn einer davon darf */
+    pool?: boolean;
 }
 
 export interface ThrowSpec {
@@ -119,6 +127,8 @@ export interface PlayState {
     pays?: Pay[];
     /** Standard-Anzeige (Engine 2.3, siehe tabletop_server/rules.py): Statuszeile, Warnungen, Punkte, Markierungen */
     say?: { me?: string; all?: string };
+    /** Frist der Regeln (Engine 2.15): so viele Sekunden waren beim Absenden noch übrig */
+    timer?: { left: number };
     alerts?: Record<string, string>;
     scores?: number[];
     scores_label?: string;
