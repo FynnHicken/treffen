@@ -13,12 +13,13 @@ from __future__ import annotations
 
 import asyncio
 import time
+import uuid
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 from fastapi import WebSocket
 
-from .auth import avatar_url, make_color, sanitize_name, verify_ticket
+from .auth import avatar_url, hash_secret, make_color, sanitize_name, verify_ticket
 
 ENGINE_VERSION = "1.0.0"
 
@@ -92,6 +93,7 @@ class Player:
     team: Optional[str] = None
     ws: Optional[WebSocket] = None
     last_reaction_at: float = 0.0
+    key_hash: Optional[str] = None  # Hash des Browser-Geheimnisses, nie nach außen geben
 
     def public_dict(self) -> dict:
         return {
@@ -266,6 +268,8 @@ class DrawRoom:
                     tick_changed = self.mode.on_tick(self)
                     if tick_changed:
                         await self.broadcast_state()
+                    if self._timer_task is not asyncio.current_task():
+                        return      # on_tick hat eine neue Frist gesetzt, die läuft jetzt in einer eigenen Uhr
         except asyncio.CancelledError:
             return
 
@@ -273,17 +277,21 @@ class DrawRoom:
         self,
         ws: WebSocket,
         name: str,
-        player_id: Optional[str],
+        key: Optional[str],
         ticket: Optional[str],
     ) -> Player:
+        """Wer jemand ist, sagt nur das Hub-Ticket oder das Geheimnis des Browsers. Die Spieler-ID steht im Spielstand
+        und in der Avatar-Adresse, die kennen alle."""
         payload = verify_ticket(ticket, self.room_id)
         has_ticket = payload is not None
+        key_hash = hash_secret(key)
+        known = next((p.id for p in self.players.values() if key_hash and p.key_hash == key_hash), None)
         if payload:
-            pid = str(payload.get("pid") or player_id or f"p-{len(self.players)+1}")[:64]
+            pid = str(payload.get("pid") or known or f"p-{uuid.uuid4().hex[:10]}")[:64]
             display_name = sanitize_name(str(payload.get("name") or name))
             ticket_host = bool(payload.get("host"))
         else:
-            pid = (player_id or f"p-{int(time.time()*1000) % 100000}")[:64]
+            pid = known or f"p-{uuid.uuid4().hex[:10]}"
             display_name = sanitize_name(name)
             ticket_host = False
 
@@ -316,6 +324,11 @@ class DrawRoom:
             )
             self.players[pid] = player
             self.player_order.append(pid)
+        if key_hash:
+            for other in self.players.values():     # ein Geheimnis gehört immer nur zu einem Platz
+                if other.key_hash == key_hash:
+                    other.key_hash = None
+            player.key_hash = key_hash
         self._ensure_host()
         return player
 

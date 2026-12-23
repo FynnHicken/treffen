@@ -16,10 +16,18 @@ from urllib.parse import quote
 
 TICKET_SECRET = os.environ.get("TREFFEN_TICKET_SECRET", "").strip().encode()
 ROOM_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+CLIENT_SECRET_RE = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
 
 
 def tickets_enabled() -> bool:
     return bool(TICKET_SECRET)
+
+
+def hash_secret(secret: Optional[str]) -> Optional[str]:
+    """Hash des Browser-Geheimnisses, None bei unbrauchbarem Wert."""
+    if not isinstance(secret, str) or not CLIENT_SECRET_RE.match(secret):
+        return None
+    return hashlib.sha256(secret.encode()).hexdigest()
 
 
 def _b64decode(part: str) -> bytes:

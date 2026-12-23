@@ -1,5 +1,6 @@
 """Skribbol (eigene Draw-Engine) über den Hub: Host am Rechner, Gast am Handy. Beide landen im selben
-Raum, der Host startet, einer malt und der Strich kommt beim anderen an.
+Raum, der Host startet, einer malt und der Strich kommt beim anderen an. Danach läuft die Wortwahl ab: Beide müssen
+sofort sehen, dass es weitergeht.
 
 Läuft gegen den Compose-Stack und gegen das Komplett-Image (Dockerfile.fly, Fly und Unraid):
     podman run --rm --network=host -v "$PWD/party-hub/tests":/t:ro,z localhost/mono-ui-test \
@@ -107,7 +108,28 @@ async def main():
             after = await guesser[0].evaluate(INK)
             ok(after > before, f"Der Strich kommt beim anderen an ({before} → {after} Pixel)")
             await shot(drawer[1], "2-maler"); await shot(guesser[1], "3-rater")
+
+            # Wort raten → Zugende → nächste Wortwahl. Ab hier drückt niemand mehr etwas, nur die Uhr läuft (6 s, dann 15 s)
+            word = (await drawer[0].inner_text("#wordHintBar")).strip()
+            await guesser[0].fill("#chatInput", word)
+            await guesser[0].click("#chatSendBtn")
+            await seen(guesser[0], "#turnEndOverlay", 5, "Erraten: das Zugende erscheint")
+            await seen(guesser[0], "#wordChoices button", 10, "Nach 6 s wählt der Nächste sein Wort")
+            for fr, who in ((fh, "Host"), (fp, "Gast")):
+                try:
+                    await fr.wait_for_selector("#chooseOverlay", state="hidden", timeout=20000)
+                    ok(True, f"Wortwahl abgelaufen: beim {who} geht es sofort weiter")
+                except Exception:
+                    ok(False, f"Wortwahl abgelaufen: beim {who} geht es sofort weiter")
         await finish(b, he + pe)
+
+
+async def seen(fr, selector, seconds, msg):
+    try:
+        await fr.wait_for_selector(selector, timeout=seconds * 1000)
+        ok(True, msg)
+    except Exception:
+        ok(False, msg)
 
 
 async def finish(b, errors):
