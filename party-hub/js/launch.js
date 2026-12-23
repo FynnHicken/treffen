@@ -242,7 +242,7 @@ function getGameUrl(game) {
     } else if (game.id === "monopoly") {
         return `/monopoly/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}&host=${partyState.isHost ? '1' : '0'}${gameTicketFragment()}`;
     } else if (game.id === "meme") {
-        return `/meme/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}`;
+        return `/meme/?room=${encodeURIComponent(ROOM_CODE)}&name=${encodeURIComponent(userName)}${gameTicketFragment()}`;
     } else if (game.id === "cs2") {
         return `/cs2/hub${gameTicketFragment()}`;
     } else if (game.id === "price_guess") {

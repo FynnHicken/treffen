@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import random
+import re
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -19,6 +20,13 @@ AVATAR_COLORS = [
 
 STEAL_SECONDS = 10.0
 MAX_TOKENS = 5
+AWAY_SECONDS = 10.0   # so lange wartet das Spiel auf den Spieler am Zug, wenn seine Verbindung weg ist
+HOST_GRACE = 8.0      # so lange darf der Host fehlen (Neuladen), bevor jemand anderes die Rechte bekommt
+
+
+def clean_name(name) -> str:
+    """Namen kommen vom Client und landen bei allen anderen auf dem Schirm."""
+    return re.sub(r"[<>\"'`&\x00-\x1f]", "", str(name or "")).strip()[:24] or "Gast"
 
 
 def is_slot_valid(timeline: List[dict], slot: int, year: int) -> bool:
@@ -68,6 +76,8 @@ class Player:
     tokens: int = 2
     streak: int = 0
     connected: bool = True
+    hub_pid: Optional[str] = None    # Spieler aus dem Hub (per Ticket geprüft)
+    key_hash: Optional[str] = None   # Hash des Browser-Geheimnisses, nie nach außen geben
 
     def to_dict(self) -> dict:
         return {
@@ -108,55 +118,103 @@ class MemeRoom:
         self.winner_id: Optional[str] = None
         self._steal_task: Optional[asyncio.Task] = None
         self._on_change = None  # async callback(room)
+        self._host_missing_since: Optional[float] = None
+        self._away: Optional[tuple] = None  # (Zugnummer, Spieler, seit wann weg)
 
     def _cancel_steal_timer(self) -> None:
-        if self._steal_task and not self._steal_task.done():
-            self._steal_task.cancel()
-        self._steal_task = None
+        # Läuft die Uhr gerade selbst ab, darf sie sich nicht abbrechen: sonst erfährt niemand das Ergebnis
+        task, self._steal_task = self._steal_task, None
+        if task and not task.done() and task is not asyncio.current_task():
+            task.cancel()
         self.steal_deadline = None
 
-    def add_or_reconnect(self, name: str, player_id: Optional[str] = None) -> Player:
-        clean_name = (name or "Gast").strip()[:24] or "Gast"
-        # 1. Reconnect über player_id
-        if player_id and player_id in self.players:
-            p = self.players[player_id]
+    def join(self, name: str, key_hash: Optional[str] = None, ticket: Optional[dict] = None) -> Player:
+        """Neu dazu oder wieder da. `ticket` ist der schon geprüfte Inhalt des Hub-Tickets.
+
+        Wer jemand ist, sagt nur das Ticket oder das Browser-Geheimnis. Die Spieler-ID kennen alle im Raum.
+        """
+        hub_pid = str(ticket["pid"])[:64] if ticket else None
+        name = clean_name(ticket.get("name") if ticket else name)
+        players = list(self.players.values())
+        p = next((q for q in players if hub_pid and q.hub_pid == hub_pid), None)
+        if p is None and key_hash:
+            p = next((q for q in players if q.key_hash == key_hash), None)
+        if p is None and not hub_pid:
+            # Ohne Hub: gleicher Name, gerade getrennt → derselbe Platz. Plätze aus dem Hub sind so nicht zu haben.
+            p = next((q for q in players if not q.connected and not q.hub_pid and q.name.lower() == name.lower()), None)
+        if p is None:
+            p = self._add_player(name)
+        else:
+            p.name = name
             p.connected = True
-            if clean_name:
-                p.name = clean_name
-            return p
-        # 2. Reconnect über gleichen Namen, falls getrennt
-        for p in self.players.values():
-            if p.name.lower() == clean_name.lower() and not p.connected:
-                p.connected = True
-                return p
-        # 3. Neuer Spieler
-        pid = player_id or uuid.uuid4().hex[:10]
-        color = AVATAR_COLORS[len(self.players) % len(AVATAR_COLORS)]
+        p.hub_pid = hub_pid or p.hub_pid
+        if key_hash:
+            for q in players:        # ein Geheimnis gehört immer nur zu einem Platz
+                if q.key_hash == key_hash:
+                    q.key_hash = None
+            p.key_hash = key_hash
+
+        if ticket and ticket.get("host"):
+            self.host_id = p.id
+        elif not self.host_id and not hub_pid and not any(q.hub_pid for q in self.players.values()):
+            self.host_id = p.id      # ohne Hub: wer zuerst da ist
+        return p
+
+    def _add_player(self, name: str) -> Player:
         p = Player(
-            id=pid,
-            name=clean_name,
-            color=color,
+            id=uuid.uuid4().hex[:10],
+            name=name,
+            color=AVATAR_COLORS[len(self.players) % len(AVATAR_COLORS)],
             tokens=2 if self.settings["allowSteal"] else 0,
         )
         # Falls Spiel schon läuft: Nachzügler bekommt 1 Startkarte
-        if self.phase != "lobby" and self.deck:
-            p.timeline.append(self._draw_card())
-        self.players[pid] = p
-        self.order.append(pid)
-        if not self.host_id or self.host_id not in self.players:
-            self.host_id = pid
+        if self.phase != "lobby":
+            card = self._draw_card()
+            if card:
+                p.timeline.append(card)
+        self.players[p.id] = p
+        self.order.append(p.id)
         return p
 
     def mark_disconnected(self, player_id: str) -> None:
         p = self.players.get(player_id)
-        if not p:
-            return
-        p.connected = False
-        # Wenn Host weg ist, an nächsten verbundenen Spieler übergeben
-        if self.host_id == player_id:
-            nxt = next((pid for pid in self.order if self.players[pid].connected), None)
-            if nxt:
-                self.host_id = nxt
+        if p:
+            p.connected = False      # Host-Rechte und Zug regelt tick() nach einer kurzen Wartezeit
+
+    def tick(self, now: float) -> tuple:
+        """Jede Sekunde: Fehlt der Host oder der Spieler am Zug zu lange, geht es ohne ihn weiter.
+        Liefert (geändert, Meldung für alle oder None)."""
+        here = [self.players[pid] for pid in self.order if self.players[pid].connected]
+        if not here:
+            self._host_missing_since = self._away = None
+            return False, None
+        changed, notice = False, None
+
+        host = self.players.get(self.host_id or "")
+        if host and host.connected:
+            self._host_missing_since = None
+        elif self._host_missing_since is None:
+            self._host_missing_since = now
+        elif now - self._host_missing_since >= HOST_GRACE:
+            # Sind Leute aus dem Hub da, bekommt es nie ein Fremder, der nur den Raumcode kennt
+            heir = next((q for q in here if q.hub_pid), None) or here[0]
+            self.host_id = heir.id
+            self._host_missing_since = None
+            changed, notice = True, f"{heir.name} ist jetzt Host."
+
+        active = self.players.get(self.active_player_id() or "")
+        if self.phase != "placing" or not active or active.connected:
+            self._away = None
+        else:
+            turn = (self.round_number, active.id)
+            if not self._away or self._away[:2] != turn:
+                self._away = (*turn, now)
+            elif now - self._away[2] >= AWAY_SECONDS:
+                self._away = None
+                self._advance()      # das Meme bleibt liegen, der Nächste ordnet es ein
+                nxt = self.players[self.active_player_id()]
+                changed, notice = True, f"{active.name} ist gerade weg – {nxt.name} ist dran."
+        return changed, notice
 
     def active_player_id(self) -> Optional[str]:
         if not self.order:
@@ -175,13 +233,13 @@ class MemeRoom:
     def update_settings(self, player_id: str, patch: dict) -> Optional[str]:
         if player_id != self.host_id or self.phase != "lobby":
             return "Nur der Host kann in der Lobby Einstellungen ändern."
-        if "targetCards" in patch:
-            val = int(patch["targetCards"])
-            if val in (5, 7, 10, 12):
-                self.settings["targetCards"] = val
+        if not isinstance(patch, dict):
+            return None
+        if patch.get("targetCards") in (5, 7, 10, 12):
+            self.settings["targetCards"] = int(patch["targetCards"])
         if "allowSteal" in patch:
             self.settings["allowSteal"] = bool(patch["allowSteal"])
-        if "era" in patch and patch["era"] in ("all", "classic", "modern"):
+        if "era" in patch and patch["era"] in ["all", "classic", "modern"]:
             self.settings["era"] = patch["era"]
         return None
 
@@ -392,17 +450,7 @@ class MemeRoom:
         if player_id not in (self.host_id, self.active_player_id()):
             return "Nur der aktive Spieler oder Host kann weiterschalten."
 
-        # Nächster verbundener Spieler
-        n = len(self.order)
-        for step in range(1, n + 1):
-            cand_idx = (self.turn_index + step) % n
-            if self.players[self.order[cand_idx]].connected:
-                self.turn_index = cand_idx
-                break
-        else:
-            self.turn_index = (self.turn_index + 1) % n
-
-        self.round_number += 1
+        self._advance()
         self.placed_slot = None
         self.steals = {}
         self.steal_order = []
@@ -419,6 +467,18 @@ class MemeRoom:
 
         self.phase = "placing"
         return None
+
+    def _advance(self) -> None:
+        """Zug an den nächsten verbundenen Spieler."""
+        n = len(self.order)
+        for step in range(1, n + 1):
+            cand_idx = (self.turn_index + step) % n
+            if self.players[self.order[cand_idx]].connected:
+                self.turn_index = cand_idx
+                break
+        else:
+            self.turn_index = (self.turn_index + 1) % n
+        self.round_number += 1
 
     def back_to_lobby(self, player_id: str) -> Optional[str]:
         if player_id != self.host_id:

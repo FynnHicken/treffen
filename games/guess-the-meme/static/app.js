@@ -2,9 +2,11 @@
     const params = new URLSearchParams(window.location.search);
     const ROOM = (params.get("room") || "DEMO").trim().toUpperCase();
     const NAME = (params.get("name") || "Gast").trim();
-    const STORAGE_KEY = `treffen_meme_pid_${ROOM}`;
+    // Signiertes Hub-Ticket aus dem Fragment: nur daraus kommt das Host-Recht
+    const TICKET = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("ticket") || "";
+    const KEY = browserKey();
 
-    let myId = sessionStorage.getItem(STORAGE_KEY) || "";
+    let myId = "";
     let state = null;
     let ws = null;
     let inspectPlayerId = null;
@@ -13,6 +15,18 @@
     let lastCardId = null;
     let stealTimerInterval = null;
     let toastTimer = null;
+
+    /** Geheimnis dieses Tabs: damit erkennt der Server uns nach dem Neuladen wieder. Mitspieler bekommen es nie zu sehen. */
+    function browserKey() {
+        const slot = `treffen_meme_key_${ROOM}`;
+        try {
+            const old = sessionStorage.getItem(slot);
+            if (old) return old;
+        } catch { /* Speicher gesperrt: dann eben nur bis zum Neuladen */ }
+        const key = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
+        try { sessionStorage.setItem(slot, key); } catch { /* s. o. */ }
+        return key;
+    }
 
     // ---------- Minimal WebAudio SFX ----------
     let audioCtx = null;
@@ -126,11 +140,12 @@
     function connect() {
         const proto = location.protocol === "https:" ? "wss:" : "ws:";
         const basePath = location.pathname.replace(/\/[^/]*$/, "");
-        const url = `${proto}//${location.host}${basePath}/ws?room=${encodeURIComponent(ROOM)}&name=${encodeURIComponent(NAME)}&pid=${encodeURIComponent(myId)}`;
+        const url = `${proto}//${location.host}${basePath}/ws?room=${encodeURIComponent(ROOM)}`;
         roomInfo.textContent = `Raum ${ROOM} · verbinde…`;
 
         ws = new WebSocket(url);
         ws.onopen = () => {
+            send({ action: "join", name: NAME, key: KEY, ticket: TICKET });
             roomInfo.textContent = `Raum ${ROOM}`;
         };
         ws.onmessage = (ev) => {
@@ -138,10 +153,11 @@
             try { msg = JSON.parse(ev.data); } catch { return; }
             if (msg.type === "welcome") {
                 myId = msg.playerId;
-                sessionStorage.setItem(STORAGE_KEY, myId);
                 onState(msg.state);
             } else if (msg.type === "state") {
                 onState(msg.state);
+            } else if (msg.type === "notice") {
+                showToast(msg.message);
             } else if (msg.type === "error") {
                 showToast(msg.message || "Aktion nicht möglich");
             } else if (msg.type === "reaction") {
@@ -221,7 +237,7 @@
         const host = isHost();
         lobbyRoomBadge.textContent = `Raum ${state.roomCode}`;
         lobbyPlayerCount.textContent = String(state.players.filter((p) => p.connected).length);
-        hostHint.textContent = host ? "Du bist Host 👑" : "Host stellt Regeln ein";
+        hostHint.textContent = host ? "Du bist Host 👑" : state.hostId ? "Host stellt Regeln ein" : "Warte auf den Host…";
 
         lobbyPlayers.innerHTML = state.players.map((p) => `
             <div class="lobby-player ${p.connected ? "" : "offline"}">
@@ -296,6 +312,8 @@
             if (myTurn) {
                 turnBanner.classList.add("my-turn");
                 turnBanner.textContent = "🎯 Du bist dran! Tippe unten auf die richtige Lücke in deiner Timeline.";
+            } else if (active && !active.connected) {
+                turnBanner.textContent = `💤 ${active.name} ist gerade weg – gleich geht es ohne weiter…`;
             } else {
                 turnBanner.textContent = `⏳ ${active?.name || "Spieler"} ordnet das Meme ein…`;
             }
@@ -374,7 +392,7 @@
         }
         const accent = card.accent || "#f5b942";
         const mediaHtml = card.image
-            ? `<img src="${esc(card.image)}" alt="${esc(card.title)}" referrerpolicy="no-referrer" onerror="this.remove();this.parentElement.insertAdjacentHTML('afterbegin','<div class=\\'meme-poster-emoji\\'>${esc(card.emoji || "🃏")}</div>')">`
+            ? `<img src="${esc(card.image)}" alt="${esc(card.title)}" referrerpolicy="no-referrer" onerror="this.insertAdjacentHTML('afterend','<div class=\\'meme-poster-emoji\\'>${esc(card.emoji || "🃏")}</div>');this.remove()">`
             : `<div class="meme-poster-emoji">${esc(card.emoji || "🃏")}</div>`;
 
         memeCardWrap.innerHTML = `
@@ -467,7 +485,7 @@
                 const c = tl[i];
                 const isNew = c.id === newlyAddedId;
                 const thumb = c.image
-                    ? `<img src="${esc(c.image)}" alt="${esc(c.title)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();this.parentElement.insertAdjacentHTML('afterbegin','<span class=\\'tl-emoji\\'>${esc(c.emoji || "🃏")}</span>')">`
+                    ? `<img src="${esc(c.image)}" alt="${esc(c.title)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.insertAdjacentHTML('afterend','<span class=\\'tl-emoji\\'>${esc(c.emoji || "🃏")}</span>');this.remove()">`
                     : `<span class="tl-emoji">${esc(c.emoji || "🃏")}</span>`;
                 parts.push(`
                     <div class="tl-card ${isNew ? "newly-added" : ""}" style="--card-accent:${esc(c.accent || "#6366f1")}">
@@ -512,7 +530,7 @@
 
         winnerTimeline.innerHTML = (winner?.timeline || []).map((c) => {
             const thumb = c.image
-                ? `<img src="${esc(c.image)}" alt="${esc(c.title)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();this.parentElement.insertAdjacentHTML('afterbegin','<span class=\\'tl-emoji\\'>${esc(c.emoji || "🃏")}</span>')">`
+                ? `<img src="${esc(c.image)}" alt="${esc(c.title)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.insertAdjacentHTML('afterend','<span class=\\'tl-emoji\\'>${esc(c.emoji || "🃏")}</span>');this.remove()">`
                 : `<span class="tl-emoji">${esc(c.emoji || "🃏")}</span>`;
             return `
                 <div class="tl-card" style="--card-accent:${esc(c.accent || "#6366f1")}">

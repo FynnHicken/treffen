@@ -140,6 +140,8 @@ services:
       dockerfile: games/guess-the-meme/Dockerfile
     container_name: meme
     restart: unless-stopped
+    environment:
+      - TREFFEN_TICKET_SECRET=${TREFFEN_TICKET_SECRET:-}
     ports:
       - "8099:8099"
     networks:
