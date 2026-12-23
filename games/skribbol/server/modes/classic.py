@@ -9,6 +9,8 @@ from ..engine import DrawMode, DrawRoom, levenshtein, register_mode
 from ..words import pick_words
 
 
+DRAWER_GONE_SECONDS = 8  # so lange darf der Maler fehlen (Neuladen), dann endet der Zug
+
 def build_masked_word(word: str, revealed_indices: Set[int]) -> str:
     out = []
     for i, ch in enumerate(word):
@@ -98,6 +100,7 @@ class ClassicSkribblMode(DrawMode):
         st["hintsGiven"] = 0
         room.clear_live_canvas()
         room.phase = "live_draw"
+        st["drawerGoneAt"] = None
         room.set_deadline(st["drawDuration"])
 
         names = ", ".join(room.player_meta(d)["name"] for d in st["drawerIds"])
@@ -230,6 +233,15 @@ class ClassicSkribblMode(DrawMode):
         if room.phase != "live_draw" or not room.deadline:
             return False
         st = room.mode_state
+        # Malt niemand mehr (alle Maler weg), müssen die anderen nicht die ganze Zeit absitzen
+        if any(room.players[d].connected for d in st["drawerIds"] if d in room.players):
+            st["drawerGoneAt"] = None
+        elif not st.get("drawerGoneAt"):
+            st["drawerGoneAt"] = time.time()
+        elif time.time() - st["drawerGoneAt"] >= DRAWER_GONE_SECONDS:
+            self._end_turn(room, "Niemand malt mehr.")
+            return True
+
         word = st.get("word", "")
         if len(word) < 4:
             return False

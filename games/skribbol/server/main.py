@@ -1,4 +1,5 @@
 """FastAPI-Server für Skribbol (Treffen Draw-Engine)."""
+import asyncio
 from pathlib import Path
 from typing import Optional
 
@@ -15,6 +16,7 @@ CLIENT_DIR = BASE_DIR / "client"
 
 app = FastAPI(title="Skribbol – Treffen Draw-Engine", version=ENGINE_VERSION)
 manager = RoomManager()
+JOIN_TIMEOUT = 10.0
 
 
 @app.get("/api/health")
@@ -40,15 +42,29 @@ async def ws_room(
     ws: WebSocket,
     room_id: str,
     name: str = Query(default="Gast"),
-    pid: Optional[str] = Query(default=None),
     ticket: Optional[str] = Query(default=None),
 ):
     await ws.accept()
+    key = None
+    if ticket is None:
+        # Erste Nachricht: {type: "JOIN", name, key, ticket}. Geheimnis und Ticket stehen so nie in einer Adresse (Logs).
+        # Mit Ticket in der Adresse kommen nur noch Seiten, die vor dem Update geladen wurden.
+        try:
+            hello = await asyncio.wait_for(ws.receive_json(), JOIN_TIMEOUT)
+        except Exception:
+            hello = None
+        if not isinstance(hello, dict) or hello.get("type") != "JOIN":
+            try:
+                await ws.close(code=4401)
+            except RuntimeError:
+                pass
+            return
+        name, key, ticket = str(hello.get("name") or "Gast"), hello.get("key"), hello.get("ticket")
     room = manager.get_or_create(sanitize_room_id(room_id))
-    player = room.add_or_update_player(ws, name=name, player_id=pid, ticket=ticket)
-    await room.broadcast_state()
-    await room.send_live_replay(player.id)
+    player = room.add_or_update_player(ws, name=name, key=key, ticket=ticket)
     try:
+        await room.broadcast_state()
+        await room.send_live_replay(player.id)
         while True:
             data = await ws.receive_json()
             if isinstance(data, dict):

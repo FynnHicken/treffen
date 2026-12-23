@@ -18,7 +18,7 @@ const state = {
   ws: null,
   roomId: "",
   name: "",
-  pid: "",
+  key: "",
   ticket: "",
   server: null,
   timerInt: null,
@@ -32,13 +32,14 @@ const canvas = new DrawCanvas($("drawCanvas"), $("canvasOverlayNotice"), {
   onLocalOp: (op) => send({ type: "DRAW_OP", op }),
 });
 
-function getOrCreatePid() {
-  let pid = sessionStorage.getItem("skribbol_pid");
-  if (!pid) {
-    pid = "p-" + Math.random().toString(36).slice(2, 10);
-    sessionStorage.setItem("skribbol_pid", pid);
+/** Geheimnis dieses Tabs: damit erkennt der Server uns nach einer Unterbrechung wieder. Mitspieler sehen es nie. */
+function getOrCreateKey() {
+  let key = sessionStorage.getItem("skribbol_key");
+  if (!key) {
+    key = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
+    sessionStorage.setItem("skribbol_key", key);
   }
-  return pid;
+  return key;
 }
 
 function parseLaunchParams() {
@@ -60,11 +61,9 @@ function send(msg) {
 function connect() {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   const basePath = location.pathname.replace(/\/[^/]*$/, "");
-  const q = new URLSearchParams({ name: state.name, pid: state.pid });
-  if (state.ticket) q.set("ticket", state.ticket);
-
-  const ws = new WebSocket(`${proto}//${location.host}${basePath}/ws/${encodeURIComponent(state.roomId)}?${q}`);
+  const ws = new WebSocket(`${proto}//${location.host}${basePath}/ws/${encodeURIComponent(state.roomId)}`);
   state.ws = ws;
+  ws.onopen = () => ws.send(JSON.stringify({ type: "JOIN", name: state.name, key: state.key, ticket: state.ticket }));
 
   ws.onmessage = (ev) => {
     const data = JSON.parse(ev.data);
@@ -298,7 +297,7 @@ function setupStaticEvents() {
 }
 
 setupStaticEvents();
-state.pid = getOrCreatePid();
+state.key = getOrCreateKey();
 const launch = parseLaunchParams();
 if (launch.room && launch.name) {
   state.roomId = launch.room;
