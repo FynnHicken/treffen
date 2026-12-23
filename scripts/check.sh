@@ -61,6 +61,8 @@ done
 
 has '^games/monopoly/' && add "monopoly:suite" sh "./games/monopoly/tests/run_tests.sh"
 has '^(games/monopoly/client/|packages/boardgame-kit/)' && add "monopoly:client-build" node "games/monopoly/client:npm ci --silent --no-audit --no-fund && npm run build --silent"
+has '^games/skribbol/' && add "skribbol:raum" py "games/skribbol/tests/test_raum.py"
+has '^games/guess-the-meme/' && add "guess-the-meme:regeln" py "games/guess-the-meme/tests/test_game.py"
 has '^(games-server/|games/[^/]+/game\.json)' && add "games-server:spieleliste" py "games-server/tests/test_catalog.py"
 has '^party-server/' && add "hub:party-server" node "party-server:npm ci --silent --no-audit --no-fund && npm test --silent"
 has '^party-hub/.*\.js$' && add "hub:js-syntax" node ".:for f in party-hub/*.js party-hub/js/*.js; do node --check \"\$f\" || exit 1; done"
