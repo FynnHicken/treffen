@@ -14,6 +14,9 @@ import {
 	SessionResultsOutgoingPayload,
 } from '../interfaces/mp-payloads.types';
 
+/** So viele Punkte bekommt der beste Tipp mindestens, auch wenn alle weit daneben liegen */
+const CLOSEST_MIN_POINTS = 20;
+
 export class MpSession {
 	public hostId: string | null;
 	public readonly id: string;
@@ -214,11 +217,6 @@ export class MpSession {
 			playerName: player.name,
 		});
 
-		if (player.metrics!.bestGuess < points) {
-			player.metrics!.bestGuess = points;
-		}
-
-		player.metrics!.points += points;
 		player.metrics!.guesses++;
 
 		this.refreshActivity();
@@ -234,8 +232,31 @@ export class MpSession {
 		}
 	}
 
+	private distance(guessedPrice: number) {
+		return Math.abs(guessedPrice - this.currentRound!.product.price);
+	}
+
+	/** „Wer am nächsten dran ist, bekommt die meisten Punkte“ gilt auch, wenn alle weit daneben liegen */
+	private rewardClosestGuess() {
+		const guesses = this.currentRound!.guesses;
+		if (guesses.length < 2) return;
+		const closest = Math.min(...guesses.map(g => this.distance(g.guessedPrice)));
+		guesses
+			.filter(g => this.distance(g.guessedPrice) === closest)
+			.forEach(g => (g.points = Math.max(g.points, CLOSEST_MIN_POINTS)));
+	}
+
 	private endRound() {
 		if (!this.currentRound) return;
+
+		this.rewardClosestGuess();
+		// Punkte zählen erst jetzt: vorher steht nicht fest, wer am nächsten dran ist
+		this.currentRound.guesses.forEach(guess => {
+			const metrics = this.findPlayer(guess.playerId)?.metrics;
+			if (!metrics) return;
+			metrics.points += guess.points;
+			metrics.bestGuess = Math.max(metrics.bestGuess, guess.points);
+		});
 
 		this.pastRounds.push({ ...this.currentRound });
 		this.io
@@ -255,7 +276,10 @@ export class MpSession {
 
 	public getRoundResults() {
 		if (!this.currentRound) return null;
-		const results = this.currentRound.guesses.map(g => {
+		const ranked = [...this.currentRound.guesses].sort(
+			(a, b) => b.points - a.points || this.distance(a.guessedPrice) - this.distance(b.guessedPrice),
+		);
+		const results = ranked.map(g => {
 			return {
 				guessedPrice: g.guessedPrice,
 				points: g.points,
@@ -265,7 +289,7 @@ export class MpSession {
 
 		return {
 			product: this.currentRound.product,
-			playerResults: results.sort((a, b) => b.points - a.points),
+			playerResults: results,
 		};
 	}
 

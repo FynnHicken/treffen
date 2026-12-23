@@ -6,7 +6,7 @@ Braucht Hub (Nginx + party-server) und gtp-server/gtp-client mit gleichem TREFFE
     podman run --rm --network=host -v "$PWD/party-hub/tests":/t:ro,z localhost/mono-ui-test \
         python /t/gtp_via_hub.py http://127.0.0.1:8000 [screenshot-ordner]
 """
-import asyncio, random, string, sys
+import asyncio, random, re, string, sys
 from playwright.async_api import async_playwright
 
 BASE = sys.argv[1].rstrip("/")
@@ -112,6 +112,14 @@ async def main():
         rows = await fh.locator("h3.font-medium").all_inner_texts()
         ok(len([r for r in rows if r.strip()]) >= 3, f"Ergebnis zeigt alle drei: {rows}")
         ok("€" in await fh.locator("body").inner_text(), "Preise in Euro")
+        await host.wait_for_timeout(2500)      # der Preis zählt hoch
+        prices = [await price(fr) for fr in (fh, fg, fp)]
+        ok(prices[0] and len(set(prices)) == 1, f"Alle sehen den echten Preis: {prices}")
+        await shot(phone, "3-ergebnis-handy")
+        points = [int(t.split("/")[0]) for t in await fh.locator("span", has_text=re.compile(r"^\d+/100$")).all_inner_texts()]
+        best = min((("Lukas", 100), ("Fynn", 250), ("Mia", 999)), key=lambda g: abs(g[1] - (prices[0] or 0)))[0]
+        ranking = [r for r in rows if r.split()[:1] and r.split()[0] in ("Lukas", "Fynn", "Mia")]
+        ok(best in ranking[0] and points[0] >= 20 and points == sorted(points, reverse=True), f"Der beste Tipp ({best}) steht vorn und bekommt Punkte: {points}")
 
         # Gast lädt die Seite neu (Hub neu laden → Spiel läuft weiter, wieder einsteigen) und behält seinen Platz
         await guest.reload()
@@ -139,6 +147,15 @@ async def main():
         ok("Auflösen" not in body, "Im Hub gibt es kein „Auflösen“ (die Gruppe bleibt zusammen)")
 
         await finish(b, he + ge + pe)
+
+
+async def price(fr):
+    """Echter Preis aus dem Rundenergebnis, None wenn er fehlt."""
+    try:
+        t = await fr.locator("h3:has-text('Echter Preis') + h2").inner_text(timeout=3000)
+        return float(t.replace("€", "").strip().replace(".", "").replace(",", "."))
+    except Exception:
+        return None
 
 
 async def finish(b, errors):

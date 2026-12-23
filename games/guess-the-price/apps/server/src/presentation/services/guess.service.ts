@@ -16,7 +16,7 @@ export class GuessService {
 			}
 
 			const productPrice = Number(product.price);
-			const diffPercentage = Math.abs(Math.floor(guessedPrice / (productPrice / 100) - 100));
+			const diffPercentage = Math.round(Math.abs(guessedPrice / (productPrice / 100) - 100));
 			let points = 0;
 
 			if (diffPercentage == 0) {

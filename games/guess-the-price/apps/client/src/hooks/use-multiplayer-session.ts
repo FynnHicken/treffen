@@ -49,7 +49,7 @@ export const useMultiplayerSession = () => {
 		};
 
 		const onRoundEnd = (payload: RoundResultsOutgoingPayload) => {
-			mpVolatileStore.endRound(payload.playerResults);
+			mpVolatileStore.endRound(payload.playerResults, payload.product);
 		};
 
 		const onPlayerGuess = (payload: PlayerGuessOutgoingPayload) => {
