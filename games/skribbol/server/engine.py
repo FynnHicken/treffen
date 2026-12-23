@@ -245,9 +245,11 @@ class DrawRoom:
         self._timer_task = asyncio.create_task(self._run_timer())
 
     def cancel_timer(self) -> None:
-        if self._timer_task and not self._timer_task.done():
-            self._timer_task.cancel()
-        self._timer_task = None
+        # Läuft die Uhr gerade selbst ab (on_timeout → nächste Phase → set_deadline), darf sie sich nicht abbrechen:
+        # Sonst geht der neue Stand nie an die Spieler raus.
+        task, self._timer_task = self._timer_task, None
+        if task and not task.done() and task is not asyncio.current_task():
+            task.cancel()
 
     async def _run_timer(self) -> None:
         try:
