@@ -70,6 +70,7 @@ Einzeln Port 8101, Komplett-Image intern 8093. Tests: `tests/test_rules.py`, `te
 Guess The Price `games/guess-the-price/apps/{client,server}` (Ticket
 `apps/server/src/domain/hub/hub-ticket.ts`, Produktfotos + Lizenzen `apps/client/public/products/QUELLEN.md`).
 Früher dabei: skribbl, UNO, Codenames – letzter Stand samt Bildern, Tönen und Wortlisten unter dem Git-Tag `alte-spiele`.
+Skribbol `games/skribbol/` (eigene Zeichen-Engine, `README.md`; Test `tests/test_raum.py`: Uhr, wer ist wer, Maler geht).
 CS2-Inventar `games/cs2/` (React Router, PostgreSQL; was angepasst ist: Kopf der `README.md`).
 Lokal kaum Tests – abgesichert durch die Browser-Tests über den Hub im großen CI-Lauf (von Hand starten).
 
