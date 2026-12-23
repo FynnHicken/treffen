@@ -23,7 +23,7 @@ interface VolatileMpStore {
 	};
 
 	startRound: (randomProduct: RandomProduct, endTime: number) => void;
-	endRound: (playerResults: PlayerRoundResultsRecord[]) => void;
+	endRound: (playerResults: PlayerRoundResultsRecord[], product: RandomProduct) => void;
 	reset: () => void;
 	loadSession: (sessionStarted: boolean, currentlyPlaying: boolean) => void;
 	setConnected: (connected: boolean) => void;
@@ -69,12 +69,13 @@ export const useVolatileMpStore = create<VolatileMpStore>()(set => ({
 				results: null,
 			},
 		})),
-	endRound: (results: PlayerRoundResultsRecord[]) =>
+	// Erst das Rundenergebnis bringt das Produkt mit dem echten Preis mit
+	endRound: (results: PlayerRoundResultsRecord[], product: RandomProduct) =>
 		set(state => ({
 			currentlyPlaying: false,
 			showingRoundResults: true,
 			waitingForResults: false,
-			roundData: { ...state.roundData, results },
+			roundData: { ...state.roundData, product, results },
 		})),
 	endSession: (results, roundsPlayed) =>
 		set(() => ({
